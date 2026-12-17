@@ -90,13 +90,14 @@ docker run -d --name site-postgres -p 5432:5432 \
 
 ## 生产部署
 
-见 [deploy/README.md](./deploy/README.md)。核心命令：
+见 [deploy/README.md](./deploy/README.md)（Ubuntu + Docker 逐步说明）。上传并解压源码包后，在服务器执行：
 
 ```bash
-cd deploy
-cp .env.example .env   # 修改 POSTGRES_PASSWORD、PAYLOAD_SECRET、SITE_URL
-docker compose up -d --build
+cd personal-site/deploy
+./deploy.sh
 ```
+
+脚本会检查 Docker、按需从 `.env.example` 生成 `.env` 并提示必填项（`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`、`SITE_URL`）、执行 `docker compose up -d --build` 并完成健康检查。也可手动 `cp .env.example .env` 填写后运行 `docker compose up -d --build`。
 
 Nginx 统一入口按路径分流：
 

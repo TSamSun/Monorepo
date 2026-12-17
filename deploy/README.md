@@ -1,145 +1,247 @@
-# 部署说明（Nginx + Docker Compose）
+# 部署说明（Ubuntu + Docker Compose）
 
-目标环境：用户自有云服务器（Linux）。系统信息尚未确定，以下按常见 Linux 发行版（Ubuntu 22.04/24.04、Debian 12/13）编写。
+目标环境：**Ubuntu 22.04 / 24.04 LTS，已安装 Docker**。  
+下文以 `<服务器IP>`、`<域名>` 作为占位符，请替换为实际值；域名与 SSH 信息未做假设。
 
-## 1. 前置条件
+## 1. 前置条件与环境检查
 
 ### 服务器
 
-- Linux x86_64 / arm64，建议至少 **2 核 4 GB 内存、40 GB 磁盘**（构建镜像时内存占用较高，可在 CI 构建后拉取镜像部署）。
-- 已安装 **Docker Engine 24+** 与 **Docker Compose v2**（`docker compose version` 可用）。
-- 安全组 / 防火墙放行：`80/tcp`（HTTP）、`443/tcp`（后续 HTTPS）。PostgreSQL、Payload、Astro 端口不对外暴露。
-- 一个已解析到服务器公网 IP 的域名（A 记录）。中国大陆服务器需完成 ICP 备案；如需微信/支付宝回调，后续必须配置 HTTPS 公网域名。
-- 服务器可访问代码仓库（或通过 GitHub Actions 推送镜像到 GHCR 后拉取）。
+- Ubuntu 22.04 / 24.04 LTS（x86_64 / arm64），建议 **2 核 4 GB 内存、40 GB 磁盘**以上。
+- 具备 `sudo` 权限；服务器可访问代码仓库或镜像仓库。
+- 已安装 **Docker Engine 24+** 与 **Docker Compose v2**。
 
-### 安装 Docker（Ubuntu / Debian 示例）
+在服务器上确认：
 
 ```bash
-curl -fsSL https://get.docker.com | sh
+docker --version
+docker compose version
+docker info >/dev/null && echo "Docker 正常"
+```
+
+若 Docker 未启动或当前用户无权限：
+
+```bash
 sudo systemctl enable --now docker
-docker --version && docker compose version
-# 可选：让当前用户免 sudo 使用 docker
-sudo usermod -aG docker "$USER" && newgrp docker
+# 可选：把当前用户加入 docker 组（重新登录后生效）
+sudo usermod -aG docker "$USER"
+# 未加入 docker 组时，部署脚本前加 sudo 执行
 ```
 
-> 若使用国内云服务器且访问 Docker Hub 较慢，可在 `/etc/docker/daemon.json` 配置镜像加速器。
+> 尚未安装 Docker 时，可使用 Docker 官方脚本安装：
+> `curl -fsSL https://get.docker.com | sudo sh`
 
-## 2. 部署步骤
+### 需要开放的端口
+
+| 端口 | 协议 | 来源 | 用途 |
+|---|---|---|---|
+| 22 | TCP | 建议仅自己的管理 IP | SSH 运维 |
+| 80 | TCP | 0.0.0.0/0 | Nginx HTTP 入口（当前阶段） |
+| 443 | TCP | 0.0.0.0/0 | HTTPS 预留（配置证书后启用） |
+
+**不要开放** `3000`（Payload）、`4321`（Astro）、`5432`（PostgreSQL）：Compose 中这些服务只在内部网络通信，仅 `nginx` 映射宿主机端口。
+
+## 2. 安全组与防火墙（只放 80 / 443）
+
+### 云服务器安全组
+
+在云厂商控制台的安全组入方向规则中：
+
+1. 保留/添加 `22/tcp`（SSH，来源限制为自己的 IP）；
+2. 放行 `80/tcp`，来源 `0.0.0.0/0`；
+3. 放行 `443/tcp`，来源 `0.0.0.0/0`（为后续 HTTPS 预留）；
+4. 删除或不要添加 `3000`、`4321`、`5432` 等端口规则。
+
+### 主机防火墙（UFW）
+
+Ubuntu 默认可能启用 UFW，按需执行：
 
 ```bash
-# 1) 获取代码（或 git clone 你的仓库地址）
-git clone <repo-url> personal-site && cd personal-site
-
-# 2) 配置环境变量
-cd deploy
-cp .env.example .env
-# 编辑 .env：
-#   POSTGRES_PASSWORD  强密码（建议仅字母数字）
-#   PAYLOAD_SECRET     至少 32 位随机串，例如：openssl rand -hex 32
-#   SITE_URL           对外访问地址，例如 https://example.com
-#   HTTP_PORT          默认 80
-
-# 3) 构建并启动
-docker compose up -d --build
-
-# 4) 查看状态与日志
-docker compose ps
-docker compose logs -f --tail=100 cms web nginx
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+sudo ufw status
 ```
 
-首次启动时 `cms` 容器会自动执行 `payload migrate` 建表；随后启动 Next.js 服务。
-
-## 3. 验证
+部署完成后检查监听端口：
 
 ```bash
-# 首页（静态产物，由 Nginx 直出）
-curl -I http://127.0.0.1/
-# SSR 占位页
-curl -I http://127.0.0.1/blog
-# 健康检查
-curl http://127.0.0.1/healthz
-curl http://127.0.0.1/api/health
-# Payload 后台（应返回 200，首次访问引导创建管理员）
-curl -I http://127.0.0.1/admin
+ss -ltnp | grep -E ':(22|80|443|3000|4321|5432)\b'
 ```
 
-浏览器访问：
+预期：只有 `22`（SSH）和 `80`（Docker 发布的 nginx）监听在公网接口；`3000`、`4321`、`5432` 不应出现在宿主机对外监听中（PostgreSQL 仅容器内网）。
 
-- `http://<服务器 IP 或域名>/`：前端首页
-- `http://<服务器 IP 或域名>/admin`：Payload 后台，首次访问创建管理员账号（M1 仅需邮箱与密码）
-- `http://<服务器 IP 或域名>/blog`：Astro SSR 占位页
+> 说明：Docker 发布的端口会绕过 UFW，因此安全性依赖 Compose 只发布 nginx 的 80 端口，不要自行给 `cms`、`web`、`postgres` 添加 `ports`。
 
-## 4. 架构与端口
+## 3. 上传并解压源码包
 
-```text
-浏览器 → Nginx :80
-  ├─ /                     → 静态产物（web 容器启动时写入 web-static 卷，Nginx 只读挂载）
-  ├─ /blog /posts /search  → Astro Node SSR（web:4321，内网）
-  ├─ /healthz              → Astro Node SSR（web:4321，内网）
-  ├─ /admin /_next/        → Payload 3（cms:3000，内网）
-  └─ /api                  → Payload 3 REST / GraphQL（cms:3000，内网）
-PostgreSQL 17（postgres:5432，仅 internal 网络，数据卷 postgres-data）
+在本地（源码包所在机器）上传：
+
+```bash
+scp personal-site-m1.tar.gz <SSH用户>@<服务器IP>:/tmp/
 ```
 
-- 仅 `nginx` 暴露宿主端口（默认 80）。
-- `postgres`、`cms`、`web` 只在 Compose 内部网络通信。
-- 媒体后续统一走腾讯 COS，不落服务器本地磁盘；当前 Compose 不包含 Meilisearch（M3 搜索阶段加入）。
+登录服务器后解压（源码包已排除 `node_modules`、`.pgdata`、构建产物、`.env` 等）：
 
-## 5. 环境变量（deploy/.env）
+```bash
+sudo mkdir -p /opt/personal-site
+sudo chown "$USER":"$USER" /opt/personal-site
+tar -xzf /tmp/personal-site-m1.tar.gz -C /opt/personal-site --strip-components=1
+cd /opt/personal-site/deploy
+ls -la
+```
+
+应能看到：`deploy.sh`、`docker-compose.yml`、`.env.example`、`nginx/nginx.conf` 等。
+
+## 4. 配置 .env（必填项）
+
+`deploy/.env` 不入库、不随源码包分发。两种方式任选其一：
+
+- **推荐**：直接运行 `./deploy.sh`，首次运行会自动从 `.env.example` 生成 `.env`（权限 600），并在交互终端中提示填写必填项（直接回车可自动生成安全随机值）。
+- **手动**：`cp .env.example .env && chmod 600 .env`，编辑 `.env` 后再执行 `./deploy.sh`。
+
+必填项：
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `POSTGRES_DB` | 否 | 数据库名，默认 `site` |
-| `POSTGRES_USER` | 否 | 数据库用户，默认 `site` |
-| `POSTGRES_PASSWORD` | 是 | 数据库密码，建议仅字母数字 |
-| `PAYLOAD_SECRET` | 是 | Payload 加密密钥，至少 32 位随机值 |
-| `SITE_URL` | 否 | 对外访问地址，用于 CORS 等，默认 `http://localhost` |
-| `HTTP_PORT` | 否 | Nginx 映射到宿主机的端口，默认 `80` |
-| `CMS_IMAGE` / `WEB_IMAGE` | 否 | 指定后使用远程镜像（如 GHCR），不设置则本地构建 |
+| `POSTGRES_PASSWORD` | 是 | 数据库密码；脚本仅接受字母、数字、`.`、`_`、`-`，避免连接串转义问题 |
+| `PAYLOAD_SECRET` | 是 | Payload 加密密钥，至少 32 位；可用 `openssl rand -hex 32` 生成 |
+| `SITE_URL` | 是 | 对外访问地址，如 `http://<服务器IP>` 或 `https://<域名>`；不要保留 `http://localhost`（脚本会警告） |
 
-## 6. 更新发布
+可选配置：
 
-本地构建方式：
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `HTTP_PORT` | `80` | Nginx 映射到宿主机的端口 |
+| `POSTGRES_DB` | `site` | 数据库名 |
+| `POSTGRES_USER` | `site` | 数据库用户 |
+| `CMS_IMAGE` / `WEB_IMAGE` | 本地构建 | 指定后使用远程镜像（如 GHCR 构建产物） |
+
+> 非交互环境（如 `ssh host '...'`、CI）不会弹出输入提示，请先手动写好 `deploy/.env` 再执行脚本。
+
+## 5. 一键部署
+
+在 `deploy/` 目录执行：
 
 ```bash
-cd /path/to/personal-site
-git pull --ff-only
-cd deploy
-docker compose up -d --build
+cd /opt/personal-site/deploy
+./deploy.sh
 ```
 
-GitHub Actions 镜像方式（M6 完善）：
+脚本可重复执行，流程为：
 
-- 推送 `v*` 标签或手动触发 `Build & Deploy` 工作流，CI 构建 `cms`、`web` 镜像并推送到 GHCR；
-- 服务器 `deploy/.env` 配置 `CMS_IMAGE`、`WEB_IMAGE`；
-- 工作流通过 SSH 在服务器执行 `docker compose pull cms web && docker compose up -d --no-build`。
-- 需在 GitHub 仓库 Secrets 配置：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`。
+1. 检查 `docker`、Docker 守护进程与 `docker compose`；
+2. 按需从 `.env.example` 生成 `.env`（权限 600），校验/提示必填项；
+3. 执行 `docker compose up -d --build` 构建并启动 `postgres`、`cms`、`web`、`nginx`；
+4. 轮询健康检查：`/`、`/blog`、`/healthz`、`/api/health`、`/admin`；
+5. 输出容器状态与访问地址；失败时打印最近日志并非零退出。
 
-## 7. HTTPS（上线前必须）
+常用参数：
 
-当前 `nginx.conf` 仅提供 HTTP。正式上线时（M6）二选一：
+```bash
+./deploy.sh --help   # 查看说明
+```
 
-1. 在云厂商负载均衡 / CDN 层终止 HTTPS，回源到服务器 80；
+不通过脚本手动部署也可以：
+
+```bash
+cd /opt/personal-site/deploy
+docker compose up -d --build
+docker compose ps
+```
+
+首次构建镜像需要几分钟；`cms` 容器启动时会自动执行 `payload migrate` 建表。
+
+## 6. 首次启动后创建管理员
+
+1. 浏览器访问 `http://<服务器IP或域名>/admin`；
+2. 空数据库首次访问会跳转到 `/admin/create-first-user`（创建首个管理员）；
+3. 填写管理员邮箱与强密码并提交，创建成功后进入 Dashboard；
+4. 之后访问 `/admin` 会显示登录页。
+
+说明：
+
+- 源码包不包含任何默认账号；管理员数据保存在 `postgres-data` 卷中。
+- M1 未接入邮件服务，忘记密码无法走邮件找回，请妥善保管密码；必要时可在服务器上通过 Payload CLI 或重建数据卷处理（重建卷会清空数据，谨慎操作）。
+
+## 7. 健康检查与验证命令
+
+`./deploy.sh` 会自动完成健康检查。手动验证：
+
+```bash
+cd /opt/personal-site/deploy
+
+# 1) 容器状态（postgres 应为 healthy，其余 running）
+docker compose ps
+
+# 2) 首页（静态产物，Nginx 直出）
+curl -i http://127.0.0.1/
+
+# 3) Astro SSR 占位页
+curl -I http://127.0.0.1/blog
+
+# 4) 健康检查接口
+curl -s http://127.0.0.1/healthz     # {"ok":true,"service":"web"}
+curl -s http://127.0.0.1/api/health  # {"ok":true,"service":"cms"}
+
+# 5) Payload 后台（应返回登录页 / 创建管理员页）
+curl -I http://127.0.0.1/admin
+
+# 6) 日志
+docker compose logs -f --tail=100 cms web nginx
+```
+
+浏览器验证：
+
+- `http://<服务器IP或域名>/`：前端首页，点击「运行检测」应显示 Astro Web 与 Payload CMS 均「正常」；
+- `http://<服务器IP或域名>/admin`：后台登录或创建管理员；
+- `http://<服务器IP或域名>/blog`：SSR 占位页。
+
+## 8. 更新与发布
+
+本地/服务器拉取代码后重复执行脚本即可（可重复执行）：
+
+```bash
+cd /opt/personal-site
+git pull --ff-only
+cd deploy
+./deploy.sh
+```
+
+GitHub Actions 镜像方式（`deploy.yml`，参数均通过 Secrets 注入，未假设域名或 SSH 信息）：
+
+- 配置仓库 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`；
+- 推送 `v*` 标签或手动触发 `Build & Deploy`，工作流构建 `cms`、`web` 镜像并推送到 GHCR；
+- 服务器 `deploy/.env` 中配置 `CMS_IMAGE`、`WEB_IMAGE` 后，工作流通过 SSH 执行 `docker compose pull cms web && docker compose up -d --no-build`。
+
+## 9. HTTPS（域名确定后）
+
+当前 `nginx.conf` 只监听 80。拿到域名后二选一：
+
+1. 云负载均衡 / CDN 终止 HTTPS，回源服务器 80；
 2. 在 Nginx 增加 443 server 块并挂载证书（Let's Encrypt / 云厂商免费证书），HTTP 301 跳转 HTTPS。
 
-微信支付 / 支付宝回调要求 HTTPS 公网域名与 IP 白名单，证书需在支付联调前配置完成。
+同时将 `deploy/.env` 的 `SITE_URL` 改为 `https://<域名>`，重新执行 `./deploy.sh`。微信支付 / 支付宝回调要求 HTTPS 公网域名与 IP 白名单，需在支付联调前完成。
 
-## 8. 数据备份与迁移（M6 演练）
+## 10. 数据备份与迁移
 
-- 数据全部在 Docker 卷 `postgres-data` 中，自托管 PostgreSQL，不依赖云托管数据库。
+- 数据在 Docker 卷 `postgres-data` 中（自托管 PostgreSQL，不依赖云托管数据库）。
 - 备份示例：
 
 ```bash
-cd deploy
+cd /opt/personal-site/deploy
 docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-site}" "${POSTGRES_DB:-site}" | gzip > backup-$(date +%F).sql.gz
 ```
 
-- 换云迁移：新机安装 Docker → 拉取代码 + 复制 `deploy/.env` → 导入 `pg_dump` → COS 数据直接复用 → `docker compose up -d` → DNS 切换（提前调低 TTL）→ 重签 HTTPS 证书 → 更新支付回调 IP 白名单。
-- 定时备份脚本、恢复演练与监控告警在 M6 补齐。
+- 换云迁移：新机装 Docker → 解压源码包 + 复制 `deploy/.env` → 启动数据库并导入 `pg_dump` → COS 数据直接复用 → `./deploy.sh` → DNS 切换（提前调低 TTL）→ 重签 HTTPS 证书 → 更新支付回调 IP 白名单。
+- 定时备份、恢复演练与监控告警在 M6 补齐。
 
-## 9. 常见问题
+## 11. 常见问题
 
-- **80 端口被占用**：修改 `deploy/.env` 中 `HTTP_PORT`（例如 `8080`），或停止占用服务。
-- **`cms` 启动失败**：查看 `docker compose logs cms`；确认 `POSTGRES_PASSWORD`、`PAYLOAD_SECRET` 已设置，且数据库连接串中密码不含 `@ : /` 等特殊字符。
-- **首页 404**：等待 `web` 容器启动完成（它会把静态产物复制到共享卷），再刷新；用 `docker compose ps` 确认 `web` 处于运行状态。
+- **脚本提示 Docker 守护进程不可用**：`sudo systemctl start docker`；或将用户加入 `docker` 组后重新登录，或使用 `sudo ./deploy.sh`。
+- **脚本提示必填项未配置**：编辑 `deploy/.env` 填写 `POSTGRES_PASSWORD`、`PAYLOAD_SECRET`、`SITE_URL` 后重试（交互终端直接运行会自动提示）。
+- **80 端口被占用**：修改 `deploy/.env` 的 `HTTP_PORT`（如 `8080`），并同步放行对应端口（仅测试用，正式环境建议 80）。
+- **健康检查超时**：执行 `docker compose logs --tail=200 cms web nginx` 查看原因；首次启动需等待 `cms` 完成迁移与 Next.js 启动。
+- **首页 404**：确认 `web` 容器已运行（它启动时把静态产物复制到共享卷），稍等几秒刷新。
 - **后台样式/脚本丢失**：确认 `nginx.conf` 中 `/_next/` 已反代到 `cms:3000`。

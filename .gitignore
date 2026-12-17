@@ -24,3 +24,6 @@ Thumbs.db
 
 # 任务附件（不属于项目源码）
 .attachments/
+
+# 发布归档
+*.tar.gz
