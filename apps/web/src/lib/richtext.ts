@@ -74,6 +74,17 @@ function renderNode(node: LexicalNode): string {
       return '<hr />'
     case 'code':
       return `<pre><code>${escapeHtml(node.children?.map((child) => child.text ?? '').join('') ?? '')}</code></pre>`
+    case 'block': {
+      const fields = (node.fields ?? {}) as { blockType?: string; code?: string; language?: string }
+      if (fields.blockType === 'Code') {
+        const language =
+          typeof fields.language === 'string' && /^[a-z0-9-]+$/i.test(fields.language)
+            ? ` class="language-${fields.language}"`
+            : ''
+        return `<pre><code${language}>${escapeHtml(typeof fields.code === 'string' ? fields.code : '')}</code></pre>`
+      }
+      return ''
+    }
     case 'root':
       return renderChildren(node)
     default:
