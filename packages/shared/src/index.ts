@@ -1,5 +1,5 @@
-export const SITE_NAME = '个人站'
-export const SITE_DESCRIPTION = '一个以内容与软件作品为核心的个人站点'
+export const SITE_NAME = 'AicoLab'
+export const SITE_DESCRIPTION = 'AicoLab 的个人站：左手人文，右手科技。'
 
 export const SUPPORTED_LOCALES = ['zh', 'en'] as const
 export type Locale = (typeof SUPPORTED_LOCALES)[number]
@@ -99,6 +99,8 @@ export interface ProductSummary {
   screenshots?: ProductScreenshot[] | null
   videoUrl?: string | null
   pricingRef?: string | null
+  downloadUrl?: string | null
+  downloadLabel?: string | null
   seo?: SeoFields | null
   publishedAt?: string | null
   _status?: ContentStatus

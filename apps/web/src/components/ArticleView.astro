@@ -1,0 +1,181 @@
+---
+import type { PostDetail, PostSummary } from '@site/shared'
+import { renderMarkdown } from '@site/shared'
+import { enhanceArticleHtml } from '../lib/article'
+import { formatDate, formatDateCompact } from '../lib/format'
+import { renderLexical } from '../lib/richtext'
+
+interface Props {
+  post: PostDetail
+  nextPost?: PostSummary | null
+  preview?: boolean
+}
+
+const { post, nextPost = null, preview = false } = Astro.props
+
+const rawHtml =
+  post.contentFormat === 'markdown'
+    ? renderMarkdown(post.contentMarkdown)
+    : renderLexical(post.content)
+const { html, toc, readingMinutes, wordCount } = enhanceArticleHtml(rawHtml)
+const tags = (post.tags ?? []).filter(Boolean)
+const primaryTag = tags[0] || '文章'
+const dateText = formatDate(post.publishedAt)
+const dateCompact = formatDateCompact(post.publishedAt)
+const kickerCode = `AICOLAB // ${post.contentFormat === 'markdown' ? 'MARKDOWN' : 'LEXICAL'}`
+---
+
+<div class="reading-progress" aria-hidden="true"><span data-reading-progress></span></div>
+<main id="main" class="article-page">
+  <header class="article-header">
+    <div class="container">
+      {
+        preview && (
+          <div class="preview-banner">
+            <strong>草稿预览</strong>
+            <span>当前页面为未发布内容，已设置 noindex；请勿分享预览链接。</span>
+            <span class="preview-status">状态：{post._status === 'published' ? '已发布' : '草稿'}</span>
+          </div>
+        )
+      }
+      <div class="article-kicker">
+        <a href="/blog">{primaryTag}</a>
+        {dateText && <span>/</span>}
+        {dateText && <span>{dateText}</span>}
+        <span>/</span>
+        <span>{readingMinutes} 分钟阅读</span>
+        <span class="article-kicker-code">{kickerCode}</span>
+      </div>
+      <h1>{post.title}</h1>
+      {post.excerpt && <p class="article-deck">{post.excerpt}</p>}
+      <div class="article-byline">
+        <div class="avatar" aria-hidden="true">
+          <img src="/assets/logo-mark.svg" alt="" width="42" height="42" />
+        </div>
+        <div class="byline-text">
+          <strong>AicoLab</strong>
+          <span>AICOGOLAB // 左手人文，右手科技</span>
+        </div>
+        <button class="share-btn" type="button" data-share-copy data-label="分享文章 ↗">分享文章 ↗</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="container article-layout">
+    <aside class="article-aside">
+      {
+        toc.length > 0 ? (
+          <nav class="toc" data-toc aria-label="文章目录">
+            <p class="toc-title">CONTENTS / 目录</p>
+            {toc.map((item) => (
+              <a href={`#${item.id}`}>
+                <span class="toc-num">{item.index}</span>
+                <span>{item.label}</span>
+              </a>
+            ))}
+          </nav>
+        ) : (
+          <div class="toc">
+            <p class="toc-title">CONTENTS / 目录</p>
+            <p class="toc-empty-note">本文暂无二级标题。</p>
+          </div>
+        )
+      }
+      <div class="aside-note">
+        <span>READING NOTE</span>
+        <p>本文约 {wordCount} 字，预计阅读 {readingMinutes} 分钟。{toc.length > 0 ? '建议在桌面端配合目录阅读。' : ''}</p>
+      </div>
+    </aside>
+
+    <div class="article-main">
+      {
+        toc.length > 0 && (
+          <details class="toc-mobile" data-toc>
+            <summary>文章目录 / CONTENTS <span>展开</span></summary>
+            <div class="toc-mobile-links">
+              {toc.map((item) => (
+                <a href={`#${item.id}`}>
+                  <span class="toc-num">{item.index}</span>
+                  <span>{item.label}</span>
+                </a>
+              ))}
+            </div>
+          </details>
+        )
+      }
+
+      {
+        post.coverUrl && (
+          <figure class="article-cover">
+            <img src={post.coverUrl} alt={post.coverAlt || post.title} loading="lazy" />
+          </figure>
+        )
+      }
+
+      {
+        html ? (
+          <div class="article-body" data-article-body set:html={html} />
+        ) : (
+          <p class="article-body" data-article-body>这篇文章暂无正文内容。</p>
+        )
+      }
+
+      <footer class="article-end">
+        <div class="article-tags">
+          {tags.map((tag) => <span># {tag}</span>)}
+        </div>
+        <div class="article-share">
+          <button type="button" data-share-copy data-label="复制链接">复制链接</button>
+          <a class="btn btn-text" href="/blog">返回文章列表 <span aria-hidden="true">→</span></a>
+        </div>
+      </footer>
+    </div>
+
+    <aside class="article-margin" aria-label="文章信息">
+      <div class="margin-note">
+        <span>01 / META</span>
+        <p>{dateCompact ? `发布于 ${dateCompact} · ` : ''}约 {wordCount} 字 · {readingMinutes} 分钟阅读</p>
+      </div>
+      <div class="margin-note">
+        <span>02 / TAGS</span>
+        <p>{tags.length > 0 ? tags.map((tag) => `# ${tag}`).join(' · ') : '未添加标签'}</p>
+      </div>
+      <div class="margin-note">
+        <span>03 / NOTE</span>
+        <p>本站不开放评论。文章由 Payload 发布后即时可见，页面按需 SSR 渲染。</p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="container author-box">
+    <div class="avatar avatar-lg" aria-hidden="true">
+      <img src="/assets/logo-mark.svg" alt="" width="62" height="62" />
+    </div>
+    <div>
+      <span class="eyebrow">ABOUT THE AUTHOR</span>
+      <h3>AicoLab</h3>
+      <p>
+        AicoLab 的个人站，记录产品构建、工程实践与设计思考。左手人文，右手科技。你可以在
+        <a href="/#about">关于</a> 找到更多，或浏览 <a href="/blog">全部文章</a>。
+      </p>
+    </div>
+  </section>
+
+  {
+    nextPost && (
+      <section class="container next-read">
+        <span class="eyebrow">NEXT / 下一篇</span>
+        <a href={`/blog/${nextPost.slug}`}>
+          <div>
+            <span class="next-meta">
+              {(nextPost.tags ?? []).filter(Boolean)[0] || '文章'}
+              {nextPost.publishedAt ? ` · ${formatDateCompact(nextPost.publishedAt)}` : ''}
+            </span>
+            <h3>{nextPost.title}</h3>
+          </div>
+          <span class="next-arrow" aria-hidden="true">→</span>
+        </a>
+      </section>
+    )
+  }
+</main>

@@ -1,140 +1,278 @@
 ---
-import { SITE_NAME } from '@site/shared'
-import HealthCheck from '../components/HealthCheck'
+import MiniSplit from '../components/MiniSplit.astro'
+import SiteFooter from '../components/SiteFooter.astro'
+import SiteHeader from '../components/SiteHeader.astro'
 import BaseLayout from '../layouts/BaseLayout.astro'
+import { fetchPostsForBuild, fetchPublishedProducts } from '../lib/cms'
+import { formatDateCompact } from '../lib/format'
 
-const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
-const adminHref = `${cmsBase}/admin`
-const year = new Date().getFullYear()
+const [allPosts, products] = await Promise.all([fetchPostsForBuild(100), fetchPublishedProducts()])
+const recentPosts = allPosts.slice(0, 4)
+const productLinks = products.map((product) => ({ name: product.name, slug: product.slug }))
 
-const pillars = [
-  {
-    label: '01 / Web',
-    title: 'Astro + React Islands',
-    body: '静态优先的前端骨架，首页构建时生成；文章与搜索页预留按需 SSR 路由。',
-  },
-  {
-    label: '02 / CMS',
-    title: 'Payload 3 + PostgreSQL',
-    body: '独立的内容管理后台，代码定义 schema，后续接入文章、产品与草稿预览。',
-  },
-  {
-    label: '03 / Deploy',
-    title: 'Nginx + Docker Compose',
-    body: '统一入口按路径分流静态产物、Astro SSR 与 Payload，GitHub Actions 负责构建部署。',
-  },
-]
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
 ---
 
-<BaseLayout>
-  <div class="relative overflow-hidden">
-    <div class="grid-backdrop pointer-events-none absolute inset-0" aria-hidden="true"></div>
-
-    <div class="relative mx-auto max-w-6xl px-6 pb-16 sm:pb-24">
-      <header class="flex items-center justify-between gap-6 py-6">
-        <a href="/" class="flex items-center gap-2.5 text-base font-semibold tracking-tight">
-          <span class="inline-flex size-7 items-center justify-center rounded-full bg-ink text-xs font-bold text-paper">
-            {SITE_NAME.slice(0, 1)}
-          </span>
-          {SITE_NAME}
-        </a>
-        <nav class="flex items-center gap-1 text-sm sm:gap-2">
-          <a class="rounded-full px-3 py-1.5 text-muted transition hover:bg-ink/5 hover:text-ink" href="/blog">
-            博客
-          </a>
-          <a class="rounded-full px-3 py-1.5 text-muted transition hover:bg-ink/5 hover:text-ink" href="/products">
-            产品
-          </a>
-          <a class="rounded-full px-3 py-1.5 text-muted transition hover:bg-ink/5 hover:text-ink" href="#architecture">
-            架构
-          </a>
-          <a
-            class="rounded-full bg-ink px-4 py-1.5 font-medium text-paper transition hover:bg-accent"
-            href={adminHref}
-          >
-            后台
-          </a>
-        </nav>
-      </header>
-
-      <section class="pt-14 pb-20 sm:pt-24 sm:pb-28">
-        <div class="inline-flex items-center gap-2 rounded-full border border-line bg-white/60 px-3 py-1 text-xs font-medium text-muted">
-          <span class="size-1.5 rounded-full bg-moss"></span>
-          M2 内容阶段 · 文章 SSR 与草稿预览已接入
+<BaseLayout
+  title="AicoLab — 左手人文，右手科技"
+  description="AicoLab 的个人站：左手人文，右手科技。记录产品构建、工程实践与设计思考。"
+  bodyClass="page-home"
+>
+  <SiteHeader />
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-topline">
+          <span>AICOLAB // 个人站</span>
+          <span class="hero-topline-mid">LOCAL-FIRST · NO TRACKING</span>
+          <span class="hero-topline-right"><i></i> INK &amp; CIRCUIT</span>
         </div>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">AICOLAB / PERSONAL SITE</p>
+            <h1>左手人文，<br />右手科技。</h1>
+            <p class="hero-lead">
+              这里是 AicoLab 的个人站。用技术把想法做成作品，也用文字记录构建它们的过程。没有广告，不追踪读者。
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-green" href="/products">查看产品 <span aria-hidden="true">↓</span></a>
+              <a class="btn btn-ghost" href="/blog">阅读文章 <span aria-hidden="true">→</span></a>
+            </div>
+            <dl class="hero-readout">
+              <div><dt>PRODUCTS</dt><dd>{pad(products.length)}</dd></div>
+              <div><dt>WRITING</dt><dd>{pad(allPosts.length)}</dd></div>
+              <div><dt>COMMENTS</dt><dd>OFF</dd></div>
+              <div><dt>STACK</dt><dd>TS / ASTRO</dd></div>
+            </dl>
+          </div>
+          <div class="hero-art" aria-label="水墨山形与电路网格并置">
+            <svg class="fusion-svg" viewBox="0 0 640 520" role="img" aria-label="左半为水墨山形线条，右半为电路与数据网格">
+              <defs>
+                <pattern id="g-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+                  <path d="M32 0H0V32" fill="none" stroke="#57b39c" stroke-width=".6" opacity=".22" />
+                </pattern>
+                <linearGradient id="g-ink" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#f0ede2" stop-opacity=".85" />
+                  <stop offset="1" stop-color="#f0ede2" stop-opacity=".06" />
+                </linearGradient>
+              </defs>
+              <rect x="0" y="0" width="640" height="520" fill="url(#g-grid)" />
+              <line x1="318" y1="20" x2="318" y2="500" stroke="#f0ede2" stroke-opacity=".22" stroke-dasharray="2 6" />
+              <text x="24" y="34" class="fusion-label">HUMANITIES / 人文</text>
+              <text x="616" y="34" class="fusion-label fusion-label-green" text-anchor="end">TECHNOLOGY / 科技</text>
 
-        <h1 class="mt-6 max-w-3xl text-4xl leading-[1.12] font-semibold tracking-tight text-balance sm:text-6xl">
-          把想法写成作品，
-          <br />
-          把作品放到网上。
-        </h1>
+              <g class="fusion-ink">
+                <path
+                  d="M14 420 C58 372 92 386 130 330 C162 282 196 304 228 262 C252 230 272 248 296 286 L306 420 Z"
+                  fill="url(#g-ink)"
+                  opacity=".12"></path>
+                <path
+                  d="M14 420 C58 372 92 386 130 330 C162 282 196 304 228 262 C252 230 272 248 296 286"
+                  fill="none"
+                  stroke="#f0ede2"
+                  stroke-opacity=".78"
+                  stroke-width="1.4"></path>
+                <path
+                  d="M14 452 C64 420 104 432 146 390 C184 352 214 368 246 332 C266 310 284 322 304 348"
+                  fill="none"
+                  stroke="#f0ede2"
+                  stroke-opacity=".45"
+                  stroke-width="1.1"></path>
+                <path
+                  d="M14 484 C72 458 118 468 164 432 C206 400 238 414 270 384 C284 370 296 376 306 388"
+                  fill="none"
+                  stroke="#f0ede2"
+                  stroke-opacity=".3"
+                  stroke-width="1"></path>
+                <path
+                  d="M14 392 C62 348 98 362 138 310 C166 272 194 288 224 250 C246 222 264 236 286 266"
+                  fill="none"
+                  stroke="#f0ede2"
+                  stroke-opacity=".22"
+                  stroke-width=".9"></path>
+                <circle cx="228" cy="262" r="3.2" fill="#d05a3f"></circle>
+                <circle cx="228" cy="262" r="10" fill="none" stroke="#d05a3f" stroke-opacity=".5" stroke-width="1"></circle>
+                <text x="240" y="252" class="fusion-tag">墨 · INK</text>
+              </g>
 
-        <p class="mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg">
-          这是从零重建的个人站。文章列表与详情由 Astro 按需 SSR 渲染，发布后刷新即见；后台支持草稿与带令牌的草稿预览。搜索、会员与支付将在后续里程碑逐步接入。
-        </p>
+              <text x="70" y="112" class="fusion-vertical">左 手 人 文</text>
+              <text x="104" y="112" class="fusion-vertical fusion-vertical-dim">右 手 科 技</text>
 
-        <div class="mt-9 flex flex-wrap items-center gap-3">
-          <a
-            href={adminHref}
-            class="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 text-sm font-medium text-paper transition hover:bg-accent"
-          >
-            进入 Payload 后台
-            <span aria-hidden="true">→</span>
-          </a>
-          <a
-            href="/blog"
-            class="inline-flex items-center gap-2 rounded-full border border-ink/20 bg-white/60 px-6 py-3 text-sm font-medium transition hover:border-ink/50"
-          >
-            阅读博客
-          </a>
+              <g class="fusion-circuit" fill="none" stroke="#57b39c" stroke-width="1.3">
+                <path d="M332 92 H420 V150 H470" opacity=".85"></path>
+                <path d="M332 132 H392 V196 H446 V240" opacity=".6"></path>
+                <path d="M470 150 V196 H540 V250" opacity=".8"></path>
+                <path d="M332 240 H388 V300 H446" opacity=".65"></path>
+                <path d="M332 300 H368 V356 H430 V392" opacity=".5"></path>
+                <path d="M540 250 H604 V300 H560" opacity=".8"></path>
+                <path d="M446 300 H492 V340 H560 V392" opacity=".7"></path>
+                <path d="M430 392 H500 V430 H600" opacity=".55"></path>
+                <path d="M604 300 V360" opacity=".5"></path>
+                <path d="M368 356 V430 H430" opacity=".45"></path>
+              </g>
+              <g class="fusion-nodes">
+                <circle cx="420" cy="92" r="3.4"></circle>
+                <circle cx="470" cy="150" r="3.4"></circle>
+                <circle cx="392" cy="132" r="2.6"></circle>
+                <circle cx="446" cy="240" r="3.4"></circle>
+                <circle cx="540" cy="250" r="3.4"></circle>
+                <circle cx="388" cy="240" r="2.6"></circle>
+                <circle cx="446" cy="300" r="3.4"></circle>
+                <circle cx="560" cy="300" r="2.8"></circle>
+                <circle cx="430" cy="392" r="3.4"></circle>
+                <circle cx="600" cy="430" r="3"></circle>
+                <circle cx="604" cy="360" r="2.6"></circle>
+                <circle cx="332" cy="92" r="2.2" fill="#57b39c" stroke="none"></circle>
+                <circle cx="332" cy="240" r="2.2" fill="#57b39c" stroke="none"></circle>
+                <circle cx="332" cy="300" r="2.2" fill="#57b39c" stroke="none"></circle>
+                <circle cx="540" cy="250" r="7" fill="none" stroke="#57b39c" stroke-opacity=".45" stroke-width="1"></circle>
+                <circle cx="430" cy="392" r="8" fill="#d05a3f" stroke="none"></circle>
+              </g>
+              <g class="fusion-chip">
+                <rect x="478" y="286" width="78" height="78" rx="4" fill="#141a18" stroke="#57b39c" stroke-width="1.3"></rect>
+                <rect x="494" y="302" width="46" height="46" rx="2" fill="none" stroke="#57b39c" stroke-opacity=".55" stroke-width="1"></rect>
+                <path
+                  d="M494 316h-10M494 330h-10M494 344h-10M540 316h10M540 330h10M540 344h10M510 302v-10M524 302v-10M510 364v10M524 364v10"
+                  stroke="#57b39c"
+                  stroke-width="1"></path>
+                <text x="517" y="331" text-anchor="middle" class="fusion-chip-text" font-size="13">Aico</text>
+              </g>
+              <text x="24" y="506" class="fusion-label fusion-label-dim">INK &amp; CIRCUIT // 2026</text>
+              <text x="616" y="506" text-anchor="end" class="fusion-label fusion-label-dim">SYNC 0x2F7A6A</text>
+            </svg>
+          </div>
         </div>
-      </section>
+      </div>
+      <div class="ticker" aria-hidden="true">
+        <div class="ticker-track">
+          <span>LOCAL-FIRST SOFTWARE</span><i>◆</i><span>LONG-FORM WRITING</span><i>◆</i><span>INK &amp; CODE</span><i>◆</i><span>NO ADS / NO TRACKING</span><i>◆</i><span>BUILT IN PUBLIC</span><i>◆</i><span>AICOLAB.COM</span><i>◆</i>
+          <span>LOCAL-FIRST SOFTWARE</span><i>◆</i><span>LONG-FORM WRITING</span><i>◆</i><span>INK &amp; CODE</span><i>◆</i><span>NO ADS / NO TRACKING</span><i>◆</i><span>BUILT IN PUBLIC</span><i>◆</i><span>AICOLAB.COM</span><i>◆</i>
+        </div>
+      </div>
+    </section>
 
-      <section id="architecture" class="grid gap-4 sm:grid-cols-3">
+    <section class="section products" id="products">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">01 // PRODUCTS</span>
+            <h2>把想法，<em>做成作品</em></h2>
+          </div>
+          <p>人文定其方向，技术成其形状。每一件都本地优先，长期维护。</p>
+        </div>
         {
-          pillars.map((pillar) => (
-            <article class="rounded-2xl border border-line bg-white/70 p-6 shadow-[0_18px_50px_-32px_rgba(23,23,28,0.45)]">
-              <p class="text-xs font-medium tracking-[0.16em] text-accent uppercase">{pillar.label}</p>
-              <h2 class="mt-3 text-lg font-semibold tracking-tight">{pillar.title}</h2>
-              <p class="mt-2 text-sm leading-6 text-muted">{pillar.body}</p>
-            </article>
-          ))
+          products.length > 0 ? (
+            <div class="product-grid">
+              {products.slice(0, 3).map((product, index) => (
+                <a class="product-card" href={`/products/${product.slug}`}>
+                  <div class="pc-head">
+                    <span class="pc-code">P-{pad(index + 1)}</span>
+                    <span class="pc-arrow" aria-hidden="true">↗</span>
+                  </div>
+                  <h3>
+                    {product.name} <span>{product.tags?.[0] || 'PRODUCT'}</span>
+                  </h3>
+                  <p>{product.summary || '产品介绍即将补充。'}</p>
+                  <MiniSplit index={index} />
+                  <div class="pc-meta">
+                    <span>{product.tags?.[0] || '软件作品'}</span>
+                    {product.tags?.[1] && <span>{product.tags[1]}</span>}
+                    <span class="pc-ver">{formatDateCompact(product.publishedAt) || 'PUBLISHED'}</span>
+                  </div>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div class="home-empty">
+              <strong>产品内容即将上线</strong>
+              产品模型已在 Payload 后台就绪，发布后重新构建站点即可在这里看到产品。
+              <div class="empty-actions" style="margin-top: 16px;">
+                <a class="btn btn-outline" href="/products">查看产品索引 <span aria-hidden="true">→</span></a>
+              </div>
+            </div>
+          )
         }
-      </section>
+      </div>
+    </section>
 
-      <section class="mt-6 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-        <HealthCheck client:load cmsBase={cmsBase} />
-
-        <div class="rounded-2xl border border-ink bg-ink p-6 text-paper shadow-[0_18px_50px_-32px_rgba(23,23,28,0.6)]">
-          <p class="text-xs font-medium tracking-[0.18em] text-paper/55 uppercase">Routes</p>
-          <ul class="mt-4 space-y-3 font-mono text-sm">
-            <li class="flex items-center justify-between gap-4 border-b border-paper/10 pb-3">
-              <span class="text-paper/60">/</span>
-              <span>Astro 静态首页</span>
-            </li>
-            <li class="flex items-center justify-between gap-4 border-b border-paper/10 pb-3">
-              <span class="text-paper/60">/blog</span>
-              <span>Astro SSR 列表 / 详情</span>
-            </li>
-            <li class="flex items-center justify-between gap-4 border-b border-paper/10 pb-3">
-              <span class="text-paper/60">/products</span>
-              <span>构建时静态生成</span>
-            </li>
-            <li class="flex items-center justify-between gap-4">
-              <span class="text-paper/60">/admin</span>
-              <span>Payload 后台</span>
-            </li>
-          </ul>
-          <p class="mt-6 text-xs leading-5 text-paper/55">
-            Nginx 统一入口：静态产物直出，/blog 与 /healthz 反代 Astro Node，/admin 与 /api 反代 Payload。
-          </p>
+    <section class="section writing" id="writing">
+      <div class="container writing-grid">
+        <div class="writing-intro">
+          <span class="section-kicker">02 // WRITING</span>
+          <h2>最近写下</h2>
+          <p>关于工程实践、独立开发与设计思考。技术是骨架，人文是为什么而做。</p>
+          <a class="btn btn-text" href="/blog">阅读全部文章 <span aria-hidden="true">→</span></a>
         </div>
-      </section>
+        {
+          recentPosts.length > 0 ? (
+            <ol class="post-list">
+              {recentPosts.map((post, index) => (
+                <li>
+                  <a
+                    class:list={['post-item', index === 0 && 'post-item-feature']}
+                    href={`/blog/${post.slug}`}
+                  >
+                    <div class="post-rail">
+                      <span>{pad(index + 1)}</span>
+                      <time datetime={post.publishedAt || undefined}>{formatDateCompact(post.publishedAt)}</time>
+                    </div>
+                    <div class="post-main">
+                      <div class="post-meta">
+                        <span>{(post.tags ?? []).filter(Boolean)[0] || '文章'}</span>
+                      </div>
+                      <h3>{post.title}</h3>
+                      {post.excerpt && <p>{post.excerpt}</p>}
+                      {index === 0 && (
+                        <span class="post-more">READ / 阅读全文 <span aria-hidden="true">→</span></span>
+                      )}
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div class="home-empty">
+              <strong>还没有已发布文章</strong>
+              在 Payload 后台创建文章并发布后，刷新文章页即可看到内容，无需重新构建。
+            </div>
+          )
+        }
+      </div>
+    </section>
 
-      <footer class="mt-16 flex flex-col gap-2 border-t border-line pt-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-        <p>© {year} {SITE_NAME} · 从零重建中</p>
-        <p>Astro · React Islands · Tailwind · Payload 3 · PostgreSQL</p>
-      </footer>
-    </div>
-  </div>
+    <section class="about" id="about">
+      <div class="container about-grid">
+        <div class="about-statement">
+          <span class="section-kicker">03 // ABOUT</span>
+          <blockquote>科技能让你造出东西，<br />人文精神能确保<br />你的内核是稳定的。</blockquote>
+          <p class="about-by">— AicoLab / 站点自述</p>
+        </div>
+        <div class="about-copy">
+          <p class="about-lead">左手人文，右手科技。</p>
+          <p>
+            这里是 AicoLab 的个人站，记录产品构建、工程实践与设计思考。用技术把想法做成作品，也用文字记录构建它们的过程。
+          </p>
+          <p>
+            本站坚持本地优先、静态优先，不追踪读者；内容由 Payload 管理，文章发布后即时可见。
+          </p>
+          <dl class="about-facts">
+            <div><dt>FOCUS</dt><dd>本地优先软件、知识工具、长文写作</dd></div>
+            <div><dt>STACK</dt><dd>Astro · Payload · PostgreSQL</dd></div>
+            <div><dt>CONTENT</dt><dd>文章与产品</dd></div>
+            <div><dt>COMMENTS</dt><dd>不开放评论</dd></div>
+          </dl>
+        </div>
+        <div class="about-newsletter">
+          <p class="eyebrow">NEWSLETTER / 每月一封</p>
+          <h3>实验室来信</h3>
+          <p>产品更新、构建日志，以及最近读到的好东西。订阅功能即将开放，当前不收集邮箱。</p>
+          <button class="btn btn-solid btn-block" type="button" disabled>订阅即将开放</button>
+          <div class="newsletter-meta"><span>NO SPAM</span><span>1 / MONTH</span><span>UNSUBSCRIBE ANYTIME</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <SiteFooter products={productLinks} />
 </BaseLayout>

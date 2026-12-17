@@ -253,6 +253,14 @@ export interface Product {
    * 价格方案标识或购买页引用（支付模块在 M5 接入）
    */
   pricingRef?: string | null;
+  /**
+   * 可选。配置后产品列表与详情页展示下载按钮；留空则显示「下载即将开放」。
+   */
+  downloadUrl?: string | null;
+  /**
+   * 可选。留空默认显示「下载」。
+   */
+  downloadLabel?: string | null;
   publishedAt?: string | null;
   seo?: {
     metaTitle?: string | null;
@@ -422,6 +430,8 @@ export interface ProductsSelect<T extends boolean = true> {
       };
   videoUrl?: T;
   pricingRef?: T;
+  downloadUrl?: T;
+  downloadLabel?: T;
   publishedAt?: T;
   seo?:
     | T

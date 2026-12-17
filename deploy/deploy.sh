@@ -276,6 +276,30 @@ if [ "$PULL_MODE" -eq 1 ] || [ "$NO_PULL_MODE" -eq 1 ]; then
   fi
   "${COMPOSE[@]}" up -d --no-build
 else
+  log "启动数据库与 CMS，准备构建内容快照…"
+  "${COMPOSE[@]}" up -d --build postgres cms
+  cms_ready=0
+  for _ in $(seq 1 60); do
+    if "${COMPOSE[@]}" exec -T cms node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+      cms_ready=1
+      break
+    fi
+    sleep 2
+  done
+  SNAPSHOT_FILE="../apps/web/src/data/content.snapshot.json"
+  mkdir -p "$(dirname "$SNAPSHOT_FILE")"
+  if [ "$cms_ready" -eq 1 ]; then
+    log "生成构建快照（产品 SSG 与静态首页使用）…"
+    if "${COMPOSE[@]}" exec -T cms node -e "(async()=>{const base='http://127.0.0.1:3000';const get=async(p)=>{const r=await fetch(base+p);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};const p=new URLSearchParams({'where[_status][equals]':'published',sort:'-publishedAt',limit:'100',depth:'1',locale:'zh'});const [products,posts]=await Promise.all([get('/api/products?'+p.toString()),get('/api/posts?'+p.toString())]);process.stdout.write(JSON.stringify({generatedAt:new Date().toISOString(),products:products.docs||[],posts:posts.docs||[]}))})().catch(e=>{console.error(e);process.exit(1)})" > "$SNAPSHOT_FILE.tmp"; then
+      mv "$SNAPSHOT_FILE.tmp" "$SNAPSHOT_FILE"
+      log "构建快照已生成"
+    else
+      rm -f "$SNAPSHOT_FILE.tmp"
+      warn "生成构建快照失败，将沿用已有快照或空数据继续构建。"
+    fi
+  else
+    warn "CMS 未在预期时间内就绪，跳过构建快照。"
+  fi
   log "开始构建并启动服务（首次构建需要几分钟）…"
   "${COMPOSE[@]}" up -d --build
 fi
@@ -323,9 +347,9 @@ wait_for() {
 
 log "等待服务就绪并执行健康检查…"
 health_ok=1
-wait_for "/" "个人站" "前端首页" || health_ok=0
-wait_for "/blog" "博客" "Astro SSR 文章列表" || health_ok=0
-wait_for "/products" "产品" "产品静态页" || health_ok=0
+wait_for "/" "左手人文" "前端首页" || health_ok=0
+wait_for "/blog" "WRITING" "Astro SSR 文章列表" || health_ok=0
+wait_for "/products" "PRODUCTS" "产品静态页" || health_ok=0
 wait_for "/healthz" '"service":"web"' "Astro 健康检查" || health_ok=0
 wait_for "/api/health" '"service":"cms"' "Payload 健康检查" || health_ok=0
 wait_for "/admin" "Payload" "Payload 后台" || health_ok=0

@@ -172,6 +172,23 @@ export const Products: CollectionConfig = {
               },
             },
             {
+              name: 'downloadUrl',
+              label: '下载链接 URL',
+              type: 'text',
+              admin: {
+                description: '可选。配置后产品列表与详情页展示下载按钮；留空则显示「下载即将开放」。',
+              },
+            },
+            {
+              name: 'downloadLabel',
+              label: '下载按钮文案',
+              type: 'text',
+              localized: true,
+              admin: {
+                description: '可选。留空默认显示「下载」。',
+              },
+            },
+            {
               name: 'publishedAt',
               label: '发布时间',
               type: 'date',

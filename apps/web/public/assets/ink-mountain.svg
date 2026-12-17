@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 300" width="420" height="300" role="img" aria-label="水墨山形线条与朱砂圆点">
+  <defs>
+    <linearGradient id="im-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a2a24" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#1a2a24" stop-opacity=".02"/>
+    </linearGradient>
+  </defs>
+  <circle cx="330" cy="66" r="27" fill="#c2472f" opacity=".92"/>
+  <circle cx="330" cy="66" r="38" fill="none" stroke="#c2472f" stroke-opacity=".32" stroke-width="1"/>
+  <path d="M8 250 C58 196 96 214 140 152 C176 102 214 126 252 78 C280 44 304 62 332 104 L346 250 Z" fill="url(#im-fill)"/>
+  <path d="M8 250 C58 196 96 214 140 152 C176 102 214 126 252 78 C280 44 304 62 332 104" fill="none" stroke="#1a2a24" stroke-opacity=".82" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M8 274 C64 242 108 254 154 210 C196 170 230 186 266 148 C290 124 312 138 336 168" fill="none" stroke="#1a2a24" stroke-opacity=".46" stroke-width="1.3"/>
+  <path d="M8 292 C72 268 122 278 172 242 C218 208 254 222 292 192 C310 178 326 184 340 198" fill="none" stroke="#1a2a24" stroke-opacity=".28" stroke-width="1.1"/>
+  <path d="M20 228 C68 182 104 198 148 140 C182 96 212 112 246 68 C270 40 292 50 314 80" fill="none" stroke="#1a2a24" stroke-opacity=".2" stroke-width="1"/>
+  <circle cx="252" cy="78" r="3.6" fill="#c2472f"/>
+  <circle cx="252" cy="78" r="11" fill="none" stroke="#c2472f" stroke-opacity=".5" stroke-width="1"/>
+</svg>

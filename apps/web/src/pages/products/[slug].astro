@@ -2,8 +2,9 @@
 import SiteFooter from '../../components/SiteFooter.astro'
 import SiteHeader from '../../components/SiteHeader.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
+import { enhanceArticleHtml } from '../../lib/article'
 import { fetchPublishedProducts } from '../../lib/cms'
-import { formatDate } from '../../lib/format'
+import { formatDateCompact } from '../../lib/format'
 import { renderLexical } from '../../lib/richtext'
 import type { ProductDetail } from '@site/shared'
 
@@ -22,11 +23,26 @@ interface Props {
 
 const { product } = Astro.props
 const seo = product.seo ?? {}
-const pageTitle = `${seo.metaTitle || product.name} · 个人站`
+const pageTitle = `${seo.metaTitle || product.name} — AicoLab`
 const description = seo.metaDescription || product.summary || ''
-const descriptionHtml = renderLexical(product.description)
-const features = (product.features ?? []).filter((feature) => feature.text)
-const screenshots = (product.screenshots ?? []).filter((shot) => shot.url)
+const tags = (product.tags ?? []).filter(Boolean)
+const features = (product.features ?? []).map((feature) => feature.text).filter((text): text is string => Boolean(text))
+const screenshots = (product.screenshots ?? [])
+  .filter((shot) => Boolean(shot.url))
+  .map((shot) => ({ url: shot.url as string, alt: shot.alt || product.name }))
+
+const media = [...screenshots]
+if (media.length === 0 && product.coverUrl) {
+  media.push({ url: product.coverUrl, alt: product.coverAlt || product.name })
+}
+
+const descriptionHtml = enhanceArticleHtml(renderLexical(product.description)).html
+const primaryTag = tags[0] || 'PRODUCT'
+const publishedCompact = formatDateCompact(product.publishedAt)
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
 ---
 
 <BaseLayout
@@ -36,95 +52,215 @@ const screenshots = (product.screenshots ?? []).filter((shot) => shot.url)
   canonical={`https://aicoglab.com/products/${product.slug}`}
   noindex={Boolean(seo.noindex)}
   type="product"
+  bodyClass="page-product"
 >
   <SiteHeader />
-  <main class="mx-auto max-w-4xl px-6 pb-20 pt-8">
-    <a href="/products" class="text-xs font-medium tracking-[0.14em] text-muted uppercase transition hover:text-accent">
-      ← 返回产品
-    </a>
+  <main id="main" class="product-page">
+    <section class="product-hero">
+      <div class="container">
+        <nav class="crumbs" aria-label="面包屑">
+          <a href="/">首页</a><span>/</span><a href="/products">产品</a><span>/</span><span>{product.name}</span>
+        </nav>
+        <div class="product-hero-grid">
+          <div class="product-title-col">
+            <p class="eyebrow">PRODUCT / {primaryTag}</p>
+            <h1>
+              {product.name} <span class="h1-en">{primaryTag}</span>
+            </h1>
+            <p class="product-tagline">{product.summary || '产品介绍即将补充。'}</p>
+            {tags.length > 0 && (
+              <div class="product-detail-tags">
+                {tags.map((tag) => (
+                  <span># {tag}</span>
+                ))}
+              </div>
+            )}
+            <div class="product-actions" style="margin-top: 24px;">
+              {product.downloadUrl ? (
+                <a class="btn btn-solid" href={product.downloadUrl}>
+                  {product.downloadLabel || '下载'} <span aria-hidden="true">↓</span>
+                </a>
+              ) : (
+                <span class="btn btn-solid is-disabled" aria-disabled="true">下载即将开放</span>
+              )}
+              {product.videoUrl && (
+                <a class="btn btn-outline" href={product.videoUrl} target="_blank" rel="noopener noreferrer">
+                  查看演示视频 <span aria-hidden="true">↗</span>
+                </a>
+              )}
+              {product.pricingRef && (
+                <span class="btn btn-outline is-disabled" aria-disabled="true">购买即将开放</span>
+              )}
+            </div>
+            <p class="product-note">
+              {publishedCompact ? `发布于 ${publishedCompact}` : '已发布'}
+              {product.pricingRef ? ` · 价格 / 方案：${product.pricingRef}` : ' · 下载与购买链接尚未配置'}
+            </p>
+          </div>
+          <dl class="spec-table" aria-label="产品规格">
+            <div><dt>STATUS</dt><dd>已发布</dd></div>
+            <div><dt>PUBLISHED</dt><dd>{publishedCompact || '—'}</dd></div>
+            <div><dt>TAGS</dt><dd>{tags.length > 0 ? tags.join(' · ') : '—'}</dd></div>
+            <div><dt>DOWNLOAD</dt><dd>{product.downloadUrl ? '已提供' : '即将开放'}</dd></div>
+            <div><dt>PRICING</dt><dd>{product.pricingRef || '即将开放'}</dd></div>
+            <div><dt>FEATURES</dt><dd>{pad(features.length)}</dd></div>
+          </dl>
+        </div>
 
-    <header class="mt-6">
-      <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-        {product.publishedAt && <time datetime={product.publishedAt}>{formatDate(product.publishedAt)}</time>}
-        {product.tags?.map((tag) => (
-          <span class="rounded-full border border-line px-2 py-0.5">{tag}</span>
-        ))}
+        {
+          media.length > 0 ? (
+            <div class="product-shot-wrap">
+              <div class="shot-toolbar">
+                {media.length > 1 ? (
+                  <div class="shot-tabs" role="tablist" aria-label="产品界面切换">
+                    {media.map((item, index) => (
+                      <button
+                        class:list={['shot-tab', index === 0 && 'is-active']}
+                        type="button"
+                        role="tab"
+                        aria-selected={index === 0 ? 'true' : 'false'}
+                        data-tab={`shot-${index}`}
+                        data-tab-group="shots"
+                      >
+                        {pad(index + 1)} / 产品截图
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div class="shot-tabs">
+                    <span class="shot-tab is-active">01 / 产品视觉</span>
+                  </div>
+                )}
+                <span class="shot-meta">FIG. 01 / {product.name}</span>
+              </div>
+              <div class="shot-stage">
+                {media.map((item, index) => (
+                  <div
+                    class:list={['shot-panel', index === 0 && 'is-active']}
+                    data-tab-panel={`shot-${index}`}
+                    data-tab-group="shots"
+                    hidden={index !== 0}
+                  >
+                    <img class="product-shot-img" src={item.url} alt={item.alt} loading="lazy" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div class="product-shot-wrap">
+              <div class="shot-toolbar">
+                <div class="shot-tabs">
+                  <span class="shot-tab is-active">01 / 产品视觉</span>
+                </div>
+                <span class="shot-meta">FIG. 01 / {product.name}</span>
+              </div>
+              <div class="shot-stage">
+                <div class="product-shot-placeholder">
+                  <img src="/assets/ink-mountain.svg" alt="" />
+                  <img class="shot-circuit" src="/assets/circuit-grid.svg" alt="" />
+                  <span>AICOLAB // {product.slug.toUpperCase()} // VISUAL COMING SOON</span>
+                </div>
+              </div>
+            </div>
+          )
+        }
+
+        <dl class="stats-strip">
+          <div><dt>{pad(features.length)}</dt><dd>核心功能</dd></div>
+          <div><dt>{pad(tags.length)}</dt><dd>产品标签</dd></div>
+          <div><dt>{pad(screenshots.length)}</dt><dd>产品截图</dd></div>
+          <div><dt>已发布</dt><dd>当前状态</dd></div>
+        </dl>
       </div>
-      <h1 class="mt-4 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{product.name}</h1>
-      {product.summary && <p class="mt-4 text-base leading-7 text-muted">{product.summary}</p>}
-    </header>
-
-    {product.coverUrl && (
-      <img
-        src={product.coverUrl}
-        alt={product.coverAlt || product.name}
-        class="mt-8 aspect-[16/9] w-full rounded-2xl border border-line object-cover"
-      />
-    )}
+    </section>
 
     {
       features.length > 0 && (
-        <section class="mt-10">
-          <h2 class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Features</h2>
-          <ul class="mt-4 grid gap-3 sm:grid-cols-2">
-            {features.map((feature) => (
-              <li class="rounded-xl border border-line bg-white/70 px-4 py-3 text-sm leading-6">
-                {feature.text}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )
-    }
-
-    {
-      descriptionHtml && (
-        <section class="mt-10">
-          <h2 class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Details</h2>
-          <div class="article-content mt-4" set:html={descriptionHtml} />
-        </section>
-      )
-    }
-
-    {
-      screenshots.length > 0 && (
-        <section class="mt-10">
-          <h2 class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Screenshots</h2>
-          <div class="mt-4 grid gap-4 sm:grid-cols-2">
-            {screenshots.map((shot) => (
-              <img
-                src={shot.url || ''}
-                alt={shot.alt || product.name}
-                loading="lazy"
-                class="w-full rounded-xl border border-line object-cover"
-              />
-            ))}
+        <section class="section product-features">
+          <div class="container">
+            <div class="section-head">
+              <div>
+                <span class="section-kicker">02 // FEATURES</span>
+                <h2>核心功能</h2>
+              </div>
+              <p>{product.name} 的功能要点。</p>
+            </div>
+            <div class="features-grid">
+              {features.map((feature, index) => (
+                <article class="feature-card">
+                  <div class="feature-top">
+                    <span class="feature-num">{pad(index + 1)}</span>
+                    <span class="feature-icon" aria-hidden="true">
+                      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="8" cy="8" r="3" />
+                        <circle cx="24" cy="10" r="3" />
+                        <circle cx="16" cy="24" r="3" />
+                        <path d="M10.6 9.4l10.6.8M9.6 10.8l5 10.4M22 12.6l-4.6 9" />
+                      </svg>
+                    </span>
+                  </div>
+                  <h3>{feature}</h3>
+                </article>
+              ))}
+            </div>
           </div>
         </section>
       )
     }
 
     {
-      (product.videoUrl || product.pricingRef) && (
-        <section class="mt-10 flex flex-wrap items-center gap-3">
-          {product.videoUrl && (
-            <a
-              href={product.videoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 rounded-full border border-ink px-5 py-2.5 text-sm font-medium transition hover:bg-ink hover:text-paper"
-            >
-              查看演示视频
-            </a>
-          )}
-          {product.pricingRef && (
-            <span class="rounded-full border border-line bg-white/70 px-4 py-2 text-sm text-muted">
-              价格 / 方案：{product.pricingRef}
-            </span>
-          )}
+      descriptionHtml && (
+        <section class="section product-detail-body">
+          <div class="container">
+            <div class="section-head">
+              <div>
+                <span class="section-kicker">03 // DETAILS</span>
+                <h2>产品介绍</h2>
+              </div>
+              <p>来自 Payload 的产品详情。</p>
+            </div>
+            <div class="article-body" set:html={descriptionHtml} />
+          </div>
         </section>
       )
     }
+
+    <section class="product-quote">
+      <div class="container quote-grid">
+        <div class="quote-label">
+          <span class="section-kicker">NOTE</span>
+          <span>产品观 / AICOLAB</span>
+        </div>
+        <div>
+          <blockquote>工具是技术，为谁而做是人文。</blockquote>
+          <p class="quote-by">— AicoLab</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="download-band">
+      <div class="container download-grid">
+        <div>
+          <p class="eyebrow">GET / 获取产品</p>
+          <h2>{product.name}</h2>
+          <p class="download-note">
+            {product.downloadUrl
+              ? '下载链接已配置，点击右侧按钮获取。'
+              : '下载与购买链接尚未配置，开放后会在本页更新。'}
+          </p>
+        </div>
+        <div class="download-actions">
+          {product.downloadUrl ? (
+            <a class="btn btn-green" href={product.downloadUrl}>
+              {product.downloadLabel || '下载'} <span aria-hidden="true">↓</span>
+            </a>
+          ) : (
+            <span class="btn btn-green is-disabled" aria-disabled="true">下载即将开放</span>
+          )}
+          <a class="btn btn-ghost" href="/products">查看全部产品 <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
   </main>
   <SiteFooter />
 </BaseLayout>

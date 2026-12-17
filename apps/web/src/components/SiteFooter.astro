@@ -1,10 +1,65 @@
 ---
-import { SITE_NAME } from '@site/shared'
+interface FooterProduct {
+  name: string
+  slug: string
+}
 
+interface Props {
+  products?: FooterProduct[]
+}
+
+const { products = [] } = Astro.props
 const year = new Date().getFullYear()
+const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
+const adminHref = `${cmsBase}/admin`
+const footerProducts = products.slice(0, 3)
 ---
 
-<footer class="mx-auto flex max-w-5xl flex-col gap-2 border-t border-line px-6 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-  <p>© {year} {SITE_NAME} · 从零重建中</p>
-  <p>Astro · React Islands · Tailwind · Payload 3 · PostgreSQL</p>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="/" aria-label="AicoLab 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="/assets/logo-mark.svg" width="32" height="32" alt="" />
+        </span>
+        <span class="brand-text">
+          <strong>AicoLab</strong>
+          <small>AICOGOLAB // LOCAL-FIRST</small>
+        </span>
+      </a>
+      <p>左手人文，右手科技。<br />造小而美的工具，记录构建它们的过程。</p>
+      <div class="footer-coords">LOCAL-FIRST · NO TRACKING · AICOGOLAB</div>
+    </div>
+    <div class="footer-col">
+      <span class="footer-label">SITEMAP / 站点</span>
+      <a href="/">首页</a>
+      <a href="/products">产品</a>
+      <a href="/blog">文章</a>
+      <a href="/#about">关于</a>
+      <a href={adminHref}>后台</a>
+    </div>
+    <div class="footer-col">
+      <span class="footer-label">PRODUCTS / 产品</span>
+      {
+        footerProducts.length > 0 ? (
+          footerProducts.map((product) => (
+            <a href={`/products/${product.slug}`}>{product.name} ↗</a>
+          ))
+        ) : (
+          <a href="/products">产品索引 ↗</a>
+        )
+      }
+      {footerProducts.length > 0 && <a href="/products">全部产品 ↗</a>}
+    </div>
+    <div class="footer-col">
+      <span class="footer-label">COLOPHON / 版记</span>
+      <p class="footer-note">Astro + Payload + PostgreSQL。<br />本地优先，静态优先，不追踪读者。</p>
+      <span class="footer-stamp">07B / 青瓷浅绿 · 东方未来</span>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© {year} AicoLab · aicogolab.com</span>
+    <span>左手人文，右手科技 · DESIGN 07B</span>
+    <button type="button" class="to-top" data-top>回到顶部 ↑</button>
+  </div>
 </footer>

@@ -3,74 +3,162 @@ import SiteFooter from '../../components/SiteFooter.astro'
 import SiteHeader from '../../components/SiteHeader.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import { fetchPublishedProducts } from '../../lib/cms'
-import { formatDate } from '../../lib/format'
+import { formatDateCompact } from '../../lib/format'
 
 // 产品页按方案使用构建时静态输出（SSG），不设为 SSR。
 const products = await fetchPublishedProducts()
 const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
+const adminHref = `${cmsBase}/admin`
+const productLinks = products.map((product) => ({ name: product.name, slug: product.slug }))
+const latest = products.find((product) => product.publishedAt)?.publishedAt
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
 ---
 
-<BaseLayout title="产品 · 个人站" description="软件作品与产品介绍。">
+<BaseLayout
+  title="产品 — 软件作品与产品索引 | AicoLab"
+  description="AicoLab 的软件作品与产品介绍。"
+  canonical="https://aicoglab.com/products"
+  bodyClass="page-products"
+>
   <SiteHeader />
-  <main class="mx-auto max-w-5xl px-6 pb-20 pt-8">
-    <p class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Products</p>
-    <h1 class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">产品</h1>
-    <p class="mt-4 max-w-xl text-base leading-7 text-muted">
-      独立开发与长期维护的软件作品。产品页在构建时静态生成。
-    </p>
+  <main id="main" class="products-page">
+    <section class="page-head">
+      <div class="container">
+        <div class="page-topline">
+          <span>PRODUCTS // {pad(products.length)}</span>
+          <span>LOCAL-FIRST · STATIC PAGES</span>
+        </div>
+        <div class="page-head-grid">
+          <div>
+            <p class="eyebrow">PRODUCT INDEX / 产品索引</p>
+            <h1>工具，<br />为想法而生。</h1>
+            <p class="page-lead">
+              人文定其方向，技术成其形状。每一件都本地优先、数据可带走、尽量不打扰。
+            </p>
+          </div>
+          <dl class="hero-readout page-readout" aria-label="产品概览">
+            <div><dt>PRODUCTS</dt><dd>{pad(products.length)}</dd></div>
+            <div><dt>PAGES</dt><dd>SSG</dd></div>
+            <div><dt>LOCAL</dt><dd>100%</dd></div>
+            <div><dt>UPDATED</dt><dd>{latest ? formatDateCompact(latest) : '—'}</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
 
     {
       products.length === 0 ? (
-        <div class="mt-10 rounded-2xl border border-line bg-white/70 p-8">
-          <p class="text-xs font-medium tracking-[0.18em] text-muted uppercase">Coming Soon</p>
-          <h2 class="mt-3 text-xl font-semibold tracking-tight">产品内容即将上线</h2>
-          <p class="mt-2 max-w-xl text-sm leading-6 text-muted">
-            产品模型已在 Payload 后台就绪。在后台发布产品后重新构建站点，即可生成静态产品页。
-          </p>
-          <div class="mt-6">
-            <a
-              href={`${cmsBase}/admin`}
-              class="inline-flex items-center gap-2 rounded-full border border-ink px-5 py-2.5 text-sm font-medium transition hover:bg-ink hover:text-paper"
-            >
-              进入 Payload 后台
-            </a>
-          </div>
-        </div>
-      ) : (
-        <div class="mt-10 grid gap-5 sm:grid-cols-2">
-          {products.map((product) => (
-            <article class="group overflow-hidden rounded-2xl border border-line bg-white/70 shadow-[0_18px_50px_-32px_rgba(23,23,28,0.45)] transition hover:-translate-y-0.5 hover:border-ink/30">
-              <a href={`/products/${product.slug}`} class="block">
-                {product.coverUrl ? (
-                  <img
-                    src={product.coverUrl}
-                    alt={product.coverAlt || product.name}
-                    loading="lazy"
-                    class="aspect-[16/9] w-full object-cover"
-                  />
-                ) : (
-                  <div class="flex aspect-[16/9] w-full items-center justify-center bg-gradient-to-br from-ink/[0.06] to-accent/10">
-                    <span class="font-mono text-xs tracking-[0.2em] text-muted uppercase">Product</span>
-                  </div>
-                )}
-                <div class="p-5">
-                  <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-                    {product.publishedAt && <time datetime={product.publishedAt}>{formatDate(product.publishedAt)}</time>}
-                    {product.tags?.slice(0, 3).map((tag) => (
-                      <span class="rounded-full border border-line px-2 py-0.5">{tag}</span>
-                    ))}
-                  </div>
-                  <h2 class="mt-3 text-lg font-semibold tracking-tight transition group-hover:text-accent">
-                    {product.name}
-                  </h2>
-                  {product.summary && <p class="mt-2 line-clamp-3 text-sm leading-6 text-muted">{product.summary}</p>}
+        <section class="section products-index">
+          <div class="container">
+            <div class="empty-panel">
+              <div>
+                <p class="eyebrow">COMING SOON / 即将上线</p>
+                <h2>产品内容即将上线</h2>
+                <p>
+                  产品模型已在 Payload 后台就绪。在后台发布产品后重新构建站点，即可生成静态产品页。
+                </p>
+                <div class="empty-actions">
+                  <a class="btn btn-outline" href={adminHref}>进入 Payload 后台 <span aria-hidden="true">→</span></a>
+                  <a class="btn btn-text" href="/blog">先读文章 <span aria-hidden="true">→</span></a>
                 </div>
-              </a>
-            </article>
-          ))}
-        </div>
+              </div>
+              <div class="empty-art">
+                <img src="/assets/ink-mountain.svg" alt="" />
+                <img class="empty-art-circuit" src="/assets/circuit-grid.svg" alt="" />
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section class="section products-index">
+          <div class="container">
+            {products.map((product, index) => {
+              const points = (product.features ?? [])
+                .map((feature) => feature.text)
+                .filter((text): text is string => Boolean(text))
+                .slice(0, 4)
+              return (
+                <article class:list={['product-row', index % 2 === 1 && 'is-flip']} id={product.slug}>
+                  <div class="product-row-main">
+                    <div class="pr-top">
+                      <span class="pr-code">
+                        P-{pad(index + 1)} / {(product.tags ?? []).filter(Boolean)[0] || 'PRODUCT'}
+                      </span>
+                      <span class="pr-status">
+                        {product.publishedAt ? `已发布 · ${formatDateCompact(product.publishedAt)}` : '已发布'}
+                      </span>
+                    </div>
+                    <h2>
+                      {product.name} <span>{(product.tags ?? []).filter(Boolean)[0] || 'PRODUCT'}</span>
+                    </h2>
+                    <p class="pr-tagline">{product.summary || '产品介绍即将补充。'}</p>
+                    {points.length > 0 && (
+                      <ul class="pr-points">
+                        {points.map((point) => (
+                          <li>{point}</li>
+                        ))}
+                      </ul>
+                    )}
+                    <div class="pr-actions">
+                      <a class="btn btn-green" href={`/products/${product.slug}`}>
+                        查看产品页 <span aria-hidden="true">→</span>
+                      </a>
+                      {product.downloadUrl ? (
+                        <a class="btn btn-outline" href={product.downloadUrl}>
+                          {product.downloadLabel || '下载'} <span aria-hidden="true">↓</span>
+                        </a>
+                      ) : (
+                        <span class="btn btn-outline is-disabled" aria-disabled="true">下载即将开放</span>
+                      )}
+                    </div>
+                    <div class="pc-meta">
+                      {(product.tags ?? []).filter(Boolean).map((tag) => (
+                        <span>{tag}</span>
+                      ))}
+                      <span class="pc-ver">{formatDateCompact(product.publishedAt) || 'PUBLISHED'}</span>
+                    </div>
+                  </div>
+                  <div class="pr-art">
+                    {product.coverUrl ? (
+                      <img
+                        class="pr-cover"
+                        src={product.coverUrl}
+                        alt={product.coverAlt || product.name}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div class="pr-art-placeholder">
+                        <img class="pr-ink" src="/assets/ink-mountain.svg" alt="" />
+                        <img class="pr-circuit" src="/assets/circuit-grid.svg" alt="" />
+                        <span>AICOLAB // {product.slug.toUpperCase()}</span>
+                      </div>
+                    )}
+                    <p class="pr-caption">FIG. P-{pad(index + 1)} / 产品视觉</p>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </section>
       )
     }
+
+    <section class="download-band">
+      <div class="container download-grid">
+        <div>
+          <p class="eyebrow">WHY / 为什么做这些</p>
+          <h2>工具是技术，<br />为谁而做是人文。</h2>
+          <p class="download-note">产品的取舍与构建过程，都写在文章里 · 不追踪读者 · 不卖数据</p>
+        </div>
+        <div class="download-actions">
+          <a class="btn btn-green" href="/blog">阅读构建文章 <span aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="/">回到首页 <span aria-hidden="true">↑</span></a>
+        </div>
+      </div>
+    </section>
   </main>
-  <SiteFooter />
+  <SiteFooter products={productLinks} />
 </BaseLayout>

@@ -1,50 +1,79 @@
 ---
-import { SITE_NAME } from '@site/shared'
-
-const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
-const adminHref = `${cmsBase}/admin`
 const pathname = Astro.url.pathname
 
 const navItems = [
-  { href: '/', label: '首页' },
-  { href: '/blog', label: '博客' },
-  { href: '/products', label: '产品' },
+  { href: '/', label: '首页', code: '01' },
+  { href: '/products', label: '产品', code: '02' },
+  { href: '/blog', label: '文章', code: '03' },
+  { href: '/#about', label: '关于', code: '04' },
 ]
 
 function isActive(href: string): boolean {
   if (href === '/') return pathname === '/'
+  if (href === '/#about') return false
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 ---
 
-<header class="mx-auto flex max-w-5xl items-center justify-between gap-6 px-6 py-6">
-  <a href="/" class="flex items-center gap-2.5 text-base font-semibold tracking-tight">
-    <span class="inline-flex size-7 items-center justify-center rounded-full bg-ink text-xs font-bold text-paper">
-      {SITE_NAME.slice(0, 1)}
-    </span>
-    {SITE_NAME}
-  </a>
-  <nav class="flex items-center gap-1 text-sm sm:gap-2">
-    {
-      navItems.map((item) => (
-        <a
-          href={item.href}
-          class:list={[
-            'rounded-full px-3 py-1.5 transition',
-            isActive(item.href)
-              ? 'bg-ink/5 font-medium text-ink'
-              : 'text-muted hover:bg-ink/5 hover:text-ink',
-          ]}
-        >
-          {item.label}
-        </a>
-      ))
-    }
-    <a
-      class="rounded-full bg-ink px-4 py-1.5 font-medium text-paper transition hover:bg-accent"
-      href={adminHref}
-    >
-      后台
+<header class="site-header" data-header data-nav>
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="AicoLab 首页">
+      <span class="brand-mark" aria-hidden="true">
+        <img src="/assets/logo-mark.svg" width="32" height="32" alt="" />
+      </span>
+      <span class="brand-text">
+        <strong>AicoLab</strong>
+        <small>AICOGOLAB // LOCAL-FIRST</small>
+      </span>
     </a>
-  </nav>
+    <nav class="desktop-nav" aria-label="主导航">
+      {
+        navItems.map((item) => (
+          <a
+            href={item.href}
+            class:list={[isActive(item.href) && 'is-active']}
+            aria-current={isActive(item.href) ? 'page' : undefined}
+          >
+            <i>{item.code}</i>
+            {item.label}
+          </a>
+        ))
+      }
+    </nav>
+    <div class="header-actions">
+      <button class="search-trigger" type="button" data-search-open aria-label="打开站内搜索（即将上线）">
+        <span>搜索</span>
+        <kbd>⌘K</kbd>
+      </button>
+      <button
+        class="nav-toggle"
+        type="button"
+        data-nav-toggle
+        aria-expanded="false"
+        aria-controls="mobile-nav"
+        aria-label="打开导航菜单"
+      >
+        <span></span>
+        <span></span>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-nav" id="mobile-nav" data-mobile-nav>
+    <nav aria-label="移动端导航">
+      {
+        navItems.map((item) => (
+          <a href={item.href} class:list={[isActive(item.href) && 'is-active']}>
+            <span>{item.code}</span>
+            {item.label}
+          </a>
+        ))
+      }
+    </nav>
+    <div class="mobile-nav-foot">
+      <button class="search-trigger" type="button" data-search-open>
+        <span>搜索站内内容（即将上线）</span>
+        <kbd>⌘K</kbd>
+      </button>
+    </div>
+  </div>
 </header>

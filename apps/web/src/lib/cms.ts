@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import type {
   PostDetail,
   PostSummary,
@@ -11,6 +13,38 @@ const FETCH_TIMEOUT_MS = 4000
 interface ListResponse<T> {
   docs?: T[]
   totalDocs?: number
+}
+
+interface ContentSnapshot {
+  generatedAt?: string
+  products?: ProductDetail[]
+  posts?: PostSummary[]
+}
+
+let snapshotCache: ContentSnapshot | null | undefined
+
+/**
+ * 读取部署构建前由 CMS 生成的快照。
+ * 产品页保持 SSG：Docker 构建阶段无法访问 CMS 时，使用该快照生成真实产品页面。
+ */
+function readSnapshot(): ContentSnapshot | null {
+  if (snapshotCache !== undefined) return snapshotCache
+  const candidates = [
+    path.resolve(process.cwd(), 'src/data/content.snapshot.json'),
+    path.resolve(process.cwd(), 'apps/web/src/data/content.snapshot.json'),
+  ]
+  for (const file of candidates) {
+    try {
+      if (!fs.existsSync(file)) continue
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as ContentSnapshot
+      snapshotCache = parsed && typeof parsed === 'object' ? parsed : null
+      return snapshotCache
+    } catch {
+      // 尝试下一个候选路径
+    }
+  }
+  snapshotCache = null
+  return null
 }
 
 export function getCmsBaseUrl(): string {
@@ -49,6 +83,16 @@ export async function fetchPublishedPosts(limit = 50): Promise<PostSummary[]> {
   })
   const data = await fetchJson<ListResponse<PostSummary>>(`${base}/api/posts?${params.toString()}`)
   return (data.docs ?? []).filter((post) => post._status === 'published' || post._status === undefined)
+}
+
+/** 构建时获取文章列表：CMS 可达时走实时 API，否则回退到部署快照（用于静态首页）。 */
+export async function fetchPostsForBuild(limit = 4): Promise<PostSummary[]> {
+  try {
+    return await fetchPublishedPosts(limit)
+  } catch {
+    const snapshot = readSnapshot()
+    return (snapshot?.posts ?? []).slice(0, limit)
+  }
 }
 
 export async function fetchPublishedPostBySlug(slug: string): Promise<PostDetail | null> {
@@ -95,7 +139,7 @@ export async function fetchPreviewPost(token: string): Promise<PreviewFetchResul
   }
 }
 
-/** 产品页按方案在构建时静态生成；构建环境无法访问 CMS 时回退为空列表，不影响构建。 */
+/** 产品页按方案在构建时静态生成；CMS 不可达时回退到部署快照，再回退为空列表。 */
 export async function fetchPublishedProducts(): Promise<ProductSummary[]> {
   const base = getCmsBaseUrl()
   const params = new URLSearchParams({
@@ -112,6 +156,12 @@ export async function fetchPublishedProducts(): Promise<ProductSummary[]> {
     )
     return (data.docs ?? []).filter((product) => product._status === 'published' || product._status === undefined)
   } catch {
+    const snapshot = readSnapshot()
+    if (snapshot?.products?.length) {
+      return snapshot.products.filter(
+        (product) => product._status === 'published' || product._status === undefined,
+      )
+    }
     return []
   }
 }
@@ -132,6 +182,7 @@ export async function fetchProductForBuild(slug: string): Promise<ProductDetail 
     )
     return data.docs?.[0] ?? null
   } catch {
-    return null
+    const snapshot = readSnapshot()
+    return snapshot?.products?.find((product) => product.slug === slug) ?? null
   }
 }

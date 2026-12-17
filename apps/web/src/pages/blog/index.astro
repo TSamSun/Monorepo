@@ -3,7 +3,7 @@ import SiteFooter from '../../components/SiteFooter.astro'
 import SiteHeader from '../../components/SiteHeader.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
 import { fetchPublishedPosts } from '../../lib/cms'
-import { formatDate } from '../../lib/format'
+import { formatDateCompact } from '../../lib/format'
 import type { PostSummary } from '@site/shared'
 
 // 文章列表必须 SSR：发布后读者刷新即可见，不触发构建。
@@ -18,73 +18,199 @@ try {
 } catch {
   loadFailed = true
 }
+
+const tagCounts = new Map<string, number>()
+for (const post of posts) {
+  for (const tag of post.tags ?? []) {
+    const clean = tag.trim()
+    if (!clean) continue
+    tagCounts.set(clean, (tagCounts.get(clean) ?? 0) + 1)
+  }
+}
+const tags = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
+const featured = posts[0] ?? null
+const latest = posts.find((post) => post.publishedAt)?.publishedAt
+const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
+const adminHref = `${cmsBase}/admin`
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
 ---
 
-<BaseLayout title="博客 · 个人站" description="文章列表：记录开发、产品与思考。">
+<BaseLayout
+  title="文章 — 工程实践、建站手记与设计思考 | AicoLab"
+  description="AicoLab 的文章：本地优先、Astro、产品构建与设计思考。"
+  canonical="https://aicoglab.com/blog"
+  bodyClass="page-blog"
+>
   <SiteHeader />
-  <main class="mx-auto max-w-5xl px-6 pb-20 pt-8">
-    <p class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Writing</p>
-    <h1 class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">博客</h1>
-    <p class="mt-4 max-w-xl text-base leading-7 text-muted">
-      记录开发、产品与思考。列表由 Astro Node 按需渲染，内容来自 Payload 已发布文章。
-    </p>
-
-    {
-      loadFailed && (
-        <div class="mt-10 rounded-2xl border border-line bg-white/70 p-6 text-sm text-muted">
-          内容服务暂时不可用，请稍后刷新重试。
+  <main id="main" class="blog-page">
+    <section class="page-head">
+      <div class="container">
+        <div class="page-topline">
+          <span>WRITING // {pad(posts.length)}</span>
+          <span>LONG-FORM · NO COMMENTS</span>
         </div>
-      )
-    }
-
-    {
-      !loadFailed && posts.length === 0 && (
-        <div class="mt-10 rounded-2xl border border-line bg-white/70 p-8">
-          <p class="text-xs font-medium tracking-[0.18em] text-muted uppercase">Empty</p>
-          <h2 class="mt-3 text-xl font-semibold tracking-tight">还没有已发布文章</h2>
-          <p class="mt-2 max-w-xl text-sm leading-6 text-muted">
-            在 Payload 后台创建文章并发布后，刷新本页即可看到内容，无需重新构建。
-          </p>
+        <div class="page-head-grid">
+          <div>
+            <p class="eyebrow">WRITING / 文章</p>
+            <h1>写下，<br />是为了想清楚。</h1>
+            <p class="page-lead">
+              关于工程实践、独立开发与设计思考。技术是骨架，人文是为什么而做。
+            </p>
+          </div>
+          <dl class="hero-readout page-readout" aria-label="写作概览">
+            <div><dt>ESSAYS</dt><dd>{pad(posts.length)}</dd></div>
+            <div><dt>TOPICS</dt><dd>{pad(tags.length)}</dd></div>
+            <div><dt>COMMENTS</dt><dd>OFF</dd></div>
+            <div><dt>UPDATED</dt><dd>{latest ? formatDateCompact(latest) : '—'}</dd></div>
+          </dl>
         </div>
-      )
-    }
+      </div>
+    </section>
 
-    {
-      posts.length > 0 && (
-        <div class="mt-10 grid gap-5 sm:grid-cols-2">
-          {posts.map((post) => (
-            <article class="group overflow-hidden rounded-2xl border border-line bg-white/70 shadow-[0_18px_50px_-32px_rgba(23,23,28,0.45)] transition hover:-translate-y-0.5 hover:border-ink/30">
-              <a href={`/blog/${post.slug}`} class="block">
-                {post.coverUrl ? (
-                  <img
-                    src={post.coverUrl}
-                    alt={post.coverAlt || post.title}
-                    loading="lazy"
-                    class="aspect-[16/9] w-full object-cover"
-                  />
-                ) : (
-                  <div class="flex aspect-[16/9] w-full items-center justify-center bg-gradient-to-br from-ink/[0.06] to-accent/10">
-                    <span class="font-mono text-xs tracking-[0.2em] text-muted uppercase">Article</span>
+    <section class="section blog-section">
+      <div class="container blog-layout">
+        <div class="blog-main">
+          {
+            loadFailed && (
+              <div class="empty-panel blog-empty-panel">
+                <div>
+                  <p class="eyebrow">SERVICE UNAVAILABLE</p>
+                  <h2>内容服务暂时不可用</h2>
+                  <p>请稍后刷新重试。</p>
+                  <div class="empty-actions">
+                    <a class="btn btn-outline" href="/blog">刷新重试</a>
                   </div>
-                )}
-                <div class="p-5">
-                  <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-                    {post.publishedAt && <time datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
-                    {post.tags?.slice(0, 3).map((tag) => (
-                      <span class="rounded-full border border-line px-2 py-0.5">{tag}</span>
-                    ))}
+                </div>
+                <div class="empty-art">
+                  <img src="/assets/ink-mountain.svg" alt="" />
+                </div>
+              </div>
+            )
+          }
+
+          {
+            !loadFailed && posts.length === 0 && (
+              <div class="empty-panel blog-empty-panel">
+                <div>
+                  <p class="eyebrow">EMPTY / 暂无文章</p>
+                  <h2>还没有已发布文章</h2>
+                  <p>在 Payload 后台创建文章并发布后，刷新本页即可看到内容，无需重新构建。</p>
+                  <div class="empty-actions">
+                    <a class="btn btn-outline" href={adminHref}>进入 Payload 后台 <span aria-hidden="true">→</span></a>
                   </div>
-                  <h2 class="mt-3 text-lg font-semibold tracking-tight transition group-hover:text-accent">
-                    {post.title}
-                  </h2>
-                  {post.excerpt && <p class="mt-2 line-clamp-3 text-sm leading-6 text-muted">{post.excerpt}</p>}
+                </div>
+                <div class="empty-art">
+                  <img src="/assets/ink-mountain.svg" alt="" />
+                  <img class="empty-art-circuit" src="/assets/circuit-grid.svg" alt="" />
+                </div>
+              </div>
+            )
+          }
+
+          {
+            !loadFailed && featured && (
+              <a class="post-item post-item-feature" href={`/blog/${featured.slug}`}>
+                <div class="post-rail">
+                  <span>01</span>
+                  <time datetime={featured.publishedAt || undefined}>{formatDateCompact(featured.publishedAt)}</time>
+                </div>
+                <div class="post-main">
+                  <div class="post-meta">
+                    <span>{(featured.tags ?? []).filter(Boolean)[0] || '文章'}</span>
+                  </div>
+                  <h3>{featured.title}</h3>
+                  {featured.excerpt && <p>{featured.excerpt}</p>}
+                  <span class="post-more">READ / 阅读全文 <span aria-hidden="true">→</span></span>
                 </div>
               </a>
-            </article>
-          ))}
+            )
+          }
+
+          {
+            !loadFailed && posts.length > 0 && (
+              <>
+                <div class="blog-filters" role="group" aria-label="按标签筛选">
+                  <button type="button" class="is-active" data-blog-filter="all" aria-pressed="true">
+                    全部 <span>{pad(posts.length)}</span>
+                  </button>
+                  {tags.map(([tag, count]) => (
+                    <button type="button" data-blog-filter={tag} aria-pressed="false">
+                      {tag} <span>{pad(count)}</span>
+                    </button>
+                  ))}
+                </div>
+                <p class="sr-only" data-blog-status aria-live="polite"></p>
+
+                <ol class="blog-list" data-blog-list>
+                  {posts.map((post, index) => (
+                    <li data-tags={JSON.stringify(post.tags ?? [])} id={`post-${post.slug}`}>
+                      <a class="post-item" href={`/blog/${post.slug}`}>
+                        <div class="post-rail">
+                          <span>{pad(index + 1)}</span>
+                          <time datetime={post.publishedAt || undefined}>{formatDateCompact(post.publishedAt)}</time>
+                        </div>
+                        <div class="post-main">
+                          <div class="post-meta">
+                            <span>{(post.tags ?? []).filter(Boolean)[0] || '文章'}</span>
+                          </div>
+                          <h3>{post.title}</h3>
+                          {post.excerpt && <p>{post.excerpt}</p>}
+                          {(post.tags ?? []).length > 0 && (
+                            <div class="blog-tags">
+                              {(post.tags ?? []).filter(Boolean).map((tag) => (
+                                <span># {tag}</span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+                <p class="blog-count-line">共 {posts.length} 篇文章 · 按发布时间排序</p>
+              </>
+            )
+          }
         </div>
-      )
-    }
+
+        <aside class="blog-aside" aria-label="文章侧栏">
+          <div class="aside-block">
+            <span class="aside-label">TAGS / 标签</span>
+            {
+              tags.length > 0 ? (
+                <div class="tag-cloud">
+                  {tags.map(([tag]) => (
+                    <button type="button" class="tag-cloud-btn" data-blog-filter-link={tag}>
+                      # {tag}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p class="blog-empty">暂无标签</p>
+              )
+            }
+          </div>
+          <div class="aside-block">
+            <span class="aside-label">STATUS / 状态</span>
+            <ul>
+              <li><span>文章总数</span><em>{pad(posts.length)}</em></li>
+              <li><span>标签数量</span><em>{pad(tags.length)}</em></li>
+              <li><span>评论功能</span><em>OFF</em></li>
+              <li><span>渲染方式</span><em>SSR</em></li>
+            </ul>
+          </div>
+          <div class="aside-block aside-sub">
+            <span class="aside-label">NEWSLETTER / 每月一封</span>
+            <h3>实验室来信</h3>
+            <p>产品更新、构建日志，以及最近读到的好东西。订阅功能即将开放，当前不收集邮箱。</p>
+            <button class="btn btn-solid btn-block" type="button" disabled>订阅即将开放</button>
+          </div>
+        </aside>
+      </div>
+    </section>
   </main>
   <SiteFooter />
 </BaseLayout>

@@ -16,6 +16,9 @@ coverage/
 # 本地嵌入式 PostgreSQL 数据目录
 .pgdata/
 
+# 部署构建前生成的 CMS 内容快照（产品 SSG / 静态首页使用）
+apps/web/src/data/content.snapshot.json
+
 # 编辑器 / 系统
 .DS_Store
 Thumbs.db
