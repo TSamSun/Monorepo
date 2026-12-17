@@ -24,7 +24,7 @@
 │  ├─ nginx/nginx.conf     # 统一入口与路径分流
 │  ├─ .env.example
 │  └─ README.md            # 云服务器部署说明
-└─ .github/workflows/      # CI 与镜像构建/部署骨架
+└─ .github/workflows/      # CI 与自动部署流水线
 ```
 
 ## 本地开发（Windows / macOS / Linux）
@@ -90,10 +90,10 @@ docker run -d --name site-postgres -p 5432:5432 \
 
 ## 生产部署
 
-- **GitHub Actions 自动部署（推荐）**：见 [deploy/github-actions.md](./deploy/github-actions.md)。工作流 `.github/workflows/deploy.yml` 在 push `main` / `v*` 标签或手动触发时，构建 `cms`、`web` 镜像推送到 GHCR；部署作业在 runner 拉取镜像后通过 SSH 流式导入服务器，再执行 `deploy.sh --no-pull` 启动并完成健康检查（服务器无需直接访问 GHCR）。
+- **GitHub Actions 自动部署（推荐）**：见 [deploy/github-actions.md](./deploy/github-actions.md)。工作流 `.github/workflows/deploy.yml` 在 push `main` / `v*` 标签或手动触发时，通过 SSH 用 `git archive` 上传源码（约 130 KB）到服务器 `/opt/personal-site`，在服务器本地执行 `deploy.sh`（Docker Compose 构建并启动）并完成健康检查。
   - 必填 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`；可选 `DEPLOY_PORT`、`DEPLOY_KNOWN_HOSTS`。
   - 首次部署应用配置 Secrets：`SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`（可选 `HTTP_PORT`、`POSTGRES_DB`、`POSTGRES_USER`）；服务器已有 `deploy/.env` 时自动保留。
-  - 回滚：手动触发工作流并填写旧提交 SHA 作为 `image_tag`。
+  - 回滚：手动触发工作流并填写旧提交 SHA 作为 `git_ref`。
 - **手动部署（Ubuntu + Docker）**：见 [deploy/README.md](./deploy/README.md)。上传并解压源码包后，在服务器执行：
 
 ```bash

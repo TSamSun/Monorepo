@@ -8,7 +8,7 @@
 ### 服务器
 
 - Ubuntu 22.04 / 24.04 LTS（x86_64 / arm64），建议 **2 核 4 GB 内存、40 GB 磁盘**以上。
-- 具备 `sudo` 权限；服务器可访问代码仓库或镜像仓库。
+- 具备 `sudo` 权限；服务器可访问 Docker Hub 镜像源（GitHub Actions 部署时由服务器本地构建，无需访问代码仓库）。
 - 已安装 **Docker Engine 24+** 与 **Docker Compose v2**。
 
 在服务器上确认：
@@ -142,7 +142,7 @@ cd /opt/personal-site/deploy
 ```bash
 ./deploy.sh --help    # 查看说明
 ./deploy.sh --pull    # 不本地构建，拉取 CMS_IMAGE / WEB_IMAGE 指定的远程镜像后启动
-./deploy.sh --no-pull # 不拉取不构建，使用服务器上已导入的远程镜像启动（GitHub Actions 使用）
+./deploy.sh --no-pull # 不拉取不构建，使用服务器上已导入的远程镜像启动
 ```
 
 不通过脚本手动部署也可以：
@@ -213,10 +213,10 @@ cd deploy
 
 GitHub Actions 自动部署（推荐，完整接入步骤见 [github-actions.md](./github-actions.md)）：
 
-- 推送 `main` 分支、`v*` 标签或手动触发 `Build & Deploy`，工作流构建 `cms`、`web` 镜像并推送到 GHCR（标签为提交完整 SHA 与 `latest`）；
-- 部署作业通过 SSH 上传 `deploy/` 下的 compose、nginx 配置与 `deploy.sh`，首次部署按 Secrets 生成服务器 `.env`（已有则保留），在 runner 拉取 GHCR 镜像后通过 SSH 流式导入服务器（`docker save | gzip | ssh docker load`），再执行 `./deploy.sh --no-pull` 启动并做健康检查；
+- 推送 `main` 分支、`v*` 标签或手动触发 `Build & Deploy`，工作流通过 SSH 用 `git archive` 上传源码到服务器 `/opt/personal-site`（约 130 KB，不含 `.git` / `node_modules` / `.env`）；
+- 首次部署按 Secrets 生成服务器 `.env`（已有则保留），随后在服务器执行 `./deploy.sh`（Docker Compose 本地构建并启动，含健康检查）；服务器无需直接访问 GitHub/GHCR；
 - 所需 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`（可选 `DEPLOY_PORT`、`DEPLOY_KNOWN_HOSTS`）；首次部署还需 `SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`（可选 `HTTP_PORT`、`POSTGRES_DB`、`POSTGRES_USER`）；
-- 回滚：手动触发工作流并填写旧提交 SHA 作为 `image_tag`。
+- 回滚：手动触发工作流并填写旧提交 SHA 作为 `git_ref`。
 
 ## 9. HTTPS（域名确定后）
 

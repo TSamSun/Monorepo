@@ -1,14 +1,13 @@
-name: Build & Deploy
-
 # 自动部署流水线（Ubuntu + Docker Compose）：
-#   1. build-images：构建 apps/cms 与 apps/web 镜像并推送到 GHCR（标签为提交完整 SHA 与 latest）
-#   2. deploy：通过 SSH 上传 deploy 文件到服务器，首次部署时根据 Secrets 生成 .env（已有则保留），
-#      在 runner 拉取 GHCR 镜像并通过 SSH 流式导入服务器（docker save | gzip | ssh docker load），
-#      执行 deploy/deploy.sh --no-pull（含健康检查）
+#   通过 git archive 将源码上传到服务器，在服务器本地用 Docker Compose 构建并启动
+#   （服务器在国内，避免从 GitHub/GHCR 跨境传输大镜像；仅传输约 130 KB 源码包）。
+
+name: Build & Deploy
 #
 # 触发方式：
-#   - push 到 main 分支或 v* 标签：自动构建并部署
-#   - workflow_dispatch：可填写 image_tag 回滚/仅部署已有镜像标签（留空则重新构建并部署）
+#   - push 到 main 分支或 v* 标签：自动部署当前提交
+#   - workflow_dispatch：可填写 git_ref（提交 SHA / 标签 / 分支）用于回滚或部署指定版本；
+#     留空则部署触发时的提交
 #
 # 所需 Secrets 与接入步骤见 deploy/github-actions.md。
 on:
@@ -19,107 +18,29 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
-      image_tag:
-        description: '回滚/仅部署指定镜像标签（完整提交 SHA 或 latest）；留空则重新构建并部署'
+      git_ref:
+        description: '回滚/部署指定提交 SHA、标签或分支；留空则部署当前提交'
         required: false
         default: ''
         type: string
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  build-images:
-    name: Build & Push Images (GHCR)
-    if: github.event_name != 'workflow_dispatch' || inputs.image_tag == ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      image_prefix: ${{ steps.meta.outputs.image_prefix }}
-      image_tag: ${{ steps.meta.outputs.image_tag }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Compute image metadata
-        id: meta
-        env:
-          REPOSITORY: ${{ github.repository }}
-          COMMIT_SHA: ${{ github.sha }}
-        run: |
-          prefix="ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
-          echo "image_prefix=$prefix" >> "$GITHUB_OUTPUT"
-          echo "image_tag=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
-          echo "将构建镜像：$prefix/cms:$COMMIT_SHA、$prefix/web:$COMMIT_SHA"
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build & push cms image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/cms/Dockerfile
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.image_prefix }}/cms:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.image_prefix }}/cms:latest
-          cache-from: type=gha,scope=cms
-          cache-to: type=gha,mode=max,scope=cms
-
-      - name: Build & push web image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: apps/web/Dockerfile
-          push: true
-          tags: |
-            ${{ steps.meta.outputs.image_prefix }}/web:${{ steps.meta.outputs.image_tag }}
-            ${{ steps.meta.outputs.image_prefix }}/web:latest
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
-
   deploy:
     name: Deploy to Ubuntu Server
-    needs: build-images
-    if: always() && (needs.build-images.result == 'success' || needs.build-images.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: production
     concurrency:
       group: production-deploy
       cancel-in-progress: false
-    permissions:
-      contents: read
-      packages: read
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Resolve image metadata
-        id: meta
-        env:
-          INPUT_TAG: ${{ inputs.image_tag }}
-          COMMIT_SHA: ${{ github.sha }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          prefix="ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
-          tag="${INPUT_TAG:-$COMMIT_SHA}"
-          if ! [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]]; then
-            echo "::error::image_tag 非法：$tag（仅允许字母、数字、点、下划线、连字符）"
-            exit 1
-          fi
-          echo "image_prefix=$prefix" >> "$GITHUB_OUTPUT"
-          echo "image_tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "部署镜像：$prefix/cms:$tag、$prefix/web:$tag"
+        with:
+          ref: ${{ inputs.git_ref || github.sha }}
 
       - name: Validate required deploy secrets
         env:
@@ -186,16 +107,18 @@ jobs:
 
           ssh deploy-target "echo 'SSH 连接成功：'\$(hostname)"
 
-      - name: Upload deploy files to server
+      - name: Upload source to server
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
+          set -o pipefail
           # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
-          ssh deploy-target "mkdir -p '$DEPLOY_PATH/deploy/nginx'"
+          ssh deploy-target "mkdir -p '$DEPLOY_PATH'"
+          # 只上传受版本控制的源码（约 130 KB），不包含 .git、node_modules、.env 等
           # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
-          tar -C deploy -czf - docker-compose.yml deploy.sh .env.example nginx/nginx.conf \
-            | ssh deploy-target "tar -xzf - -C '$DEPLOY_PATH/deploy' && chmod +x '$DEPLOY_PATH/deploy/deploy.sh'"
-          echo "已上传 deploy 文件到 $DEPLOY_PATH/deploy"
+          git archive --format=tar.gz HEAD \
+            | ssh deploy-target "tar -xzf - -C '$DEPLOY_PATH' && chmod +x '$DEPLOY_PATH/deploy/deploy.sh'"
+          echo "已上传源码到 $DEPLOY_PATH（保留服务器现有 deploy/.env）"
 
       - name: Ensure server .env exists
         env:
@@ -259,53 +182,24 @@ jobs:
           } | ssh deploy-target "umask 077 && cat > '$env_file' && chmod 600 '$env_file'"
           echo "已在服务器生成 $env_file（权限 600）；后续部署将保留该文件"
 
-      - name: Login to GHCR on runner
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Pull images on runner
-        env:
-          IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
-          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
-        run: |
-          docker pull "$IMAGE_PREFIX/cms:$IMAGE_TAG"
-          docker pull "$IMAGE_PREFIX/web:$IMAGE_TAG"
-
-      - name: Transfer images to server
-        env:
-          IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
-          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
-        run: |
-          set -o pipefail
-          echo "通过 SSH 流式传输镜像到服务器（docker save | gzip | ssh docker load）…"
-          docker save "$IMAGE_PREFIX/cms:$IMAGE_TAG" "$IMAGE_PREFIX/web:$IMAGE_TAG" \
-            | gzip -1 \
-            | ssh deploy-target "docker load"
-          echo "镜像已导入服务器"
-
-      - name: Start services and verify
+      - name: Build and deploy on server
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
-          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
         run: |
           # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
-          ssh deploy-target "cd '$DEPLOY_PATH/deploy' && export CMS_IMAGE='$IMAGE_PREFIX/cms:$IMAGE_TAG' WEB_IMAGE='$IMAGE_PREFIX/web:$IMAGE_TAG' && ./deploy.sh --no-pull"
+          ssh deploy-target "cd '$DEPLOY_PATH/deploy' && ./deploy.sh"
 
       - name: Deployment summary
         env:
-          IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
-          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+          DEPLOY_REF: ${{ inputs.git_ref || github.sha }}
+          DEPLOY_SHA: ${{ github.sha }}
         run: |
           {
             echo "### 部署完成"
             echo ""
-            echo "- 镜像标签：\`$IMAGE_TAG\`"
-            echo "- CMS 镜像：\`$IMAGE_PREFIX/cms:$IMAGE_TAG\`"
-            echo "- Web 镜像：\`$IMAGE_PREFIX/web:$IMAGE_TAG\`"
+            echo "- 部署提交：\`$DEPLOY_REF\`"
+            echo "- 触发提交：\`$DEPLOY_SHA\`"
+            echo "- 构建方式：服务器本地 Docker Compose 构建（\`deploy/deploy.sh\`）"
             echo "- 访问地址：见服务器 \`deploy/.env\` 中的 \`SITE_URL\`"
             echo "- 后台入口：\`<SITE_URL>/admin\`（首次访问创建管理员）"
           } >> "$GITHUB_STEP_SUMMARY"

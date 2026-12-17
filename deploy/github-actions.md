@@ -10,36 +10,31 @@
 | SSH 用户 / 端口 | `ubuntu` / `22` |
 | 部署目录 | `/opt/personal-site` |
 | 对外访问地址 | `http://43.143.58.2` |
-| 镜像前缀（自动生成） | `ghcr.io/tsamsun/monorepo/cms`、`ghcr.io/tsamsun/monorepo/web` |
+| 部署方式 | GitHub Actions 上传源码 → 服务器本地 Docker Compose 构建并启动 |
 
 > 安全约束：本文档不包含任何真实私钥或密码。部署私钥只保存在你的本机并粘贴到 GitHub Secrets；数据库密码与 Payload 密钥用下文命令生成后直接写入 GitHub Secrets，不要写进仓库或文档。
 
 ## 1. 流水线方案
 
-采用 **GHCR 构建镜像 + runner 拉取后通过 SSH 流式导入服务器**（服务器无需直接访问 GHCR）：
+采用 **源码包上传服务器 + 服务器本地 Docker Compose 构建部署**：
 
 ```text
-push main / v* 标签 / 手动触发
+push main / v* 标签 / 手动触发（可填 git_ref 回滚）
         │
         ▼
-[build-images]（ubuntu-latest）
-  ├─ 构建 apps/cms → ghcr.io/tsamsun/monorepo/cms:<完整SHA> + :latest
-  └─ 构建 apps/web → ghcr.io/tsamsun/monorepo/web:<完整SHA> + :latest
-        │
-        ▼
-[deploy]（ubuntu-latest，environment: production，串行执行）
+[Deploy to Ubuntu Server]（ubuntu-latest，environment: production，串行执行）
   ├─ 用 DEPLOY_SSH_KEY 以 ubuntu 登录 43.143.58.2
-  ├─ tar over SSH 上传 docker-compose.yml、deploy.sh、.env.example、nginx/nginx.conf 到 /opt/personal-site/deploy
+  ├─ git archive 源码（约 130 KB，不含 .git / node_modules / .env）
+  │    | ssh deploy-target "tar -xzf - -C /opt/personal-site"
   ├─ 首次部署：若服务器无 deploy/.env，用 Secrets 生成（权限 600）；已有则保留不覆盖
-  ├─ 在 runner 用当次运行的 GITHUB_TOKEN 登录 ghcr.io 并 docker pull 两个镜像（无需额外 PAT）
-  ├─ 通过 SSH 流式导入服务器：docker save | gzip -1 | ssh deploy-target "docker load"
-  └─ 执行 CMS_IMAGE=... WEB_IMAGE=... ./deploy.sh --no-pull
-       （不拉取不构建 → docker compose up -d --no-build → 5 项健康检查）
+  └─ 执行 cd /opt/personal-site/deploy && ./deploy.sh
+       （docker compose up -d --build → 5 项健康检查）
 ```
 
-- 服务器不需要 clone 仓库、不需要安装 Node/pnpm、也不需要直接访问 `ghcr.io`；只需要 Docker、SSH 和目录写权限。
+- 服务器不需要 clone 仓库、不需要安装 Node/pnpm（构建在容器内完成）、不需要访问 GHCR；只需要 Docker、SSH 和目录写权限。
+- 采用服务器本地构建的原因：实测该腾讯云服务器直连 GHCR 约 60 KB/s、GitHub runner 直传镜像约 15 KB/s，而上传源码仅约 130 KB 且国内访问 Docker Hub 镜像源正常；服务器构建首次约 5～8 分钟，后续有 Docker 层缓存会更快。
 - 触发方式：push 到 `main`、push `v*` 标签，或 GitHub Actions 页面手动 `Run workflow`。
-- 回滚：手动触发并填写旧提交完整 SHA 作为 `image_tag`，跳过构建直接部署旧镜像（旧镜像由 runner 拉取并传输到服务器）。
+- 回滚：手动触发并填写旧提交完整 SHA 作为 `git_ref`，工作流会 checkout 该提交并重新上传源码、在服务器构建部署。
 
 ## 2. 源码包结构与 Windows PowerShell 首次推送
 
@@ -278,10 +273,11 @@ gh secret set POSTGRES_USER --body "site"
 
 ## 6. 首次触发与验证
 
-1. 按第 2.2 节执行 `git push -u origin main`，或在 GitHub **Actions → Build & Deploy → Run workflow** 手动触发（`image_tag` 留空）。
-2. 首次运行：
-   - `Build & Push Images (GHCR)` 构建并推送 `ghcr.io/tsamsun/monorepo/cms:<SHA>`、`/web:<SHA>`；
-   - `Deploy to Ubuntu Server` 上传部署文件、生成 `/opt/personal-site/deploy/.env`（600），在 runner 拉取镜像后通过 SSH 流式导入服务器，执行 `./deploy.sh --no-pull` 并完成健康检查。
+1. 按第 2.2 节执行 `git push -u origin main`，或在 GitHub **Actions → Build & Deploy → Run workflow** 手动触发（`git_ref` 留空）。
+2. 首次运行（单个 `Deploy to Ubuntu Server` 作业）：
+   - checkout 触发提交，通过 SSH 用 `git archive` 上传源码到 `/opt/personal-site`（约 130 KB）；
+   - 首次部署生成 `/opt/personal-site/deploy/.env`（600），已有则保留；
+   - 在服务器执行 `./deploy.sh`，由 Docker Compose 构建 `cms`、`web` 镜像并启动，完成 5 项健康检查；首次构建约 5～8 分钟，后续有 Docker 层缓存会更快。
 3. 在服务器验证：
 
 ```bash
@@ -306,7 +302,7 @@ sudo ss -ltnp | grep -E ':(80|443|3000|4321|5432)\b'
 
 ## 7. 回滚
 
-镜像以完整提交 SHA 为标签，回滚不需要重新构建：
+服务器按源码构建，回滚即部署旧提交的源码：
 
 1. 本地查看历史提交：
 
@@ -314,17 +310,15 @@ sudo ss -ltnp | grep -E ':(80|443|3000|4321|5432)\b'
 git log --format="%H %s" -n 10
 ```
 
-2. GitHub **Actions → Build & Deploy → Run workflow**：分支选 `main`，`image_tag` 填要回滚到的完整 40 位 SHA，运行后 `build-images` 跳过，`deploy` 由 runner 拉取旧镜像、传输到服务器并重启、做健康检查。
-3. 或登录服务器手动回滚（旧镜像需已在服务器或服务器可访问 GHCR）：
+2. GitHub **Actions → Build & Deploy → Run workflow**：分支选 `main`，`git_ref` 填要回滚到的完整 40 位 SHA（或标签/分支名）。工作流会 checkout 该提交、上传旧源码到服务器并重新构建、启动、做健康检查。
+3. 手动回滚：在服务器 `/opt/personal-site` 解压旧版本源码包后执行：
 
 ```bash
 cd /opt/personal-site/deploy
-CMS_IMAGE='ghcr.io/tsamsun/monorepo/cms:<旧SHA>' \
-WEB_IMAGE='ghcr.io/tsamsun/monorepo/web:<旧SHA>' \
-./deploy.sh --pull
+./deploy.sh
 ```
 
-注意：回滚只切换应用镜像，不会自动回滚数据库迁移；M1 仅初始迁移，后续迁移需保持向后兼容或手动处理。
+注意：回滚只切换应用源码，不会自动回滚数据库迁移；M1 仅初始迁移，后续迁移需保持向后兼容或手动处理。
 
 ## 8. 常见失败排查
 
@@ -335,91 +329,39 @@ WEB_IMAGE='ghcr.io/tsamsun/monorepo/web:<旧SHA>' \
 | `Permission denied (publickey)` | 公钥未写入 `/home/ubuntu/.ssh/authorized_keys` 或权限不对（`~/.ssh` 700、`authorized_keys` 600、属主 ubuntu）；先用第 3.3 节命令本地自测 |
 | `Host key verification failed` | 服务器重装或 IP 变化；重新执行 `ssh-keyscan -p 22 -H 43.143.58.2` 更新 `DEPLOY_KNOWN_HOSTS` |
 | `permission denied while trying to connect to the Docker daemon socket` | `ubuntu` 未加入 `docker` 组或会话未刷新；`sudo usermod -aG docker ubuntu` 后重新登录，确认 `groups` 含 `docker` |
-| 构建作业推送 GHCR 报 `denied` / `permission_denied` | 检查仓库 Settings → Actions → General → Workflow permissions 是否允许写权限；确认工作流 `packages: write` 未被组织策略限制 |
-| 部署作业在 `Pull images on runner` 拉取 GHCR 超时 / `EOF` | 属 GitHub runner 侧网络问题，重跑失败作业即可（无需重新构建）；若持续失败检查 GHCR 包是否存在、`GITHUB_TOKEN` 的 `packages: read` 权限 |
-| `Transfer images to server` 超时或 SSH 断开 | 镜像传输较大，依赖 runner→服务器带宽；确认服务器入站正常、磁盘充足（`df -h`），必要时重跑失败作业。若长期慢，见第 9 节离线导入方案 |
+| `Upload source to server` 失败 | 确认 `/opt/personal-site` 存在且属主为 `ubuntu`（`sudo mkdir -p /opt/personal-site && sudo chown -R ubuntu:ubuntu /opt/personal-site`）；检查服务器磁盘（`df -h`）与 SSH 连通性 |
+| `Build and deploy on server` 构建失败 / 内存不足 | 登录服务器查看 `free -h`、`docker compose logs --tail=200 cms web nginx`、`docker images`；首次构建建议 2C4G 以上并配置 2G swap；Actions 日志会输出 `docker compose up -d --build` 的完整构建日志 |
+| 构建时拉取 `node:22-bookworm-slim` 慢或失败 | 检查 `/etc/docker/daemon.json` 的 `registry-mirrors`（当前已配置腾讯云/DaoCloud 镜像源）；可手动 `docker pull node:22-bookworm-slim` 验证 |
+| `pnpm install` 依赖下载很慢 | 服务器访问 npmjs 偶发慢；可在 Dockerfile base 阶段设置 `ENV npm_config_registry=https://registry.npmmirror.com` 后重试（见第 9 节） |
 | `deploy.sh` 健康检查超时 | 登录服务器执行 `cd /opt/personal-site/deploy && docker compose logs --tail=200 cms web nginx`；检查 80 端口是否被占用、内存是否足够、`.env` 值是否合法；首次启动需等待迁移与 Next.js 就绪 |
 | `Bind for 0.0.0.0:80 failed: port is already allocated` | 宿主机已有服务占用 80；`sudo ss -ltnp \| grep :80` 找到并停止，或修改 `HTTP_PORT` 后重跑 |
-| 修改 GitHub Secret 后不生效 | 流水线只在服务器没有 `.env` 时生成；登录服务器编辑 `/opt/personal-site/deploy/.env` 后重新触发部署（或 `./deploy.sh --no-pull`） |
+| 修改 GitHub Secret 后不生效 | 流水线只在服务器没有 `.env` 时生成；登录服务器编辑 `/opt/personal-site/deploy/.env` 后重新触发部署（或 `./deploy.sh`） |
 | Windows 推送后 `deploy.sh` 报 `\r` 错误 | 确认已包含 `.gitattributes` 且 `git config core.autocrlf false`；工作流也会 `chmod +x`，如仍异常检查文件换行 |
 | `environment: production` 部署一直等待 | 仓库为该环境启用了必需审批；在 Actions 页面批准，或移除环境的 protection rules |
 
-## 9. 镜像传输慢或失败时的备选方案
+## 9. 服务器构建说明与网络优化
 
-当前流水线由 GitHub runner 拉取 GHCR 镜像，再通过 SSH 流式导入服务器，**服务器本身不需要直接访问 `ghcr.io`**（此前国内服务器直接 `docker compose pull` 极慢的问题已由此规避）。如果 runner 到服务器的传输仍慢或中断，可参考以下方案：
+### 为什么在服务器构建
 
-### 方案 A：应急离线导入镜像（推荐）
+- 实测（43.143.58.2）：服务器直连 GHCR 约 60 KB/s，GitHub runner 直传镜像约 15 KB/s；源码包仅约 130 KB，上传秒级完成；服务器访问国内镜像/软件源可达 100 MB/s 以上。
+- 因此流水线采用「上传源码 + 服务器 `./deploy.sh` 构建」：不需要 GHCR 登录、不需要跨境传输镜像，也不需要额外的镜像仓库账号。
+- 构建在容器内完成，服务器无需安装 Node/pnpm，只需 Docker 与 Docker Compose。
 
-在能访问 GHCR 的机器上导出镜像（镜像前缀为 `ghcr.io/tsamsun/monorepo`，标签为提交完整 SHA）：
+### 服务器要求与缓存
 
-```bash
-docker pull ghcr.io/tsamsun/monorepo/cms:<SHA>
-docker pull ghcr.io/tsamsun/monorepo/web:<SHA>
-docker save ghcr.io/tsamsun/monorepo/cms:<SHA> ghcr.io/tsamsun/monorepo/web:<SHA> \
-  | gzip -1 > site-images-<SHA>.tar.gz
-scp site-images-<SHA>.tar.gz ubuntu@43.143.58.2:/tmp/
-```
+- 当前服务器：Ubuntu、Docker 29 / Compose 2.40、3.6 GiB 内存 + 1.9 GiB swap、48 GB 可用磁盘，满足构建要求；建议至少 2 核 4 GB 内存并配置 2 GB swap。
+- Docker 构建层缓存在服务器本地：`pnpm install` 层仅在 `package.json` / `pnpm-lock.yaml` 变化时重跑，后续部署通常 1～3 分钟；首次约 5～8 分钟。
+- 磁盘不足时在服务器执行 `docker system prune -f`（不会删除运行中容器与卷）或 `docker builder prune`。
+- 首次构建会拉取 `node:22-bookworm-slim`、`postgres:17-alpine`、`nginx:1.27-alpine`；服务器 `/etc/docker/daemon.json` 已配置 `registry-mirrors`（腾讯云 + DaoCloud），拉取速度正常。
 
-在服务器导入并启动（不拉取、不构建）：
+### 可选优化
 
-```bash
-gunzip -c /tmp/site-images-<SHA>.tar.gz | docker load
-cd /opt/personal-site/deploy
-CMS_IMAGE='ghcr.io/tsamsun/monorepo/cms:<SHA>' \
-WEB_IMAGE='ghcr.io/tsamsun/monorepo/web:<SHA>' \
-./deploy.sh --no-pull
-curl -fsS http://127.0.0.1/healthz && curl -fsS http://127.0.0.1/api/health
-```
-
-注意：首次部署还需要 `postgres:17-alpine` 与 `nginx:1.27-alpine` 基础镜像（当前服务器已拉取）；若换新机且 Docker Hub 也受限，提前 `docker pull` 后 `docker save`/`load` 导入。
-
-### 方案 B：给服务器 Docker 配置代理（仅当希望服务器直接拉取时）
-
-需要一台腾讯云服务器可访问的 HTTP/HTTPS 代理（需符合网络与合规要求）：
-
-```bash
-sudo mkdir -p /etc/systemd/system/docker.service.d
-sudo tee /etc/systemd/system/docker.service.d/http-proxy.conf >/dev/null <<'EOF'
-[Service]
-Environment="HTTP_PROXY=http://<代理地址>:<端口>"
-Environment="HTTPS_PROXY=http://<代理地址>:<端口>"
-Environment="NO_PROXY=localhost,127.0.0.1"
-EOF
-sudo systemctl daemon-reload
-sudo systemctl restart docker
-curl -I --max-time 10 https://ghcr.io/v2/
-```
-
-说明：重启 Docker 会短暂停止容器；配置后也可手动在服务器执行 `./deploy.sh --pull`。代理同时可加速拉取 Docker Hub 基础镜像。
-
-### 方案 C：使用腾讯云 TCR 作为长期国内镜像源
-
-1. 在腾讯云容器镜像服务 TCR 创建命名空间（如 `personal-site`）与镜像仓库 `cms`、`web`，获取 registry 地址与访问凭证；
-2. 在能访问 GHCR 的机器（或后续在 CI 中增加同步步骤）把镜像转推到 TCR：
-
-```bash
-docker login <TCR_REGISTRY> -u <TCR_USERNAME>
-docker pull ghcr.io/tsamsun/monorepo/cms:<SHA>
-docker tag ghcr.io/tsamsun/monorepo/cms:<SHA> <TCR_REGISTRY>/personal-site/cms:<SHA>
-docker push <TCR_REGISTRY>/personal-site/cms:<SHA>
-# web 同理
-```
-
-3. 在服务器登录 TCR 并部署：
-
-```bash
-docker login <TCR_REGISTRY> -u <TCR_USERNAME>
-cd /opt/personal-site/deploy
-CMS_IMAGE='<TCR_REGISTRY>/personal-site/cms:<SHA>' \
-WEB_IMAGE='<TCR_REGISTRY>/personal-site/web:<SHA>' \
-./deploy.sh --pull
-```
-
-4. 若希望完全自动化，可在 `.github/workflows/deploy.yml` 中增加可选 Secrets（`TCR_REGISTRY`、`TCR_NAMESPACE`、`TCR_USERNAME`、`TCR_PASSWORD`）与镜像同步步骤；当前流水线默认只推送 GHCR。使用腾讯云同地域内网地址可显著提升拉取速度。
+- 依赖下载慢：可在 `apps/cms/Dockerfile` 与 `apps/web/Dockerfile` 的 `base` 阶段加入 `ENV npm_config_registry=https://registry.npmmirror.com`（如需同时加速 corepack 下载 pnpm，可加 `ENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com`），提交后重新部署。
+- 若未来改用预构建镜像 / 腾讯云 TCR：`deploy/deploy.sh` 仍保留 `--pull`、`--no-pull` 与 `CMS_IMAGE` / `WEB_IMAGE` 能力，可在服务器导入镜像或配置 TCR 后使用；当前工作流默认使用服务器本地构建，不依赖这些变量。
 
 ## 10. 安全说明
 
 - 本仓库不包含、也不会生成真实私钥或密码；部署私钥仅保存在你本机，只粘贴到 GitHub Secrets。
-- `.env` 只存在于服务器 `/opt/personal-site/deploy/.env`（权限 600），不进入 Git、不随源码包分发。
-- 流水线使用当次运行的内置 `GITHUB_TOKEN`；服务器不再保存 GHCR 登录态（镜像由 runner 拉取后通过 SSH 导入）。
+- `.env` 只存在于服务器 `/opt/personal-site/deploy/.env`（权限 600），不进入 Git、不随源码包分发；工作流上传源码不会覆盖已有 `.env`。
+- 流水线只使用仓库 Secrets 中的 SSH 凭据与首次部署配置；不使用 GHCR / `GITHUB_TOKEN` 推送或拉取镜像，服务器不保存镜像仓库登录态。
 - 建议为 `main` 开启分支保护，并为 `production` 环境按需开启部署审批。
