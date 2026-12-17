@@ -250,7 +250,8 @@ SITE_HOST="${SITE_HOST%%:*}"
 
 if [ "$SITE_SCHEME" = "https" ]; then
   CERT_DIR="/etc/letsencrypt/live/${SITE_HOST}"
-  if [ ! -f "${CERT_DIR}/fullchain.pem" ] || [ ! -f "${CERT_DIR}/privkey.pem" ]; then
+  # /etc/letsencrypt/live 通常为 root 700，使用 nginx 镜像以 root 身份校验只读挂载的证书
+  if ! "${COMPOSE[@]}" run --rm --no-deps -T nginx sh -c "test -f '${CERT_DIR}/fullchain.pem' && test -f '${CERT_DIR}/privkey.pem'" >/dev/null 2>&1; then
     fail "未找到证书 ${CERT_DIR}/fullchain.pem（或 privkey.pem）。请先用 certbot 签发证书，见 deploy/README.md 的 HTTPS 章节。"
   fi
 fi
