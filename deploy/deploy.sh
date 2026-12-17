@@ -324,7 +324,8 @@ wait_for() {
 log "等待服务就绪并执行健康检查…"
 health_ok=1
 wait_for "/" "个人站" "前端首页" || health_ok=0
-wait_for "/blog" "博客模块" "Astro SSR 占位页" || health_ok=0
+wait_for "/blog" "博客" "Astro SSR 文章列表" || health_ok=0
+wait_for "/products" "产品" "产品静态页" || health_ok=0
 wait_for "/healthz" '"service":"web"' "Astro 健康检查" || health_ok=0
 wait_for "/api/health" '"service":"cms"' "Payload 健康检查" || health_ok=0
 wait_for "/admin" "Payload" "Payload 后台" || health_ok=0
