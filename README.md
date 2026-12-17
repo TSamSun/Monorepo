@@ -130,3 +130,11 @@ Nginx 统一入口按路径分流：
 - 可见品牌名统一写作 **AICOGLAB**（全大写），不得使用其他大小写或拼写变体。
 - 域名、URL 与邮箱等技术标识保持小写：`aicoglab.com`、`https://aicoglab.com`。
 - 代码包名、容器名、环境变量、文件路径与 GitHub 仓库名等技术标识保持原样，不因品牌大小写调整而修改。
+
+## 社交渠道扩展
+
+- 后台入口：Payload Admin → **设置 → 站点设置（SiteSettings）→ 社交渠道（socialChannels）**。
+- 每个渠道可配置 `platform`（wechat / bilibili / xiaohongshu / github / email / other）、`label`、`accountName`、`handle`、`url`、`qrCodeUrl`、`description`、`enabled`、`placements`（footer / article / about）与 `sortOrder`。
+- `enabled` 控制是否展示，`placements` 控制展示位置：`footer` 全站页脚、`article` 文章详情底部、`about` 首页关于区；`sortOrder` 数字越小越靠前。
+- 后续新增 B 站、小红书等渠道只需在后台添加数据并配置 `enabled` 与 `placements`，前端无需改代码：有 `qrCodeUrl` 的渠道渲染二维码卡片，有 `url` 的渠道渲染图标 + 链接；未配置的渠道不会产生空占位。
+- 当前二维码使用仓库静态资源，例如 `/assets/social/wechat-qrcode.jpg`（文件位于 `apps/web/public/assets/social/`）；COS 媒体库接入后，直接把 `qrCodeUrl` 替换为 COS 地址即可。

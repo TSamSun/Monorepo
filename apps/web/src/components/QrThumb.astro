@@ -1,0 +1,32 @@
+---
+import type { SocialChannel } from '@site/shared'
+import { channelQrAlt, channelQrTitle } from '../lib/social'
+
+interface Props {
+  channel: SocialChannel
+  class?: string
+  size?: number
+  loading?: 'lazy' | 'eager'
+}
+
+const { channel, class: className = '', size = 104, loading = 'lazy' } = Astro.props
+const src = channel.qrCodeUrl?.trim() || ''
+const alt = channelQrAlt(channel)
+const title = channelQrTitle(channel)
+---
+
+{
+  src && (
+    <button
+      type="button"
+      class:list={['qr-thumb', className]}
+      data-qr-open
+      data-qr-src={src}
+      data-qr-alt={alt}
+      data-qr-title={title}
+      aria-label={`放大查看${alt}`}
+    >
+      <img src={src} alt={alt} width={size} height={size} loading={loading} decoding="async" />
+    </button>
+  )
+}

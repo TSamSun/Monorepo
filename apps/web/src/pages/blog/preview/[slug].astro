@@ -3,7 +3,7 @@ import ArticleView from '../../../components/ArticleView.astro'
 import SiteFooter from '../../../components/SiteFooter.astro'
 import SiteHeader from '../../../components/SiteHeader.astro'
 import BaseLayout from '../../../layouts/BaseLayout.astro'
-import { fetchPreviewPost } from '../../../lib/cms'
+import { fetchPreviewPost, fetchSiteSettings } from '../../../lib/cms'
 import type { PostDetail } from '@site/shared'
 
 // 草稿预览：SSR + noindex；必须携带后台登录后签发的有效预览令牌。
@@ -53,6 +53,8 @@ if (!token) {
 if (errorStatus) {
   Astro.response.status = errorStatus
 }
+
+const siteSettings = await fetchSiteSettings()
 ---
 
 <BaseLayout
@@ -63,7 +65,7 @@ if (errorStatus) {
   <SiteHeader />
   {
     post ? (
-      <ArticleView post={post} preview={true} />
+      <ArticleView post={post} preview={true} socialChannels={siteSettings.socialChannels} />
     ) : (
       <main id="main" class="article-page">
         <section class="section">
@@ -88,5 +90,5 @@ if (errorStatus) {
       </main>
     )
   }
-  <SiteFooter />
+  <SiteFooter socialChannels={siteSettings.socialChannels} />
 </BaseLayout>

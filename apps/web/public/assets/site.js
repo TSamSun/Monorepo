@@ -306,3 +306,68 @@
     });
   });
 })();
+
+/* ---------- 二维码放大灯箱 ---------- */
+(function () {
+  'use strict';
+
+  var dialog = document.querySelector('[data-qr-dialog]');
+  if (!dialog) return;
+  var image = dialog.querySelector('[data-qr-image]');
+  var title = dialog.querySelector('[data-qr-title]');
+  var lastTrigger = null;
+
+  function openDialog(trigger) {
+    lastTrigger = trigger;
+    var src = trigger.getAttribute('data-qr-src') || '';
+    var alt = trigger.getAttribute('data-qr-alt') || '二维码';
+    var label = trigger.getAttribute('data-qr-title') || alt;
+    if (image && src) {
+      image.src = src;
+      image.alt = alt;
+    }
+    if (title) title.textContent = label;
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+  }
+
+  function closeDialog() {
+    if (typeof dialog.close === 'function' && dialog.open) {
+      dialog.close();
+    } else {
+      dialog.removeAttribute('open');
+    }
+    if (lastTrigger && typeof lastTrigger.focus === 'function') {
+      lastTrigger.focus();
+    }
+  }
+
+  document.addEventListener('click', function (e) {
+    var target = e.target;
+    if (!target || !target.closest) return;
+    var trigger = target.closest('[data-qr-open]');
+    if (trigger) {
+      e.preventDefault();
+      openDialog(trigger);
+      return;
+    }
+    if (target.closest('[data-qr-close]') || target === dialog) {
+      e.preventDefault();
+      closeDialog();
+    }
+  });
+
+  dialog.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeDialog();
+    }
+  });
+
+  dialog.addEventListener('click', function (e) {
+    if (e.target === dialog) closeDialog();
+  });
+})();

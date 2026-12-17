@@ -89,8 +89,12 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('zh' | 'en') | ('zh' | 'en')[];
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'site-settings': SiteSetting;
+  };
+  globalsSelect: {
+    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
+  };
   locale: 'zh' | 'en';
   widgets: {
     collections: CollectionsWidget;
@@ -507,6 +511,77 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * 管理全站展示的社交渠道、二维码与关注入口。
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings".
+ */
+export interface SiteSetting {
+  id: number;
+  /**
+   * 配置后按 enabled 与 placements 展示在页脚、文章底部或首页关于区。二维码类渠道填写 qrCodeUrl；链接类渠道填写 url。
+   */
+  socialChannels?:
+    | {
+        platform: 'wechat' | 'bilibili' | 'xiaohongshu' | 'github' | 'email' | 'other';
+        enabled?: boolean | null;
+        /**
+         * 数字越小越靠前。
+         */
+        sortOrder?: number | null;
+        /**
+         * 例如：公众号、哔哩哔哩、小红书。
+         */
+        label: string;
+        /**
+         * 例如：AICOGLAB 公众号。
+         */
+        accountName?: string | null;
+        /**
+         * 用于展示 @handle 或微信号等账号标识。
+         */
+        handle?: string | null;
+        /**
+         * 链接类渠道填写主页链接；微信公众号等二维码渠道可留空。
+         */
+        url?: string | null;
+        /**
+         * 可填写站内静态路径（如 /assets/social/wechat-qrcode.jpg）或 COS 地址；仅二维码类渠道需要。
+         */
+        qrCodeUrl?: string | null;
+        description?: string | null;
+        placements?: ('footer' | 'article' | 'about')[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings_select".
+ */
+export interface SiteSettingsSelect<T extends boolean = true> {
+  socialChannels?:
+    | T
+    | {
+        platform?: T;
+        enabled?: T;
+        sortOrder?: T;
+        label?: T;
+        accountName?: T;
+        handle?: T;
+        url?: T;
+        qrCodeUrl?: T;
+        description?: T;
+        placements?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

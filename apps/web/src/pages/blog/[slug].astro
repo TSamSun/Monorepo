@@ -3,7 +3,7 @@ import ArticleView from '../../components/ArticleView.astro'
 import SiteFooter from '../../components/SiteFooter.astro'
 import SiteHeader from '../../components/SiteHeader.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
-import { fetchPublishedPostBySlug, fetchPublishedPosts } from '../../lib/cms'
+import { fetchPublishedPostBySlug, fetchPublishedPosts, fetchSiteSettings } from '../../lib/cms'
 import type { PostDetail, PostSummary } from '@site/shared'
 
 // 文章详情必须 SSR：发布/修改后刷新即生效。
@@ -48,6 +48,7 @@ const seo = post?.seo ?? {}
 const pageTitle = post ? `${seo.metaTitle || post.title} — AICOGLAB` : `文章不存在 — AICOGLAB`
 const description = post ? seo.metaDescription || post.excerpt || '' : ''
 const siteOrigin = 'https://aicoglab.com'
+const siteSettings = await fetchSiteSettings()
 ---
 
 <BaseLayout
@@ -62,7 +63,7 @@ const siteOrigin = 'https://aicoglab.com'
   <SiteHeader />
   {
     post ? (
-      <ArticleView post={post} nextPost={nextPost} />
+      <ArticleView post={post} nextPost={nextPost} socialChannels={siteSettings.socialChannels} />
     ) : (
       <main id="main" class="article-page">
         <section class="section">
@@ -89,5 +90,5 @@ const siteOrigin = 'https://aicoglab.com'
       </main>
     )
   }
-  <SiteFooter />
+  <SiteFooter socialChannels={siteSettings.socialChannels} />
 </BaseLayout>

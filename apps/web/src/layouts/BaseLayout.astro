@@ -50,6 +50,25 @@ const {
   <body class={bodyClass}>
     <a class="skip-link" href="#main">跳到主要内容</a>
     <slot />
+    <dialog class="qr-lightbox" data-qr-dialog aria-labelledby="qr-lightbox-title">
+      <div class="qr-lightbox-panel">
+        <div class="qr-lightbox-head">
+          <strong id="qr-lightbox-title" data-qr-title>微信公众号二维码</strong>
+          <button type="button" class="qr-lightbox-close" data-qr-close aria-label="关闭二维码预览">关闭 ×</button>
+        </div>
+        <div class="qr-lightbox-body">
+          <img
+            data-qr-image
+            src="/assets/social/wechat-qrcode.jpg"
+            alt="微信公众号二维码"
+            width="258"
+            height="258"
+            decoding="async"
+          />
+        </div>
+        <p class="qr-lightbox-note">微信扫一扫，或在手机上长按识别二维码。</p>
+      </div>
+    </dialog>
     <script is:inline src="/assets/site.js" defer></script>
   </body>
 </html>

@@ -1,0 +1,32 @@
+---
+import type { SocialChannel } from '@site/shared'
+import { channelHref, channelLabel } from '../lib/social'
+import SocialIcon from './SocialIcon.astro'
+
+interface Props {
+  channels: SocialChannel[]
+}
+
+const { channels } = Astro.props
+---
+
+<div class="social-link-list">
+  {
+    channels.map((channel) => {
+      const href = channelHref(channel)
+      if (!href) return null
+      const isMail = href.startsWith('mailto:')
+      return (
+        <a
+          class="social-link"
+          href={href}
+          target={isMail ? undefined : '_blank'}
+          rel={isMail ? undefined : 'noopener noreferrer'}
+        >
+          <SocialIcon platform={channel.platform} />
+          <span>{channelLabel(channel)}</span>
+        </a>
+      )
+    })
+  }
+</div>

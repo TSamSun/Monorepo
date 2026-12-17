@@ -1,14 +1,29 @@
 ---
 import MiniSplit from '../components/MiniSplit.astro'
+import QrThumb from '../components/QrThumb.astro'
 import SiteFooter from '../components/SiteFooter.astro'
 import SiteHeader from '../components/SiteHeader.astro'
+import SocialLinkList from '../components/SocialLinkList.astro'
 import BaseLayout from '../layouts/BaseLayout.astro'
-import { fetchPostsForBuild, fetchPublishedProducts } from '../lib/cms'
+import { fetchPostsForBuild, fetchPublishedProducts, fetchSiteSettings } from '../lib/cms'
 import { formatDateCompact } from '../lib/format'
+import {
+  channelQrDescription,
+  channelQrTitle,
+  getChannelsForPlacement,
+  splitSocialChannels,
+} from '../lib/social'
 
-const [allPosts, products] = await Promise.all([fetchPostsForBuild(100), fetchPublishedProducts()])
+const [allPosts, products, siteSettings] = await Promise.all([
+  fetchPostsForBuild(100),
+  fetchPublishedProducts(),
+  fetchSiteSettings(),
+])
 const recentPosts = allPosts.slice(0, 4)
 const productLinks = products.map((product) => ({ name: product.name, slug: product.slug }))
+const aboutChannels = getChannelsForPlacement(siteSettings, 'about')
+const { qrChannels: aboutQrChannels, linkChannels: aboutLinkChannels } =
+  splitSocialChannels(aboutChannels)
 
 function pad(value: number): string {
   return String(value).padStart(2, '0')
@@ -272,7 +287,38 @@ function pad(value: number): string {
           <div class="newsletter-meta"><span>NO SPAM</span><span>1 / MONTH</span><span>UNSUBSCRIBE ANYTIME</span></div>
         </div>
       </div>
+      {
+        (aboutQrChannels.length > 0 || aboutLinkChannels.length > 0) && (
+          <div class="container about-social" aria-label="关注与更多渠道">
+            {aboutQrChannels.length > 0 && (
+              <div class="about-social-qr-list">
+                {aboutQrChannels.map((channel) => (
+                  <div class="about-social-qr">
+                    <QrThumb channel={channel} class="about-qr" size={112} />
+                    <div class="about-social-copy">
+                      <span class="section-kicker">
+                        {channel.platform === 'wechat' ? 'WECHAT / 关注公众号' : 'SOCIAL / 关注'}
+                      </span>
+                      <strong>{channelQrTitle(channel)}</strong>
+                      <p>{channelQrDescription(channel)}</p>
+                      {channel.accountName && (
+                        <span class="about-social-account">{channel.accountName}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {aboutLinkChannels.length > 0 && (
+              <div class="about-social-links">
+                <span class="section-kicker">MORE / 更多渠道</span>
+                <SocialLinkList channels={aboutLinkChannels} />
+              </div>
+            )}
+          </div>
+        )
+      }
     </section>
   </main>
-  <SiteFooter products={productLinks} />
+  <SiteFooter products={productLinks} socialChannels={siteSettings.socialChannels} />
 </BaseLayout>

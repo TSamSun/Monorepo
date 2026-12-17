@@ -5,7 +5,9 @@ import type {
   PostSummary,
   ProductDetail,
   ProductSummary,
+  SiteSettings,
 } from '@site/shared'
+import { DEFAULT_SITE_SETTINGS } from './social'
 
 const DEFAULT_CMS_URL = 'http://localhost:3000'
 const FETCH_TIMEOUT_MS = 4000
@@ -19,6 +21,7 @@ interface ContentSnapshot {
   generatedAt?: string
   products?: ProductDetail[]
   posts?: PostSummary[]
+  siteSettings?: SiteSettings
 }
 
 let snapshotCache: ContentSnapshot | null | undefined
@@ -184,5 +187,25 @@ export async function fetchProductForBuild(slug: string): Promise<ProductDetail 
   } catch {
     const snapshot = readSnapshot()
     return snapshot?.products?.find((product) => product.slug === slug) ?? null
+  }
+}
+
+/**
+ * 读取站点设置（社交渠道等）。
+ * SSR 页面实时读取 CMS；构建阶段 CMS 不可达时回退部署快照；首次本地构建再回退默认公众号配置。
+ */
+export async function fetchSiteSettings(): Promise<SiteSettings> {
+  const base = getCmsBaseUrl()
+  const params = new URLSearchParams({ depth: '0', locale: 'zh' })
+  try {
+    const data = await fetchJson<SiteSettings>(
+      `${base}/api/globals/site-settings?${params.toString()}`,
+      2000,
+    )
+    return { socialChannels: data?.socialChannels ?? [] }
+  } catch {
+    const snapshot = readSnapshot()
+    if (snapshot?.siteSettings) return snapshot.siteSettings
+    return DEFAULT_SITE_SETTINGS
   }
 }

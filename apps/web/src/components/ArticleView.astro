@@ -1,17 +1,28 @@
 ---
-import type { PostDetail, PostSummary } from '@site/shared'
+import type { PostDetail, PostSummary, SocialChannel } from '@site/shared'
 import { renderMarkdown } from '@site/shared'
 import { enhanceArticleHtml } from '../lib/article'
 import { formatDate, formatDateCompact } from '../lib/format'
 import { renderLexical } from '../lib/richtext'
+import {
+  channelQrDescription,
+  channelQrTitle,
+  getChannelsForPlacement,
+  splitSocialChannels,
+} from '../lib/social'
+import QrThumb from './QrThumb.astro'
+import SocialLinkList from './SocialLinkList.astro'
 
 interface Props {
   post: PostDetail
   nextPost?: PostSummary | null
   preview?: boolean
+  socialChannels?: SocialChannel[] | null
 }
 
-const { post, nextPost = null, preview = false } = Astro.props
+const { post, nextPost = null, preview = false, socialChannels = null } = Astro.props
+const articleChannels = getChannelsForPlacement({ socialChannels }, 'article')
+const { qrChannels, linkChannels } = splitSocialChannels(articleChannels)
 
 const rawHtml =
   post.contentFormat === 'markdown'
@@ -160,6 +171,38 @@ const kickerCode = `AICOGLAB // ${post.contentFormat === 'markdown' ? 'MARKDOWN'
       </p>
     </div>
   </section>
+
+  {
+    (qrChannels.length > 0 || linkChannels.length > 0) && (
+      <section class="container article-social" aria-label="关注与更多渠道">
+        {qrChannels.length > 0 && (
+          <div class="article-social-qr-list">
+            {qrChannels.map((channel) => (
+              <div class="article-social-qr">
+                <QrThumb channel={channel} class="article-qr" size={120} />
+                <div class="article-social-copy">
+                  <span class="eyebrow">
+                    {channel.platform === 'wechat' ? 'WECHAT / 关注公众号' : 'SOCIAL / 关注'}
+                  </span>
+                  <h3>{channelQrTitle(channel)}</h3>
+                  <p>{channelQrDescription(channel)}</p>
+                  <span class="article-social-hint">
+                    微信扫一扫 · 长按识别二维码{channel.accountName ? ` · ${channel.accountName}` : ''}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {linkChannels.length > 0 && (
+          <div class="article-social-links">
+            <span class="eyebrow">MORE / 更多渠道</span>
+            <SocialLinkList channels={linkChannels} />
+          </div>
+        )}
+      </section>
+    )
+  }
 
   {
     nextPost && (

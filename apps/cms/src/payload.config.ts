@@ -10,6 +10,7 @@ import sharp from 'sharp'
 import { Posts } from './collections/Posts'
 import { Products } from './collections/Products'
 import { Users } from './collections/Users'
+import { SiteSettings } from './globals/SiteSettings'
 import { signPreviewToken, verifyPreviewToken } from './lib/preview-token'
 
 const filename = fileURLToPath(import.meta.url)
@@ -31,6 +32,7 @@ export default buildConfig({
     },
   },
   collections: [Posts, Products, Users],
+  globals: [SiteSettings],
   // 为 M3 多语言预留：内容字段已标记 localized，本轮前端仅使用默认语言 zh
   localization: {
     locales: [

@@ -1,4 +1,15 @@
 ---
+import type { SocialChannel } from '@site/shared'
+import { fetchSiteSettings } from '../lib/cms'
+import {
+  channelQrDescription,
+  channelQrTitle,
+  getChannelsForPlacement,
+  splitSocialChannels,
+} from '../lib/social'
+import QrThumb from './QrThumb.astro'
+import SocialLinkList from './SocialLinkList.astro'
+
 interface FooterProduct {
   name: string
   slug: string
@@ -6,13 +17,17 @@ interface FooterProduct {
 
 interface Props {
   products?: FooterProduct[]
+  socialChannels?: SocialChannel[] | null
 }
 
-const { products = [] } = Astro.props
+const { products = [], socialChannels } = Astro.props
 const year = new Date().getFullYear()
 const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
 const adminHref = `${cmsBase}/admin`
 const footerProducts = products.slice(0, 3)
+const settingsChannels = socialChannels ?? (await fetchSiteSettings()).socialChannels ?? []
+const footerChannels = getChannelsForPlacement({ socialChannels: settingsChannels }, 'footer')
+const { qrChannels, linkChannels } = splitSocialChannels(footerChannels)
 ---
 
 <footer class="site-footer">
@@ -57,6 +72,35 @@ const footerProducts = products.slice(0, 3)
       <span class="footer-stamp">07B / 青瓷浅绿 · 东方未来</span>
     </div>
   </div>
+  {
+    (qrChannels.length > 0 || linkChannels.length > 0) && (
+      <div class="container footer-social">
+        {qrChannels.length > 0 && (
+          <div class="footer-qr-list">
+            {qrChannels.map((channel) => (
+              <div class="footer-wechat">
+                <QrThumb channel={channel} class="footer-qr" size={104} />
+                <div class="footer-wechat-copy">
+                  <span class="footer-label">
+                    {channel.platform === 'wechat' ? 'WECHAT / 关注公众号' : 'SOCIAL / 关注'}
+                  </span>
+                  <strong>{channelQrTitle(channel)}</strong>
+                  <p>{channelQrDescription(channel)}</p>
+                  {channel.accountName && <span class="footer-account">{channel.accountName}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {linkChannels.length > 0 && (
+          <div class="footer-social-links">
+            <span class="footer-label">MORE / 其他渠道</span>
+            <SocialLinkList channels={linkChannels} />
+          </div>
+        )}
+      </div>
+    )
+  }
   <div class="container footer-bottom">
     <span>© {year} AICOGLAB · aicoglab.com</span>
     <span>左手人文，右手科技 · DESIGN 07B</span>

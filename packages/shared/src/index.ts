@@ -117,3 +117,31 @@ export interface PreviewTokenResponse {
   expiresIn: number
   previewUrl: string
 }
+
+export type SocialPlatform =
+  | 'wechat'
+  | 'bilibili'
+  | 'xiaohongshu'
+  | 'github'
+  | 'email'
+  | 'other'
+
+export type SocialPlacement = 'footer' | 'article' | 'about'
+
+export interface SocialChannel {
+  id?: string
+  platform: SocialPlatform
+  label?: string | null
+  accountName?: string | null
+  handle?: string | null
+  url?: string | null
+  qrCodeUrl?: string | null
+  description?: string | null
+  enabled?: boolean | null
+  placements?: SocialPlacement[] | null
+  sortOrder?: number | null
+}
+
+export interface SiteSettings {
+  socialChannels?: SocialChannel[] | null
+}
