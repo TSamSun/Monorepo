@@ -21,7 +21,7 @@
   border: 1px solid var(--line);
   border-radius: 3px;
   background: transparent;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 8.5px;
   color: var(--muted);
   cursor: pointer;
@@ -72,7 +72,7 @@
 }
 .empty-panel h2 {
   margin: 12px 0 12px;
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: clamp(24px, 3vw, 34px);
   line-height: 1.35;
   letter-spacing: .04em;
@@ -138,7 +138,7 @@
 .home-empty strong {
   display: block;
   margin-bottom: 6px;
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 19px;
   font-weight: 500;
   color: var(--ink);
@@ -180,7 +180,7 @@
 }
 .blog-count-line {
   margin: 18px 0 0;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: .06em;
   color: var(--muted);
@@ -234,7 +234,7 @@
 }
 .article-body h3 {
   margin: 36px 0 14px;
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 21px;
   line-height: 1.45;
   letter-spacing: .03em;
@@ -243,7 +243,7 @@
 }
 .article-body h4 {
   margin: 28px 0 10px;
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 500;
 }
@@ -274,7 +274,7 @@
   margin: 32px 0;
   padding: 22px 0 22px 24px;
   border-left: 2px solid var(--green);
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 20px;
   line-height: 1.7;
   letter-spacing: .03em;
@@ -316,7 +316,7 @@
 }
 .article-body th {
   background: var(--surface);
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: .06em;
   color: var(--green);
@@ -329,7 +329,7 @@
   background: var(--deep-bg);
   color: var(--deep-ink);
   overflow-x: auto;
-  font-family: var(--code);
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.75;
   tab-size: 2;
@@ -360,7 +360,7 @@
 }
 .toc-empty-note {
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 9px;
   line-height: 1.9;
   color: var(--muted);
@@ -387,7 +387,7 @@
   border: 1px solid var(--cinnabar);
   border-radius: 4px;
   background: rgba(194, 71, 47, .06);
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: .03em;
   color: var(--ink);
@@ -437,7 +437,7 @@
   position: absolute;
   left: 12px;
   bottom: 10px;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: .1em;
   color: var(--stage-dim);
@@ -458,7 +458,7 @@
 }
 .product-actions-note {
   margin: 0 0 18px;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: .04em;
   color: var(--muted);
@@ -506,7 +506,7 @@
   z-index: 1;
 }
 .product-shot-placeholder span {
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: .1em;
   color: var(--stage-dim);
@@ -527,7 +527,7 @@
   padding: 4px 9px;
   border: 1px solid var(--line);
   border-radius: 3px;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 8.5px;
   color: var(--muted);
 }
@@ -552,7 +552,7 @@
 }
 .product-screens figcaption {
   margin-top: 9px;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 8.5px;
   color: var(--muted);
 }
@@ -570,7 +570,7 @@
   text-align: center;
 }
 .search-soon strong {
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 22px;
   font-weight: 500;
   letter-spacing: .06em;
@@ -588,7 +588,7 @@
   padding: 3px 9px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  font-family: var(--mono);
+  font-family: var(--font-mono);
   font-size: 8.5px;
   letter-spacing: .08em;
   color: var(--green);
@@ -661,7 +661,7 @@ body {
 .empty-panel h2,
 .search-soon strong,
 .mobile-nav nav a {
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-weight: 600;
   letter-spacing: .01em;
 }
@@ -716,15 +716,15 @@ body {
   line-height: 1.9;
 }
 .hero-readout dd {
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-weight: 600;
 }
 .hero h1 {
-  font-family: var(--serif);
+  font-family: var(--font-serif);
   font-weight: 500;
 }
 .fusion-vertical {
-  font-family: var(--serif);
+  font-family: var(--font-serif);
 }
 
 /* 卡片 / 列表 / 摘要 */
@@ -867,14 +867,14 @@ body {
 }
 .article-body blockquote,
 .article-body .article-quote {
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 20px;
   line-height: 1.75;
   font-weight: 500;
   letter-spacing: .01em;
 }
 .article-body .article-quote p {
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 20px;
   line-height: 1.75;
   font-weight: 500;
@@ -884,7 +884,7 @@ body {
 .article-body pre code,
 .article-body p code,
 .article-callout code {
-  font-family: var(--code);
+  font-family: var(--font-mono);
 }
 .article-body p code,
 .article-callout code {
@@ -921,7 +921,7 @@ body {
   letter-spacing: .02em;
 }
 .code-block pre {
-  font-family: var(--code);
+  font-family: var(--font-mono);
   font-size: 13.5px;
   line-height: 1.75;
 }
@@ -1025,7 +1025,7 @@ body {
 .footer-wechat-copy strong {
   display: block;
   margin: 4px 0 4px;
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
   color: var(--ink);
@@ -1106,7 +1106,7 @@ body {
 }
 .article-social-copy h3 {
   margin: 6px 0 8px;
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 20px;
   line-height: 1.4;
   font-weight: 600;
@@ -1160,7 +1160,7 @@ body {
 .about-social-copy strong {
   display: block;
   margin: 4px 0 6px;
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 18px;
   line-height: 1.4;
   font-weight: 600;
@@ -1217,7 +1217,7 @@ body {
   margin-bottom: 16px;
 }
 .qr-lightbox-head strong {
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 600;
   color: var(--ink);
@@ -1289,5 +1289,381 @@ body {
   }
   .about-social-qr .qr-thumb {
     width: 104px;
+  }
+}
+
+/* ============================================================
+   A 宋黑经典：Noto Serif SC 700 标题 + Noto Sans SC 400/500/600 正文与 UI
+   + Noto Sans Mono 400/500 技术标签
+   ============================================================ */
+body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.8;
+  font-weight: 400;
+  letter-spacing: .01em;
+}
+
+/* 展示级标题：宋体 700 */
+.hero h1,
+.page-head h1,
+.article-header h1,
+.product-title-col h1,
+.section-head h2,
+.writing-intro h2,
+.product-row h2,
+.empty-panel h2,
+.download-band h2 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.hero h1 {
+  margin: 0 0 26px;
+  font-size: 86px;
+  line-height: 1.14;
+  letter-spacing: .02em;
+  font-weight: 700;
+}
+.article-header h1 {
+  max-width: 1080px;
+  margin: 26px 0 22px;
+  font-size: 54px;
+  line-height: 1.3;
+  letter-spacing: .015em;
+  font-weight: 700;
+}
+.page-head h1 {
+  letter-spacing: .015em;
+}
+.product-title-col h1 {
+  letter-spacing: .015em;
+}
+.section-head h2,
+.writing-intro h2,
+.product-row h2,
+.download-band h2 {
+  letter-spacing: .015em;
+}
+.fusion-vertical {
+  font-family: var(--font-serif);
+  font-weight: 700;
+}
+
+/* 卡片 / UI 标题：黑体 600 */
+.product-card h3,
+.post-item h3,
+.feature-card h3,
+.aside-sub h3,
+.author-box h3,
+.next-read h3,
+.about-newsletter h3,
+.about-lead,
+.about-statement blockquote,
+.product-quote blockquote,
+.product-tagline,
+.pr-tagline,
+.article-body h3,
+.article-social-copy h3,
+.about-social-copy strong,
+.footer-wechat-copy strong,
+.search-soon strong {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+/* 正文与阅读排版：黑体 400，16.5px / 1.85 */
+.hero-lead,
+.page-lead {
+  font-family: var(--font-sans);
+  font-size: 16.5px;
+  line-height: 1.85;
+  font-weight: 400;
+}
+.article-deck {
+  max-width: 720px;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.85;
+  font-weight: 400;
+  color: var(--hero-muted);
+}
+.article-body {
+  max-width: 38em;
+  font-family: var(--font-sans);
+  font-size: 16.5px;
+  line-height: 1.85;
+  font-weight: 400;
+  letter-spacing: .005em;
+  color: var(--ink);
+}
+.article-body > p {
+  margin: 0 0 1.25em;
+}
+.article-body > p.lead {
+  margin-bottom: 1.1em;
+  font-size: 17.5px;
+  line-height: 1.85;
+  font-weight: 400;
+  color: var(--ink);
+}
+.article-body h2 {
+  margin: 2.2em 0 .8em;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  line-height: 1.4;
+  letter-spacing: .015em;
+  font-weight: 700;
+}
+.article-body h3 {
+  margin: 1.8em 0 .65em;
+  font-family: var(--font-sans);
+  font-size: 19px;
+  line-height: 1.5;
+  letter-spacing: .01em;
+  font-weight: 600;
+}
+.article-body h4 {
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+}
+.article-body p,
+.article-body li {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  color: var(--ink);
+}
+.article-body ul,
+.article-body ol {
+  margin: 0 0 1.25em;
+}
+.article-body li {
+  margin-bottom: .45em;
+  line-height: 1.85;
+}
+.article-body strong,
+.article-body b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.article-body a {
+  font-weight: 500;
+}
+.article-body blockquote,
+.article-body .article-quote,
+.article-body .article-quote p {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.8;
+  letter-spacing: .005em;
+  font-weight: 400;
+}
+
+/* 导航 / 按钮 / 卡片 / 表单正文：黑体 400，强调 600 */
+.desktop-nav a,
+.mobile-nav nav a,
+.btn,
+.product-card > p,
+.feature-card p,
+.post-item p,
+.pr-points li,
+.empty-panel p,
+.about-copy > p,
+.footer-brand p,
+.footer-note,
+.footer-wechat-copy p,
+.about-social-copy p,
+.article-social-copy p,
+.toc a,
+.toc-mobile-links a,
+.search-soon p,
+.search-input,
+.newsletter-form input,
+.qr-lightbox-note,
+.article-social-hint {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+.btn {
+  font-weight: 500;
+}
+.desktop-nav a,
+.mobile-nav nav a {
+  font-weight: 500;
+}
+.mobile-nav nav a {
+  font-weight: 600;
+}
+.post-item h3,
+.product-card h3,
+.blog-list .post-item h3 {
+  font-weight: 600;
+}
+.post-item p,
+.product-card > p {
+  font-size: 15px;
+  line-height: 1.85;
+}
+.post-item-feature p {
+  font-size: 15px;
+  line-height: 1.85;
+}
+.byline-text strong {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+.toc a.is-active,
+.toc-mobile-links a.is-active {
+  font-weight: 600;
+}
+
+/* 技术标签与代码：Noto Sans Mono 400/500 */
+.eyebrow,
+.section-kicker,
+.brand-text small,
+.product-card h3 span,
+.pc-code,
+.pc-ver,
+.pr-code,
+.pr-status,
+.post-rail,
+.post-meta,
+.article-kicker,
+.byline-text span,
+.toc-title,
+.toc-num,
+.h2-index,
+.aside-label,
+.margin-note span,
+.next-meta,
+.article-tags span,
+.blog-tags span,
+.article-social-hint,
+.footer-label,
+.footer-coords,
+.footer-bottom,
+.footer-account,
+.about-social-account,
+.stats-strip dt,
+.spec-table dt,
+.code-head,
+.copy-btn,
+.code-caption,
+.search-trigger,
+.search-trigger kbd,
+.search-meta,
+.search-keys,
+.pr-art-placeholder span,
+.product-shot-placeholder span,
+.h1-en,
+.pr-caption,
+.product-note,
+.article-social-copy .eyebrow,
+.about-social-copy .section-kicker {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+.code-head,
+.copy-btn,
+.code-caption,
+.pr-code,
+.pr-status,
+.h2-index,
+.toc-num,
+.stats-strip dt {
+  font-weight: 500;
+}
+.article-body code,
+.article-body pre,
+.article-body pre code,
+.article-body p code,
+.article-callout code,
+.code-block pre,
+.code-block code {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+.article-body pre,
+.code-block pre {
+  font-size: 13px;
+  line-height: 1.75;
+}
+.article-body p code,
+.article-callout code {
+  font-size: .86em;
+}
+.code-block code {
+  font-size: inherit;
+}
+.stats-strip dt {
+  font-family: var(--font-mono);
+}
+.spec-table dd {
+  font-family: var(--font-sans);
+}
+
+/* 响应式：按移动端断点调整大标题 */
+@media (max-width: 1120px) {
+  .hero h1 {
+    font-size: 72px;
+  }
+  .article-header h1 {
+    font-size: 48px;
+  }
+  .product-title-col h1 {
+    font-size: clamp(54px, 7.2vw, 88px);
+  }
+}
+@media (max-width: 960px) {
+  .hero h1 {
+    font-size: 64px;
+  }
+  .article-header h1 {
+    font-size: 42px;
+  }
+}
+@media (max-width: 760px) {
+  .hero h1 {
+    margin-bottom: 22px;
+    font-size: clamp(42px, 11.6vw, 54px);
+    line-height: 1.16;
+    letter-spacing: .02em;
+  }
+  .article-header h1 {
+    margin: 18px 0 16px;
+    font-size: 34px;
+    line-height: 1.35;
+    letter-spacing: .01em;
+  }
+  .page-head h1 {
+    font-size: clamp(36px, 9.6vw, 46px);
+    line-height: 1.2;
+  }
+  .product-title-col h1 {
+    font-size: clamp(44px, 12vw, 60px);
+    line-height: 1.1;
+  }
+  .article-body {
+    font-size: 16px;
+    line-height: 1.85;
+  }
+  .article-body > p.lead {
+    font-size: 17px;
+  }
+  .article-body h2 {
+    font-size: 23px;
+  }
+  .article-body h3 {
+    font-size: 18px;
+  }
+  .article-deck {
+    font-size: 16px;
+    line-height: 1.85;
+  }
+  .hero-lead,
+  .page-lead {
+    font-size: 16px;
+    line-height: 1.85;
   }
 }

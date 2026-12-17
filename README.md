@@ -138,3 +138,17 @@ Nginx 统一入口按路径分流：
 - `enabled` 控制是否展示，`placements` 控制展示位置：`footer` 全站页脚、`article` 文章详情底部、`about` 首页关于区；`sortOrder` 数字越小越靠前。
 - 后续新增 B 站、小红书等渠道只需在后台添加数据并配置 `enabled` 与 `placements`，前端无需改代码：有 `qrCodeUrl` 的渠道渲染二维码卡片，有 `url` 的渠道渲染图标 + 链接；未配置的渠道不会产生空占位。
 - 当前二维码使用仓库静态资源，例如 `/assets/social/wechat-qrcode.jpg`（文件位于 `apps/web/public/assets/social/`）；COS 媒体库接入后，直接把 `qrCodeUrl` 替换为 COS 地址即可。
+
+## 字体规范
+
+- 字体方案：A 宋黑经典，全部自托管，不使用 Google Fonts 等外链字体。
+  - 标题：Noto Serif SC 700
+  - 正文 / UI：Noto Sans SC 400 / 500 / 600
+  - 技术标签 / 代码：Noto Sans Mono 400 / 500
+- 通过 Fontsource npm 包按需引入字重：`@fontsource/noto-serif-sc/700.css`、`@fontsource/noto-sans-sc/400.css`、`500.css`、`600.css`、`@fontsource/noto-sans-mono/400.css`、`500.css`；由 Astro/Vite 打包为站内静态资源，`@font-face` 使用 `font-display: swap`。
+- CSS 变量统一使用：
+  - `--font-serif: "Noto Serif SC", serif;`
+  - `--font-sans: "Noto Sans SC", sans-serif;`
+  - `--font-mono: "Noto Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;`
+- 排版基线：hero `86px / 1.14 / 0.02em`，文章标题 `54px / 1.3 / 0.015em`，正文 `16.5px / 1.85`；标题 700，正文 400，强调 600。后续新增页面统一使用上述变量与字重，不再引入楷体、旧宋体或系统字体栈。
+- 字体授权：Noto Serif SC、Noto Sans SC、Noto Sans Mono 均采用 SIL Open Font License 1.1（OFL-1.1）。Fontsource 仅负责 npm 分发与打包，字体版权归 Noto / Google 项目所有，许可证随依赖包一并分发。

@@ -27,19 +27,19 @@
     <path d="M8 27V13l10-4 10 4v14" fill="none" stroke="#17241f" stroke-width="1.4" stroke-linejoin="round"/>
     <path d="M14 27v-7h8v7" fill="none" stroke="#17241f" stroke-width="1.4"/>
     <circle cx="27" cy="10" r="2.4" fill="#2f7a6a"/>
-    <text x="50" y="20" font-family="'Noto Serif CJK SC','Source Han Serif SC','Songti SC',serif" font-size="21" font-weight="600" letter-spacing="2.8" fill="#141816">AICOGLAB</text>
-    <text x="50" y="34" font-family="'Noto Sans Mono CJK SC','JetBrains Mono',monospace" font-size="8.5" letter-spacing="1.4" fill="#556b62">AICOGLAB // LOCAL-FIRST</text>
+    <text x="50" y="20" font-family="'Noto Serif SC',serif" font-size="21" font-weight="600" letter-spacing="2.8" fill="#141816">AICOGLAB</text>
+    <text x="50" y="34" font-family="'Noto Sans Mono',monospace" font-size="8.5" letter-spacing="1.4" fill="#556b62">AICOGLAB // LOCAL-FIRST</text>
   </g>
 
   <!-- headline -->
-  <text x="72" y="238" font-family="'Noto Serif CJK SC','Source Han Serif SC','Songti SC',serif" font-size="88" font-weight="500" letter-spacing="4" fill="#101b17">左手人文，</text>
-  <text x="72" y="346" font-family="'Noto Serif CJK SC','Source Han Serif SC','Songti SC',serif" font-size="88" font-weight="500" letter-spacing="4" fill="#101b17">右手科技。</text>
-  <text x="76" y="408" font-family="'Noto Sans CJK SC','PingFang SC',sans-serif" font-size="20" fill="#3d5149">左手人文，右手科技 · 本地优先与长文写作</text>
+  <text x="72" y="238" font-family="'Noto Serif SC',serif" font-size="88" font-weight="500" letter-spacing="4" fill="#101b17">左手人文，</text>
+  <text x="72" y="346" font-family="'Noto Serif SC',serif" font-size="88" font-weight="500" letter-spacing="4" fill="#101b17">右手科技。</text>
+  <text x="76" y="408" font-family="'Noto Sans SC',sans-serif" font-size="20" fill="#3d5149">左手人文，右手科技 · 本地优先与长文写作</text>
 
   <!-- rule + footer -->
   <line x1="76" y1="462" x2="560" y2="462" stroke="#17241f" stroke-opacity=".28" stroke-width="1"/>
-  <text x="76" y="506" font-family="'Noto Sans Mono CJK SC','JetBrains Mono',monospace" font-size="13" letter-spacing="1.6" fill="#2f7a6a">aicoglab.com</text>
-  <text x="76" y="536" font-family="'Noto Sans Mono CJK SC','JetBrains Mono',monospace" font-size="11" letter-spacing="1.4" fill="#556b62">LOCAL-FIRST · LONG-FORM · NO TRACKING</text>
+  <text x="76" y="506" font-family="'Noto Sans Mono',monospace" font-size="13" letter-spacing="1.6" fill="#2f7a6a">aicoglab.com</text>
+  <text x="76" y="536" font-family="'Noto Sans Mono',monospace" font-size="11" letter-spacing="1.4" fill="#556b62">LOCAL-FIRST · LONG-FORM · NO TRACKING</text>
 
   <!-- right: mountain + circuit fusion -->
   <g transform="translate(560 120)">
@@ -52,8 +52,8 @@
     <circle cx="340" cy="198" r="13" fill="none" stroke="#c2472f" stroke-opacity=".5" stroke-width="1.2"/>
 
     <!-- vertical slogan -->
-    <text x="24" y="84" font-family="'Noto Serif CJK SC','Songti SC',serif" font-size="21" letter-spacing="4" writing-mode="vertical-rl" fill="#17241f" opacity=".9">左手人文</text>
-    <text x="62" y="84" font-family="'Noto Serif CJK SC','Songti SC',serif" font-size="21" letter-spacing="4" writing-mode="vertical-rl" fill="#2f7a6a">右手科技</text>
+    <text x="24" y="84" font-family="'Noto Serif SC',serif" font-size="21" letter-spacing="4" writing-mode="vertical-rl" fill="#17241f" opacity=".9">左手人文</text>
+    <text x="62" y="84" font-family="'Noto Serif SC',serif" font-size="21" letter-spacing="4" writing-mode="vertical-rl" fill="#2f7a6a">右手科技</text>
 
     <!-- circuit -->
     <g fill="none" stroke="#2f7a6a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -82,7 +82,7 @@
       <rect width="86" height="86" rx="6" fill="#1c2e27" stroke="#2f7a6a" stroke-width="1.6"/>
       <rect x="17" y="17" width="52" height="52" rx="2" fill="none" stroke="#6cc3ac" stroke-opacity=".55" stroke-width="1.2"/>
       <path d="M17 33H6M17 51H6M69 33h11M69 51h11M34 17V6M52 17V6M34 69v11M52 69v11" stroke="#6cc3ac" stroke-width="1.2"/>
-      <text x="43" y="50" text-anchor="middle" font-family="'Noto Serif CJK SC','Songti SC',serif" font-size="18" letter-spacing="1.5" fill="#eef3ec">星图</text>
+      <text x="43" y="50" text-anchor="middle" font-family="'Noto Serif SC',serif" font-size="18" letter-spacing="1.5" fill="#eef3ec">星图</text>
     </g>
   </g>
 </svg>
