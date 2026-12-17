@@ -136,6 +136,13 @@ export interface Post {
    * 列表与 SEO 默认描述使用；留空时回退到正文摘要或标题
    */
   excerpt?: string | null;
+  /**
+   * 默认 Lexical。切换格式只改变预览/前台渲染来源，不会自动转换或删除另一字段的内容。
+   */
+  contentFormat: 'lexical' | 'markdown';
+  /**
+   * 仅当正文格式为 Lexical 富文本时生效；切换为 Markdown 后此字段保留但不渲染。
+   */
   content?: {
     root: {
       type: string;
@@ -151,6 +158,10 @@ export interface Post {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * 仅当正文格式为 Markdown 时生效。支持标题、列表、引用、代码块、链接、图片等；保存/预览/前台渲染时由服务端清洗 HTML。
+   */
+  contentMarkdown?: string | null;
   /**
    * COS 媒体库待接入；当前填写外部图片 URL，留空时前台使用占位样式
    */
@@ -365,7 +376,9 @@ export interface PostsSelect<T extends boolean = true> {
   title?: T;
   slug?: T;
   excerpt?: T;
+  contentFormat?: T;
   content?: T;
+  contentMarkdown?: T;
   coverUrl?: T;
   coverAlt?: T;
   tags?: T;

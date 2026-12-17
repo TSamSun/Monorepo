@@ -84,6 +84,7 @@ pnpm --filter @site/cms migrate
 - 草稿预览：后台登录用户在文章编辑页点击预览会获得带签名令牌的 `/blog/preview/<slug>?token=...` 链接；也可调用 `GET /api/preview-token?slug=<slug>`（需后台登录态）。预览页 SSR 且 `noindex`，无令牌返回 401、无效/过期令牌返回 403，不泄露草稿内容。令牌默认 1 小时有效，使用 `PAYLOAD_SECRET` 做 HMAC-SHA256 签名。
 - 产品页 `/products`、`/products/[slug]` 为构建时静态生成（SSG）；构建环境无法访问 CMS 时回退为空列表占位。
 - 媒体/COS 尚未接入：封面、截图、OG 图目前使用 URL 字段，不落本地磁盘。
+- **Markdown 双格式**：`posts.contentFormat` 支持 `lexical`（默认）/ `markdown`；`contentMarkdown` 仅在 Markdown 格式下生效，已有内容不自动转换。后台提供等宽编辑区与服务端清洗后的预览（`POST /api/markdown-preview`，需登录）；Astro 端 `renderMarkdown` 使用 marked + sanitize-html 白名单清洗（禁用脚本、事件属性与 `javascript:`/`data:` 等危险协议），预览页与详情页共用同一套渲染分支。
 ### Docker Compose（可选）
 
 本地也可以用 Docker 只起 PostgreSQL：

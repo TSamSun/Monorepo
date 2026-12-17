@@ -1,5 +1,6 @@
 import * as migration_20261217_060819_initial from './20261217_060819_initial';
 import * as migration_20261217_083711_m2_content from './20261217_083711_m2_content';
+import * as migration_20261217_101621_m3_markdown from './20261217_101621_m3_markdown';
 
 export const migrations = [
   {
@@ -10,6 +11,11 @@ export const migrations = [
   {
     up: migration_20261217_083711_m2_content.up,
     down: migration_20261217_083711_m2_content.down,
-    name: '20261217_083711_m2_content'
+    name: '20261217_083711_m2_content',
+  },
+  {
+    up: migration_20261217_101621_m3_markdown.up,
+    down: migration_20261217_101621_m3_markdown.down,
+    name: '20261217_101621_m3_markdown'
   },
 ];

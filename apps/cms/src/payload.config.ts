@@ -1,6 +1,6 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { BlocksFeature, CodeBlock, lexicalEditor } from '@payloadcms/richtext-lexical'
-import { SITE_NAME } from '@site/shared'
+import { renderMarkdown, SITE_NAME } from '@site/shared'
 import { config as loadEnv } from 'dotenv'
 import path from 'path'
 import { buildConfig } from 'payload'
@@ -53,6 +53,33 @@ export default buildConfig({
           ok: true,
           service: 'cms',
         }),
+    },
+    {
+      // 后台 Markdown 编辑器预览：仅登录管理员可用，返回服务端清洗后的 HTML
+      path: '/markdown-preview',
+      method: 'post',
+      handler: async (req) => {
+        if (!req.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+        let body: { markdown?: unknown }
+        try {
+          if (typeof req.json !== 'function') {
+            return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
+          }
+          body = (await req.json()) as { markdown?: unknown }
+        } catch {
+          return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
+        }
+        const markdown = typeof body?.markdown === 'string' ? body.markdown : ''
+        if (markdown.length > 200_000) {
+          return Response.json({ error: 'Markdown content too large' }, { status: 413 })
+        }
+        return Response.json(
+          { html: renderMarkdown(markdown) },
+          { headers: { 'Cache-Control': 'no-store' } },
+        )
+      },
     },
     {
       // 仅后台已登录用户可获取草稿预览令牌

@@ -5,7 +5,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro'
 import { fetchPreviewPost } from '../../../lib/cms'
 import { formatDate } from '../../../lib/format'
 import { renderLexical } from '../../../lib/richtext'
-import type { PostDetail } from '@site/shared'
+import { renderMarkdown, type PostDetail } from '@site/shared'
 
 // 草稿预览：SSR + noindex；必须携带后台登录后签发的有效预览令牌。
 export const prerender = false
@@ -55,7 +55,11 @@ if (errorStatus) {
   Astro.response.status = errorStatus
 }
 
-const contentHtml = post ? renderLexical(post.content) : ''
+const contentHtml = post
+  ? post.contentFormat === 'markdown'
+    ? renderMarkdown(post.contentMarkdown)
+    : renderLexical(post.content)
+  : ''
 ---
 
 <BaseLayout title={post ? `预览：${post.title} · 个人站` : `${errorTitle} · 个人站`} noindex={true}>

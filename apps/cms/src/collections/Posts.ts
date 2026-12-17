@@ -106,10 +106,57 @@ export const Posts: CollectionConfig = {
               },
             },
             {
+              name: 'contentFormat',
+              label: '正文格式',
+              type: 'select',
+              required: true,
+              defaultValue: 'lexical',
+              options: [
+                {
+                  label: 'Lexical 富文本',
+                  value: 'lexical',
+                },
+                {
+                  label: 'Markdown',
+                  value: 'markdown',
+                },
+              ],
+              admin: {
+                description:
+                  '默认 Lexical。切换格式只改变预览/前台渲染来源，不会自动转换或删除另一字段的内容。',
+              },
+            },
+            {
+              type: 'ui',
+              name: 'contentFormatNotice',
+              admin: {
+                components: {
+                  Field: '/components/ContentFormatNotice#ContentFormatNotice',
+                },
+              },
+            },
+            {
               name: 'content',
-              label: '正文',
+              label: '正文（Lexical，仅 lexical 生效）',
               type: 'richText',
               localized: true,
+              admin: {
+                description: '仅当正文格式为 Lexical 富文本时生效；切换为 Markdown 后此字段保留但不渲染。',
+              },
+            },
+            {
+              name: 'contentMarkdown',
+              label: 'Markdown 正文（仅 markdown 生效）',
+              type: 'textarea',
+              localized: true,
+              admin: {
+                rows: 24,
+                description:
+                  '仅当正文格式为 Markdown 时生效。支持标题、列表、引用、代码块、链接、图片等；保存/预览/前台渲染时由服务端清洗 HTML。',
+                components: {
+                  Field: '/components/MarkdownEditor#MarkdownEditor',
+                },
+              },
             },
             {
               name: 'coverUrl',

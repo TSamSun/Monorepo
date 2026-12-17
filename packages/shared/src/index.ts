@@ -24,6 +24,9 @@ export function normalizeLocale(value: string | null | undefined): Locale {
 }
 
 export type ContentStatus = 'draft' | 'published'
+export type ContentFormat = 'lexical' | 'markdown'
+
+export { renderMarkdown } from './markdown'
 
 export interface SeoFields {
   metaTitle?: string | null
@@ -68,7 +71,9 @@ export interface PostSummary {
 }
 
 export interface PostDetail extends PostSummary {
+  contentFormat?: ContentFormat | null
   content?: LexicalContent | null
+  contentMarkdown?: string | null
 }
 
 export interface ProductFeature {

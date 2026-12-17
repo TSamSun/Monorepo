@@ -5,7 +5,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro'
 import { fetchPublishedPostBySlug } from '../../lib/cms'
 import { formatDate } from '../../lib/format'
 import { renderLexical } from '../../lib/richtext'
-import type { PostDetail } from '@site/shared'
+import { renderMarkdown, type PostDetail } from '@site/shared'
 
 // 文章详情必须 SSR：发布/修改后刷新即生效。
 export const prerender = false
@@ -34,7 +34,11 @@ if (errorStatus) {
 const seo = post?.seo ?? {}
 const pageTitle = post ? `${seo.metaTitle || post.title} · 个人站` : '文章不存在 · 个人站'
 const description = post ? seo.metaDescription || post.excerpt || '' : ''
-const contentHtml = post ? renderLexical(post.content) : ''
+const contentHtml = post
+  ? post.contentFormat === 'markdown'
+    ? renderMarkdown(post.contentMarkdown)
+    : renderLexical(post.content)
+  : ''
 const siteOrigin = 'https://aicoglab.com'
 ---
 
