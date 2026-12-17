@@ -23,7 +23,7 @@ interface Props {
 
 const { product } = Astro.props
 const seo = product.seo ?? {}
-const pageTitle = `${seo.metaTitle || product.name} — AicoLab`
+const pageTitle = `${seo.metaTitle || product.name} — AICOGLAB`
 const description = seo.metaDescription || product.summary || ''
 const tags = (product.tags ?? []).filter(Boolean)
 const features = (product.features ?? []).map((feature) => feature.text).filter((text): text is string => Boolean(text))
@@ -158,7 +158,7 @@ function pad(value: number): string {
                 <div class="product-shot-placeholder">
                   <img src="/assets/ink-mountain.svg" alt="" />
                   <img class="shot-circuit" src="/assets/circuit-grid.svg" alt="" />
-                  <span>AICOLAB // {product.slug.toUpperCase()} // VISUAL COMING SOON</span>
+                  <span>AICOGLAB // {product.slug.toUpperCase()} // VISUAL COMING SOON</span>
                 </div>
               </div>
             </div>
@@ -229,11 +229,11 @@ function pad(value: number): string {
       <div class="container quote-grid">
         <div class="quote-label">
           <span class="section-kicker">NOTE</span>
-          <span>产品观 / AICOLAB</span>
+          <span>产品观 / AICOGLAB</span>
         </div>
         <div>
           <blockquote>工具是技术，为谁而做是人文。</blockquote>
-          <p class="quote-by">— AicoLab</p>
+          <p class="quote-by">— AICOGLAB</p>
         </div>
       </div>
     </section>

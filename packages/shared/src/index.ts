@@ -1,5 +1,5 @@
-export const SITE_NAME = 'AicoLab'
-export const SITE_DESCRIPTION = 'AicoLab 的个人站：左手人文，右手科技。'
+export const SITE_NAME = 'AICOGLAB'
+export const SITE_DESCRIPTION = 'AICOGLAB 的个人站：左手人文，右手科技。'
 
 export const SUPPORTED_LOCALES = ['zh', 'en'] as const
 export type Locale = (typeof SUPPORTED_LOCALES)[number]
