@@ -22,3 +22,91 @@ export function normalizeLocale(value: string | null | undefined): Locale {
   }
   return DEFAULT_LOCALE
 }
+
+export type ContentStatus = 'draft' | 'published'
+
+export interface SeoFields {
+  metaTitle?: string | null
+  metaDescription?: string | null
+  ogImage?: string | null
+  noindex?: boolean | null
+}
+
+/** Payload Lexical richText JSON（仅声明前端渲染所需的最小结构） */
+export interface LexicalNode {
+  type?: string
+  tag?: string
+  listType?: string
+  format?: number | string
+  text?: string
+  url?: string
+  fields?: {
+    url?: string
+    newTab?: boolean
+  }
+  children?: LexicalNode[]
+  [key: string]: unknown
+}
+
+export interface LexicalContent {
+  root?: LexicalNode
+}
+
+export interface PostSummary {
+  id: number | string
+  title: string
+  slug: string
+  excerpt?: string | null
+  coverUrl?: string | null
+  coverAlt?: string | null
+  tags?: string[] | null
+  seo?: SeoFields | null
+  publishedAt?: string | null
+  _status?: ContentStatus
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface PostDetail extends PostSummary {
+  content?: LexicalContent | null
+}
+
+export interface ProductFeature {
+  id?: string
+  text?: string | null
+}
+
+export interface ProductScreenshot {
+  id?: string
+  url?: string | null
+  alt?: string | null
+}
+
+export interface ProductSummary {
+  id: number | string
+  name: string
+  slug: string
+  summary?: string | null
+  coverUrl?: string | null
+  coverAlt?: string | null
+  tags?: string[] | null
+  features?: ProductFeature[] | null
+  screenshots?: ProductScreenshot[] | null
+  videoUrl?: string | null
+  pricingRef?: string | null
+  seo?: SeoFields | null
+  publishedAt?: string | null
+  _status?: ContentStatus
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface ProductDetail extends ProductSummary {
+  description?: LexicalContent | null
+}
+
+export interface PreviewTokenResponse {
+  token: string
+  expiresIn: number
+  previewUrl: string
+}

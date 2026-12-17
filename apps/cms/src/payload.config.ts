@@ -7,13 +7,18 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
+import { Posts } from './collections/Posts'
+import { Products } from './collections/Products'
 import { Users } from './collections/Users'
+import { signPreviewToken, verifyPreviewToken } from './lib/preview-token'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 // 环境变量集中在仓库根目录 .env；Next.js 自身的 env 加载不会覆盖已存在的变量。
 loadEnv({ path: path.resolve(dirname, '../../..', '.env') })
+
+const siteUrl = (process.env.SITE_URL || 'http://localhost:4321').replace(/\/$/, '')
 
 export default buildConfig({
   admin: {
@@ -25,7 +30,16 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Users],
+  collections: [Posts, Products, Users],
+  // 为 M3 多语言预留：内容字段已标记 localized，本轮前端仅使用默认语言 zh
+  localization: {
+    locales: [
+      { label: '简体中文', code: 'zh' },
+      { label: 'English', code: 'en' },
+    ],
+    defaultLocale: 'zh',
+    fallback: true,
+  },
   cors: (process.env.CORS_ORIGINS || 'http://localhost:4321')
     .split(',')
     .map((origin) => origin.trim())
@@ -39,6 +53,84 @@ export default buildConfig({
           ok: true,
           service: 'cms',
         }),
+    },
+    {
+      // 仅后台已登录用户可获取草稿预览令牌
+      path: '/preview-token',
+      method: 'get',
+      handler: async (req) => {
+        if (!req.user) {
+          return Response.json({ error: 'Unauthorized' }, { status: 401 })
+        }
+        const slug = (req.searchParams?.get('slug') || '').trim()
+        if (!slug) {
+          return Response.json({ error: 'Missing slug' }, { status: 400 })
+        }
+        const result = await req.payload.find({
+          collection: 'posts',
+          where: { slug: { equals: slug } },
+          draft: true,
+          limit: 1,
+          depth: 0,
+          overrideAccess: true,
+          locale: 'zh',
+        })
+        const post = result.docs[0]
+        if (!post) {
+          return Response.json({ error: 'Post not found' }, { status: 404 })
+        }
+        const token = signPreviewToken({
+          postId: post.id,
+          slug: typeof post.slug === 'string' ? post.slug : slug,
+        })
+        return Response.json(
+          {
+            token,
+            expiresIn: 3600,
+            previewUrl: `${siteUrl}/blog/preview/${encodeURIComponent(slug)}?token=${encodeURIComponent(token)}`,
+          },
+          { headers: { 'Cache-Control': 'no-store' } },
+        )
+      },
+    },
+    {
+      // 凭有效预览令牌读取草稿/已发布内容（含最新 draft 版本）
+      path: '/preview',
+      method: 'get',
+      handler: async (req) => {
+        const token = req.searchParams?.get('token') || ''
+        if (!token) {
+          return Response.json({ error: 'Missing preview token' }, { status: 401 })
+        }
+        const tokenPayload = verifyPreviewToken(token)
+        if (!tokenPayload) {
+          return Response.json({ error: 'Invalid or expired preview token' }, { status: 403 })
+        }
+        try {
+          const post = await req.payload.findByID({
+            collection: 'posts',
+            id: tokenPayload.postId,
+            draft: true,
+            depth: 1,
+            overrideAccess: true,
+            locale: 'zh',
+          })
+          if (!post || post.slug !== tokenPayload.slug) {
+            return Response.json({ error: 'Post not found' }, { status: 404 })
+          }
+          return Response.json(
+            { post },
+            {
+              headers: {
+                'Cache-Control': 'no-store',
+                'X-Robots-Tag': 'noindex, nofollow',
+              },
+            },
+          )
+        } catch {
+          return Response.json({ error: 'Post not found' }, { status: 404 })
+        }
+      },
     },
   ],
   editor: lexicalEditor(),

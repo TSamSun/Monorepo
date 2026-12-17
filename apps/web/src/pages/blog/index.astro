@@ -1,25 +1,90 @@
 ---
+import SiteFooter from '../../components/SiteFooter.astro'
+import SiteHeader from '../../components/SiteHeader.astro'
 import BaseLayout from '../../layouts/BaseLayout.astro'
+import { fetchPublishedPosts } from '../../lib/cms'
+import { formatDate } from '../../lib/format'
+import type { PostSummary } from '@site/shared'
 
-// 文章列表页在 M2 接入内容模型后保持 SSR；此处先放占位页，验证 Astro Node SSR 与 Nginx 反代链路。
+// 文章列表必须 SSR：发布后读者刷新即可见，不触发构建。
 export const prerender = false
+
+Astro.response.headers.set('Cache-Control', 'no-store')
+
+let posts: PostSummary[] = []
+let loadFailed = false
+try {
+  posts = await fetchPublishedPosts(50)
+} catch {
+  loadFailed = true
+}
 ---
 
-<BaseLayout title="博客 · 个人站">
-  <main class="mx-auto flex min-h-screen max-w-3xl flex-col justify-center px-6 py-16">
-    <p class="text-xs font-medium tracking-[0.18em] text-muted uppercase">SSR Placeholder</p>
-    <h1 class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">博客模块将在 M2 接入</h1>
+<BaseLayout title="博客 · 个人站" description="文章列表：记录开发、产品与思考。">
+  <SiteHeader />
+  <main class="mx-auto max-w-5xl px-6 pb-20 pt-8">
+    <p class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Writing</p>
+    <h1 class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">博客</h1>
     <p class="mt-4 max-w-xl text-base leading-7 text-muted">
-      当前页面由 Astro Node 服务按需渲染，用于验证「发布即秒级可见」的 SSR 链路。M2 会接入
-      posts 内容模型、文章页与草稿预览。
+      记录开发、产品与思考。列表由 Astro Node 按需渲染，内容来自 Payload 已发布文章。
     </p>
-    <div class="mt-8">
-      <a
-        href="/"
-        class="inline-flex items-center gap-2 rounded-full border border-ink px-5 py-2.5 text-sm font-medium transition hover:bg-ink hover:text-paper"
-      >
-        返回首页
-      </a>
-    </div>
+
+    {
+      loadFailed && (
+        <div class="mt-10 rounded-2xl border border-line bg-white/70 p-6 text-sm text-muted">
+          内容服务暂时不可用，请稍后刷新重试。
+        </div>
+      )
+    }
+
+    {
+      !loadFailed && posts.length === 0 && (
+        <div class="mt-10 rounded-2xl border border-line bg-white/70 p-8">
+          <p class="text-xs font-medium tracking-[0.18em] text-muted uppercase">Empty</p>
+          <h2 class="mt-3 text-xl font-semibold tracking-tight">还没有已发布文章</h2>
+          <p class="mt-2 max-w-xl text-sm leading-6 text-muted">
+            在 Payload 后台创建文章并发布后，刷新本页即可看到内容，无需重新构建。
+          </p>
+        </div>
+      )
+    }
+
+    {
+      posts.length > 0 && (
+        <div class="mt-10 grid gap-5 sm:grid-cols-2">
+          {posts.map((post) => (
+            <article class="group overflow-hidden rounded-2xl border border-line bg-white/70 shadow-[0_18px_50px_-32px_rgba(23,23,28,0.45)] transition hover:-translate-y-0.5 hover:border-ink/30">
+              <a href={`/blog/${post.slug}`} class="block">
+                {post.coverUrl ? (
+                  <img
+                    src={post.coverUrl}
+                    alt={post.coverAlt || post.title}
+                    loading="lazy"
+                    class="aspect-[16/9] w-full object-cover"
+                  />
+                ) : (
+                  <div class="flex aspect-[16/9] w-full items-center justify-center bg-gradient-to-br from-ink/[0.06] to-accent/10">
+                    <span class="font-mono text-xs tracking-[0.2em] text-muted uppercase">Article</span>
+                  </div>
+                )}
+                <div class="p-5">
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    {post.publishedAt && <time datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
+                    {post.tags?.slice(0, 3).map((tag) => (
+                      <span class="rounded-full border border-line px-2 py-0.5">{tag}</span>
+                    ))}
+                  </div>
+                  <h2 class="mt-3 text-lg font-semibold tracking-tight transition group-hover:text-accent">
+                    {post.title}
+                  </h2>
+                  {post.excerpt && <p class="mt-2 line-clamp-3 text-sm leading-6 text-muted">{post.excerpt}</p>}
+                </div>
+              </a>
+            </article>
+          ))}
+        </div>
+      )
+    }
   </main>
+  <SiteFooter />
 </BaseLayout>

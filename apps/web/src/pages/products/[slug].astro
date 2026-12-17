@@ -1,0 +1,130 @@
+---
+import SiteFooter from '../../components/SiteFooter.astro'
+import SiteHeader from '../../components/SiteHeader.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import { fetchPublishedProducts } from '../../lib/cms'
+import { formatDate } from '../../lib/format'
+import { renderLexical } from '../../lib/richtext'
+import type { ProductDetail } from '@site/shared'
+
+// 产品详情页与列表页一致：构建时静态生成（SSG）。
+export async function getStaticPaths() {
+  const products = (await fetchPublishedProducts()) as ProductDetail[]
+  return products.map((product) => ({
+    params: { slug: product.slug },
+    props: { product },
+  }))
+}
+
+interface Props {
+  product: ProductDetail
+}
+
+const { product } = Astro.props
+const seo = product.seo ?? {}
+const pageTitle = `${seo.metaTitle || product.name} · 个人站`
+const description = seo.metaDescription || product.summary || ''
+const descriptionHtml = renderLexical(product.description)
+const features = (product.features ?? []).filter((feature) => feature.text)
+const screenshots = (product.screenshots ?? []).filter((shot) => shot.url)
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={description}
+  image={seo.ogImage || product.coverUrl || undefined}
+  canonical={`https://aicoglab.com/products/${product.slug}`}
+  noindex={Boolean(seo.noindex)}
+  type="product"
+>
+  <SiteHeader />
+  <main class="mx-auto max-w-4xl px-6 pb-20 pt-8">
+    <a href="/products" class="text-xs font-medium tracking-[0.14em] text-muted uppercase transition hover:text-accent">
+      ← 返回产品
+    </a>
+
+    <header class="mt-6">
+      <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+        {product.publishedAt && <time datetime={product.publishedAt}>{formatDate(product.publishedAt)}</time>}
+        {product.tags?.map((tag) => (
+          <span class="rounded-full border border-line px-2 py-0.5">{tag}</span>
+        ))}
+      </div>
+      <h1 class="mt-4 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{product.name}</h1>
+      {product.summary && <p class="mt-4 text-base leading-7 text-muted">{product.summary}</p>}
+    </header>
+
+    {product.coverUrl && (
+      <img
+        src={product.coverUrl}
+        alt={product.coverAlt || product.name}
+        class="mt-8 aspect-[16/9] w-full rounded-2xl border border-line object-cover"
+      />
+    )}
+
+    {
+      features.length > 0 && (
+        <section class="mt-10">
+          <h2 class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Features</h2>
+          <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+            {features.map((feature) => (
+              <li class="rounded-xl border border-line bg-white/70 px-4 py-3 text-sm leading-6">
+                {feature.text}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+
+    {
+      descriptionHtml && (
+        <section class="mt-10">
+          <h2 class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Details</h2>
+          <div class="article-content mt-4" set:html={descriptionHtml} />
+        </section>
+      )
+    }
+
+    {
+      screenshots.length > 0 && (
+        <section class="mt-10">
+          <h2 class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Screenshots</h2>
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            {screenshots.map((shot) => (
+              <img
+                src={shot.url || ''}
+                alt={shot.alt || product.name}
+                loading="lazy"
+                class="w-full rounded-xl border border-line object-cover"
+              />
+            ))}
+          </div>
+        </section>
+      )
+    }
+
+    {
+      (product.videoUrl || product.pricingRef) && (
+        <section class="mt-10 flex flex-wrap items-center gap-3">
+          {product.videoUrl && (
+            <a
+              href={product.videoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-2 rounded-full border border-ink px-5 py-2.5 text-sm font-medium transition hover:bg-ink hover:text-paper"
+            >
+              查看演示视频
+            </a>
+          )}
+          {product.pricingRef && (
+            <span class="rounded-full border border-line bg-white/70 px-4 py-2 text-sm text-muted">
+              价格 / 方案：{product.pricingRef}
+            </span>
+          )}
+        </section>
+      )
+    }
+  </main>
+  <SiteFooter />
+</BaseLayout>

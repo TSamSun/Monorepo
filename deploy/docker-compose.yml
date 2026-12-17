@@ -29,6 +29,7 @@ services:
       PAYLOAD_SECRET: ${PAYLOAD_SECRET:?请在 deploy/.env 中设置 PAYLOAD_SECRET}
       DATABASE_URL: postgres://${POSTGRES_USER:-site}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-site}
       CORS_ORIGINS: ${SITE_URL:-http://localhost}
+      SITE_URL: ${SITE_URL:-http://localhost:4321}
     depends_on:
       postgres:
         condition: service_healthy
@@ -47,6 +48,8 @@ services:
       PORT: 4321
       # 留空表示同源 /admin，由 Nginx 统一反代
       PUBLIC_CMS_URL: ""
+      # SSR 页面在容器网络内直接访问 Payload API（不经过公网/Nginx）
+      CMS_INTERNAL_URL: http://cms:3000
     volumes:
       - web-static:/srv/static
     networks:

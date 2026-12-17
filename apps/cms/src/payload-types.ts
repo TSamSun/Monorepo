@@ -67,6 +67,8 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    posts: Post;
+    products: Product;
     users: User;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -75,6 +77,8 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
+    posts: PostsSelect<false> | PostsSelect<true>;
+    products: ProductsSelect<false> | ProductsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -84,10 +88,10 @@ export interface Config {
   db: {
     defaultIDType: number;
   };
-  fallbackLocale: null;
+  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('zh' | 'en') | ('zh' | 'en')[];
   globals: {};
   globalsSelect: {};
-  locale: null;
+  locale: 'zh' | 'en';
   widgets: {
     collections: CollectionsWidget;
   };
@@ -114,6 +118,140 @@ export interface UserAuthOperations {
     email: string;
     password: string;
   };
+}
+/**
+ * 文章支持草稿与发布；发布后无需重建，前台 SSR 页面立即生效。
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts".
+ */
+export interface Post {
+  id: number;
+  title: string;
+  /**
+   * URL 片段，仅小写字母、数字和连字符，例如 hello-world
+   */
+  slug: string;
+  /**
+   * 列表与 SEO 默认描述使用；留空时回退到正文摘要或标题
+   */
+  excerpt?: string | null;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * COS 媒体库待接入；当前填写外部图片 URL，留空时前台使用占位样式
+   */
+  coverUrl?: string | null;
+  coverAlt?: string | null;
+  /**
+   * 输入后按回车添加标签
+   */
+  tags?: string[] | null;
+  /**
+   * 首次发布时自动填充，可手动调整
+   */
+  publishedAt?: string | null;
+  seo?: {
+    /**
+     * 留空时使用文章标题
+     */
+    metaTitle?: string | null;
+    /**
+     * 留空时使用摘要
+     */
+    metaDescription?: string | null;
+    /**
+     * 社交分享图 URL（COS 待接）；留空时回退到封面图
+     */
+    ogImage?: string | null;
+    noindex?: boolean | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * 软件产品信息；产品页在构建时静态生成。
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "products".
+ */
+export interface Product {
+  id: number;
+  name: string;
+  /**
+   * URL 片段，仅小写字母、数字和连字符，例如 my-app
+   */
+  slug: string;
+  summary?: string | null;
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * COS 媒体库待接入；当前填写外部图片 URL 或留空
+   */
+  coverUrl?: string | null;
+  coverAlt?: string | null;
+  tags?: string[] | null;
+  features?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * 当前填写图片 URL（COS 待接）
+   */
+  screenshots?:
+    | {
+        url: string;
+        alt?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * 外部视频/演示链接（COS 视频能力待接入）
+   */
+  videoUrl?: string | null;
+  /**
+   * 价格方案标识或购买页引用（支付模块在 M5 接入）
+   */
+  pricingRef?: string | null;
+  publishedAt?: string | null;
+  seo?: {
+    metaTitle?: string | null;
+    metaDescription?: string | null;
+    ogImage?: string | null;
+    noindex?: boolean | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -164,10 +302,19 @@ export interface PayloadKv {
  */
 export interface PayloadLockedDocument {
   id: number;
-  document?: {
-    relationTo: 'users';
-    value: number | User;
-  } | null;
+  document?:
+    | ({
+        relationTo: 'posts';
+        value: number | Post;
+      } | null)
+    | ({
+        relationTo: 'products';
+        value: number | Product;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null);
   globalSlug?: string | null;
   user: {
     relationTo: 'users';
@@ -209,6 +356,71 @@ export interface PayloadMigration {
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts_select".
+ */
+export interface PostsSelect<T extends boolean = true> {
+  title?: T;
+  slug?: T;
+  excerpt?: T;
+  content?: T;
+  coverUrl?: T;
+  coverAlt?: T;
+  tags?: T;
+  publishedAt?: T;
+  seo?:
+    | T
+    | {
+        metaTitle?: T;
+        metaDescription?: T;
+        ogImage?: T;
+        noindex?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "products_select".
+ */
+export interface ProductsSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  summary?: T;
+  description?: T;
+  coverUrl?: T;
+  coverAlt?: T;
+  tags?: T;
+  features?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  screenshots?:
+    | T
+    | {
+        url?: T;
+        alt?: T;
+        id?: T;
+      };
+  videoUrl?: T;
+  pricingRef?: T;
+  publishedAt?: T;
+  seo?:
+    | T
+    | {
+        metaTitle?: T;
+        metaDescription?: T;
+        ogImage?: T;
+        noindex?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

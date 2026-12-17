@@ -1,0 +1,76 @@
+---
+import SiteFooter from '../../components/SiteFooter.astro'
+import SiteHeader from '../../components/SiteHeader.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import { fetchPublishedProducts } from '../../lib/cms'
+import { formatDate } from '../../lib/format'
+
+// 产品页按方案使用构建时静态输出（SSG），不设为 SSR。
+const products = await fetchPublishedProducts()
+const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
+---
+
+<BaseLayout title="产品 · 个人站" description="软件作品与产品介绍。">
+  <SiteHeader />
+  <main class="mx-auto max-w-5xl px-6 pb-20 pt-8">
+    <p class="text-xs font-medium tracking-[0.18em] text-accent uppercase">Products</p>
+    <h1 class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">产品</h1>
+    <p class="mt-4 max-w-xl text-base leading-7 text-muted">
+      独立开发与长期维护的软件作品。产品页在构建时静态生成。
+    </p>
+
+    {
+      products.length === 0 ? (
+        <div class="mt-10 rounded-2xl border border-line bg-white/70 p-8">
+          <p class="text-xs font-medium tracking-[0.18em] text-muted uppercase">Coming Soon</p>
+          <h2 class="mt-3 text-xl font-semibold tracking-tight">产品内容即将上线</h2>
+          <p class="mt-2 max-w-xl text-sm leading-6 text-muted">
+            产品模型已在 Payload 后台就绪。在后台发布产品后重新构建站点，即可生成静态产品页。
+          </p>
+          <div class="mt-6">
+            <a
+              href={`${cmsBase}/admin`}
+              class="inline-flex items-center gap-2 rounded-full border border-ink px-5 py-2.5 text-sm font-medium transition hover:bg-ink hover:text-paper"
+            >
+              进入 Payload 后台
+            </a>
+          </div>
+        </div>
+      ) : (
+        <div class="mt-10 grid gap-5 sm:grid-cols-2">
+          {products.map((product) => (
+            <article class="group overflow-hidden rounded-2xl border border-line bg-white/70 shadow-[0_18px_50px_-32px_rgba(23,23,28,0.45)] transition hover:-translate-y-0.5 hover:border-ink/30">
+              <a href={`/products/${product.slug}`} class="block">
+                {product.coverUrl ? (
+                  <img
+                    src={product.coverUrl}
+                    alt={product.coverAlt || product.name}
+                    loading="lazy"
+                    class="aspect-[16/9] w-full object-cover"
+                  />
+                ) : (
+                  <div class="flex aspect-[16/9] w-full items-center justify-center bg-gradient-to-br from-ink/[0.06] to-accent/10">
+                    <span class="font-mono text-xs tracking-[0.2em] text-muted uppercase">Product</span>
+                  </div>
+                )}
+                <div class="p-5">
+                  <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    {product.publishedAt && <time datetime={product.publishedAt}>{formatDate(product.publishedAt)}</time>}
+                    {product.tags?.slice(0, 3).map((tag) => (
+                      <span class="rounded-full border border-line px-2 py-0.5">{tag}</span>
+                    ))}
+                  </div>
+                  <h2 class="mt-3 text-lg font-semibold tracking-tight transition group-hover:text-accent">
+                    {product.name}
+                  </h2>
+                  {product.summary && <p class="mt-2 line-clamp-3 text-sm leading-6 text-muted">{product.summary}</p>}
+                </div>
+              </a>
+            </article>
+          ))}
+        </div>
+      )
+    }
+  </main>
+  <SiteFooter />
+</BaseLayout>

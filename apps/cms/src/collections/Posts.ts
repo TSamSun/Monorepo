@@ -1,0 +1,197 @@
+import type { CollectionConfig } from 'payload'
+
+import { signPreviewToken } from '../lib/preview-token'
+
+const siteUrl = (process.env.SITE_URL || 'http://localhost:4321').replace(/\/$/, '')
+
+/**
+ * 文章集合。
+ * - 启用 Payload drafts（_status: draft / published）与版本历史
+ * - 正文使用 Lexical richText；标题/摘要/正文/SEO 字段标记 localized，为 M3 多语言预留
+ * - 封面当前使用 URL 字段，COS 媒体库接入后再替换为 media 关系
+ */
+export const Posts: CollectionConfig = {
+  slug: 'posts',
+  labels: {
+    singular: '文章',
+    plural: '文章',
+  },
+  admin: {
+    group: '内容',
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'slug', '_status', 'publishedAt', 'updatedAt'],
+    description: '文章支持草稿与发布；发布后无需重建，前台 SSR 页面立即生效。',
+    preview: async (doc, { req }) => {
+      // 预览令牌只在已登录后台会话中签发，未登录时返回 null（不显示可用预览链接）
+      if (!req.user) return null
+      const slug = typeof doc.slug === 'string' ? doc.slug.trim() : ''
+      const postId = doc.id
+      if (!slug || (typeof postId !== 'number' && typeof postId !== 'string')) return null
+      try {
+        const token = signPreviewToken({ postId, slug })
+        return `${siteUrl}/blog/preview/${encodeURIComponent(slug)}?token=${encodeURIComponent(token)}`
+      } catch {
+        return null
+      }
+    },
+  },
+  versions: {
+    drafts: true,
+    maxPerDoc: 20,
+  },
+  access: {
+    // 未登录用户只能读取已发布文章；草稿仅后台登录用户或带有效预览令牌的预览接口可见
+    read: ({ req: { user } }) => {
+      if (user) return true
+      return {
+        _status: {
+          equals: 'published',
+        },
+      }
+    },
+    create: ({ req: { user } }) => Boolean(user),
+    update: ({ req: { user } }) => Boolean(user),
+    delete: ({ req: { user } }) => Boolean(user),
+  },
+  hooks: {
+    beforeChange: [
+      ({ data }) => {
+        if (typeof data.slug === 'string') {
+          data.slug = data.slug.trim().toLowerCase()
+        }
+        if (data._status === 'published' && !data.publishedAt) {
+          data.publishedAt = new Date().toISOString()
+        }
+        return data
+      },
+    ],
+  },
+  fields: [
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          label: '内容',
+          fields: [
+            {
+              name: 'title',
+              label: '标题',
+              type: 'text',
+              required: true,
+              localized: true,
+            },
+            {
+              name: 'slug',
+              label: 'Slug',
+              type: 'text',
+              required: true,
+              unique: true,
+              index: true,
+              admin: {
+                description: 'URL 片段，仅小写字母、数字和连字符，例如 hello-world',
+              },
+              validate: (value: unknown) =>
+                typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
+                  ? true
+                  : 'slug 只能包含小写字母、数字和连字符',
+            },
+            {
+              name: 'excerpt',
+              label: '摘要',
+              type: 'textarea',
+              localized: true,
+              admin: {
+                rows: 3,
+                description: '列表与 SEO 默认描述使用；留空时回退到正文摘要或标题',
+              },
+            },
+            {
+              name: 'content',
+              label: '正文',
+              type: 'richText',
+              localized: true,
+            },
+            {
+              name: 'coverUrl',
+              label: '封面图 URL',
+              type: 'text',
+              admin: {
+                description: 'COS 媒体库待接入；当前填写外部图片 URL，留空时前台使用占位样式',
+              },
+            },
+            {
+              name: 'coverAlt',
+              label: '封面图替代文本',
+              type: 'text',
+            },
+            {
+              name: 'tags',
+              label: '标签',
+              type: 'text',
+              hasMany: true,
+              admin: {
+                description: '输入后按回车添加标签',
+              },
+            },
+            {
+              name: 'publishedAt',
+              label: '发布时间',
+              type: 'date',
+              admin: {
+                date: {
+                  pickerAppearance: 'dayAndTime',
+                },
+                description: '首次发布时自动填充，可手动调整',
+              },
+            },
+          ],
+        },
+        {
+          label: 'SEO',
+          fields: [
+            {
+              name: 'seo',
+              label: 'SEO 设置',
+              type: 'group',
+              fields: [
+                {
+                  name: 'metaTitle',
+                  label: 'SEO 标题',
+                  type: 'text',
+                  localized: true,
+                  admin: {
+                    description: '留空时使用文章标题',
+                  },
+                },
+                {
+                  name: 'metaDescription',
+                  label: 'SEO 描述',
+                  type: 'textarea',
+                  localized: true,
+                  admin: {
+                    rows: 2,
+                    description: '留空时使用摘要',
+                  },
+                },
+                {
+                  name: 'ogImage',
+                  label: 'OG 图片 URL',
+                  type: 'text',
+                  admin: {
+                    description: '社交分享图 URL（COS 待接）；留空时回退到封面图',
+                  },
+                },
+                {
+                  name: 'noindex',
+                  label: '禁止搜索引擎索引',
+                  type: 'checkbox',
+                  defaultValue: false,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+}

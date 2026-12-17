@@ -42,6 +42,9 @@ const pillars = [
           <a class="rounded-full px-3 py-1.5 text-muted transition hover:bg-ink/5 hover:text-ink" href="/blog">
             博客
           </a>
+          <a class="rounded-full px-3 py-1.5 text-muted transition hover:bg-ink/5 hover:text-ink" href="/products">
+            产品
+          </a>
           <a class="rounded-full px-3 py-1.5 text-muted transition hover:bg-ink/5 hover:text-ink" href="#architecture">
             架构
           </a>
@@ -57,7 +60,7 @@ const pillars = [
       <section class="pt-14 pb-20 sm:pt-24 sm:pb-28">
         <div class="inline-flex items-center gap-2 rounded-full border border-line bg-white/60 px-3 py-1 text-xs font-medium text-muted">
           <span class="size-1.5 rounded-full bg-moss"></span>
-          M1 骨架已就绪 · 前端与后台可访问
+          M2 内容阶段 · 文章 SSR 与草稿预览已接入
         </div>
 
         <h1 class="mt-6 max-w-3xl text-4xl leading-[1.12] font-semibold tracking-tight text-balance sm:text-6xl">
@@ -67,7 +70,7 @@ const pillars = [
         </h1>
 
         <p class="mt-6 max-w-xl text-base leading-7 text-muted sm:text-lg">
-          这是从零重建的个人站。当前完成 Monorepo、前端与后台的最小可运行骨架，内容、搜索、会员与支付将在后续里程碑逐步接入。
+          这是从零重建的个人站。文章列表与详情由 Astro 按需 SSR 渲染，发布后刷新即见；后台支持草稿与带令牌的草稿预览。搜索、会员与支付将在后续里程碑逐步接入。
         </p>
 
         <div class="mt-9 flex flex-wrap items-center gap-3">
@@ -82,7 +85,7 @@ const pillars = [
             href="/blog"
             class="inline-flex items-center gap-2 rounded-full border border-ink/20 bg-white/60 px-6 py-3 text-sm font-medium transition hover:border-ink/50"
           >
-            查看 SSR 占位页
+            阅读博客
           </a>
         </div>
       </section>
@@ -111,7 +114,11 @@ const pillars = [
             </li>
             <li class="flex items-center justify-between gap-4 border-b border-paper/10 pb-3">
               <span class="text-paper/60">/blog</span>
-              <span>Astro SSR 占位</span>
+              <span>Astro SSR 列表 / 详情</span>
+            </li>
+            <li class="flex items-center justify-between gap-4 border-b border-paper/10 pb-3">
+              <span class="text-paper/60">/products</span>
+              <span>构建时静态生成</span>
             </li>
             <li class="flex items-center justify-between gap-4">
               <span class="text-paper/60">/admin</span>

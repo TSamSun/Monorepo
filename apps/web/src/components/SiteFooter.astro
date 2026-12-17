@@ -1,0 +1,10 @@
+---
+import { SITE_NAME } from '@site/shared'
+
+const year = new Date().getFullYear()
+---
+
+<footer class="mx-auto flex max-w-5xl flex-col gap-2 border-t border-line px-6 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+  <p>© {year} {SITE_NAME} · 从零重建中</p>
+  <p>Astro · React Islands · Tailwind · Payload 3 · PostgreSQL</p>
+</footer>

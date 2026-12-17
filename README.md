@@ -76,6 +76,14 @@ pnpm --filter @site/cms migrate
 | `pnpm generate:types` | 生成 Payload TypeScript 类型 |
 
 > `pnpm build` 构建 Payload 时需要 `PAYLOAD_SECRET`：本地可先复制 `.env.example` 为 `.env`，或直接运行 `pnpm dev`（脚本自带开发默认值）。
+
+### 内容与草稿预览（M2）
+
+- Payload 集合：`posts`（文章，Lexical 正文、草稿/发布、发布时间、标签、封面 URL、SEO）、`products`（产品，功能/截图 URL/视频/价格引用）；内容字段已开启 Payload localization（`zh` 默认、`en` 预留），本轮前端只输出 `zh`。
+- 文章列表 `/blog` 与详情 `/blog/[slug]` 使用 Astro SSR（`prerender = false`），发布后刷新即见，无需重新构建。
+- 草稿预览：后台登录用户在文章编辑页点击预览会获得带签名令牌的 `/blog/preview/<slug>?token=...` 链接；也可调用 `GET /api/preview-token?slug=<slug>`（需后台登录态）。预览页 SSR 且 `noindex`，无令牌返回 401、无效/过期令牌返回 403，不泄露草稿内容。令牌默认 1 小时有效，使用 `PAYLOAD_SECRET` 做 HMAC-SHA256 签名。
+- 产品页 `/products`、`/products/[slug]` 为构建时静态生成（SSG）；构建环境无法访问 CMS 时回退为空列表占位。
+- 媒体/COS 尚未接入：封面、截图、OG 图目前使用 URL 字段，不落本地磁盘。
 ### Docker Compose（可选）
 
 本地也可以用 Docker 只起 PostgreSQL：
@@ -105,8 +113,8 @@ cd personal-site/deploy
 
 Nginx 统一入口按路径分流：
 
-- `/`：Astro 静态产物（SSG 首页等）
-- `/blog`、`/posts`、`/search`、`/preview`、`/healthz`：Astro Node SSR
+- `/`、`/products`：Astro 静态产物（SSG 首页、产品页）
+- `/blog`、`/blog/preview`、`/posts`、`/search`、`/preview`、`/healthz`：Astro Node SSR
 - `/admin`、`/api`、`/_next/`：Payload 3
 
 ## 约束与约定

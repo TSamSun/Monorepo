@@ -1,0 +1,106 @@
+---
+import SiteFooter from '../../components/SiteFooter.astro'
+import SiteHeader from '../../components/SiteHeader.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import { fetchPublishedPostBySlug } from '../../lib/cms'
+import { formatDate } from '../../lib/format'
+import { renderLexical } from '../../lib/richtext'
+import type { PostDetail } from '@site/shared'
+
+// 文章详情必须 SSR：发布/修改后刷新即生效。
+export const prerender = false
+
+Astro.response.headers.set('Cache-Control', 'no-store')
+
+const slug = Astro.params.slug ?? ''
+let post: PostDetail | null = null
+let errorStatus = 0
+
+if (!slug) {
+  errorStatus = 404
+} else {
+  try {
+    post = await fetchPublishedPostBySlug(slug)
+    if (!post) errorStatus = 404
+  } catch {
+    errorStatus = 503
+  }
+}
+
+if (errorStatus) {
+  Astro.response.status = errorStatus
+}
+
+const seo = post?.seo ?? {}
+const pageTitle = post ? `${seo.metaTitle || post.title} · 个人站` : '文章不存在 · 个人站'
+const description = post ? seo.metaDescription || post.excerpt || '' : ''
+const contentHtml = post ? renderLexical(post.content) : ''
+const siteOrigin = 'https://aicoglab.com'
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={description}
+  image={post ? seo.ogImage || post.coverUrl || undefined : undefined}
+  canonical={post ? `${siteOrigin}/blog/${post.slug}` : undefined}
+  noindex={Boolean(seo.noindex)}
+  type="article"
+>
+  <SiteHeader />
+  <main class="mx-auto max-w-3xl px-6 pb-20 pt-8">
+    {
+      post ? (
+        <article>
+          <a href="/blog" class="text-xs font-medium tracking-[0.14em] text-muted uppercase transition hover:text-accent">
+            ← 返回博客
+          </a>
+          <header class="mt-6">
+            <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+              {post.publishedAt && <time datetime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
+              {post.tags?.map((tag) => (
+                <span class="rounded-full border border-line px-2 py-0.5">{tag}</span>
+              ))}
+            </div>
+            <h1 class="mt-4 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">{post.title}</h1>
+            {post.excerpt && <p class="mt-4 text-base leading-7 text-muted">{post.excerpt}</p>}
+          </header>
+
+          {post.coverUrl && (
+            <img
+              src={post.coverUrl}
+              alt={post.coverAlt || post.title}
+              class="mt-8 aspect-[16/9] w-full rounded-2xl border border-line object-cover"
+            />
+          )}
+
+          {contentHtml ? (
+            <div class="article-content mt-10" set:html={contentHtml} />
+          ) : (
+            <p class="mt-10 text-sm text-muted">这篇文章暂无正文内容。</p>
+          )}
+        </article>
+      ) : (
+        <div class="rounded-2xl border border-line bg-white/70 p-8">
+          <p class="text-xs font-medium tracking-[0.18em] text-muted uppercase">
+            {errorStatus === 503 ? 'Service Unavailable' : 'Not Found'}
+          </p>
+          <h1 class="mt-3 text-2xl font-semibold tracking-tight">
+            {errorStatus === 503 ? '内容服务暂时不可用' : '文章不存在或尚未发布'}
+          </h1>
+          <p class="mt-3 text-sm leading-6 text-muted">
+            {errorStatus === 503 ? '请稍后刷新重试。' : '请检查链接是否正确，或返回博客列表浏览已发布文章。'}
+          </p>
+          <div class="mt-6">
+            <a
+              href="/blog"
+              class="inline-flex items-center gap-2 rounded-full border border-ink px-5 py-2.5 text-sm font-medium transition hover:bg-ink hover:text-paper"
+            >
+              返回博客列表
+            </a>
+          </div>
+        </div>
+      )
+    }
+  </main>
+  <SiteFooter />
+</BaseLayout>

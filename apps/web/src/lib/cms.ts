@@ -1,0 +1,137 @@
+import type {
+  PostDetail,
+  PostSummary,
+  ProductDetail,
+  ProductSummary,
+} from '@site/shared'
+
+const DEFAULT_CMS_URL = 'http://localhost:3000'
+const FETCH_TIMEOUT_MS = 4000
+
+interface ListResponse<T> {
+  docs?: T[]
+  totalDocs?: number
+}
+
+export function getCmsBaseUrl(): string {
+  const runtimeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env
+  const configured =
+    runtimeEnv?.CMS_INTERNAL_URL ||
+    runtimeEnv?.PUBLIC_CMS_URL ||
+    (import.meta.env.PUBLIC_CMS_URL as string | undefined) ||
+    ''
+  return (configured || DEFAULT_CMS_URL).replace(/\/$/, '')
+}
+
+async function fetchJson<T>(url: string, timeoutMs = FETCH_TIMEOUT_MS): Promise<T> {
+  const response = await fetch(url, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(timeoutMs),
+  })
+  if (!response.ok) {
+    const error = new Error(`CMS request failed: ${response.status}`) as Error & { status?: number }
+    error.status = response.status
+    throw error
+  }
+  return (await response.json()) as T
+}
+
+export async function fetchPublishedPosts(limit = 50): Promise<PostSummary[]> {
+  const base = getCmsBaseUrl()
+  const params = new URLSearchParams({
+    'where[_status][equals]': 'published',
+    sort: '-publishedAt',
+    limit: String(limit),
+    depth: '1',
+    locale: 'zh',
+  })
+  const data = await fetchJson<ListResponse<PostSummary>>(`${base}/api/posts?${params.toString()}`)
+  return (data.docs ?? []).filter((post) => post._status === 'published' || post._status === undefined)
+}
+
+export async function fetchPublishedPostBySlug(slug: string): Promise<PostDetail | null> {
+  const base = getCmsBaseUrl()
+  const params = new URLSearchParams({
+    'where[slug][equals]': slug,
+    'where[_status][equals]': 'published',
+    limit: '1',
+    depth: '1',
+    locale: 'zh',
+  })
+  const data = await fetchJson<ListResponse<PostDetail>>(`${base}/api/posts?${params.toString()}`)
+  const post = data.docs?.[0]
+  if (!post || (post._status && post._status !== 'published')) return null
+  return post
+}
+
+export type PreviewFetchResult =
+  | { ok: true; post: PostDetail }
+  | { ok: false; status: number }
+
+export async function fetchPreviewPost(token: string): Promise<PreviewFetchResult> {
+  const base = getCmsBaseUrl()
+  const url = `${base}/api/preview?token=${encodeURIComponent(token)}`
+  let response: Response
+  try {
+    response = await fetch(url, {
+      headers: { accept: 'application/json' },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+  } catch {
+    return { ok: false, status: 503 }
+  }
+  if (!response.ok) {
+    return { ok: false, status: response.status >= 400 && response.status < 500 ? response.status : 503 }
+  }
+  try {
+    const data = (await response.json()) as { post?: PostDetail }
+    if (!data.post) return { ok: false, status: 404 }
+    return { ok: true, post: data.post }
+  } catch {
+    return { ok: false, status: 502 }
+  }
+}
+
+/** 产品页按方案在构建时静态生成；构建环境无法访问 CMS 时回退为空列表，不影响构建。 */
+export async function fetchPublishedProducts(): Promise<ProductSummary[]> {
+  const base = getCmsBaseUrl()
+  const params = new URLSearchParams({
+    'where[_status][equals]': 'published',
+    sort: '-publishedAt',
+    limit: '100',
+    depth: '1',
+    locale: 'zh',
+  })
+  try {
+    const data = await fetchJson<ListResponse<ProductSummary>>(
+      `${base}/api/products?${params.toString()}`,
+      2000,
+    )
+    return (data.docs ?? []).filter((product) => product._status === 'published' || product._status === undefined)
+  } catch {
+    return []
+  }
+}
+
+export async function fetchProductForBuild(slug: string): Promise<ProductDetail | null> {
+  const base = getCmsBaseUrl()
+  const params = new URLSearchParams({
+    'where[slug][equals]': slug,
+    'where[_status][equals]': 'published',
+    limit: '1',
+    depth: '1',
+    locale: 'zh',
+  })
+  try {
+    const data = await fetchJson<ListResponse<ProductDetail>>(
+      `${base}/api/products?${params.toString()}`,
+      2000,
+    )
+    return data.docs?.[0] ?? null
+  } catch {
+    return null
+  }
+}

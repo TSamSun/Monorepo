@@ -138,7 +138,9 @@ async function main() {
 
   process.env.PAYLOAD_SECRET ||= 'local-dev-secret-change-me-0123456789abcdef'
   process.env.PUBLIC_CMS_URL ||= 'http://localhost:3000'
+  process.env.CMS_INTERNAL_URL ||= 'http://localhost:3000'
   process.env.CORS_ORIGINS ||= 'http://localhost:4321'
+  process.env.SITE_URL ||= 'http://localhost:4321'
 
   console.log('[dev] 启动 Payload CMS（http://localhost:3000）与 Astro Web（http://localhost:4321）…')
   console.log('[dev] 后台：http://localhost:3000/admin ｜ 前端：http://localhost:4321')
