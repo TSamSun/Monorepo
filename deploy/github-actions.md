@@ -1,7 +1,18 @@
-# GitHub Actions 自动部署指南（Ubuntu + Docker）
+# GitHub Actions 自动部署接入指南（TSamSun/Monorepo → 43.143.58.2）
 
-本文档说明如何把本仓库接入 GitHub，并通过 `.github/workflows/deploy.yml` 自动部署到已安装 Docker 的 Ubuntu 服务器。  
-文中 `<owner>`、`<repo>`、`<服务器IP>`、`<SSH用户>` 等均为占位符；**项目不会生成或保存任何真实私钥**，部署密钥由你按第 3 步在本机生成。
+本文档按当前已确认的信息编写，可照步骤执行：
+
+| 项目 | 当前值 |
+|---|---|
+| GitHub 仓库 | `https://github.com/TSamSun/Monorepo`（空仓库，尚未推送） |
+| 服务器 | 腾讯云轻量应用服务器，Ubuntu，已安装 Docker |
+| 公网 IP | `43.143.58.2` |
+| SSH 用户 / 端口 | `ubuntu` / `22` |
+| 部署目录 | `/opt/personal-site` |
+| 对外访问地址 | `http://43.143.58.2` |
+| 镜像前缀（自动生成） | `ghcr.io/tsamsun/monorepo/cms`、`ghcr.io/tsamsun/monorepo/web` |
+
+> 安全约束：本文档不包含任何真实私钥或密码。部署私钥只保存在你的本机并粘贴到 GitHub Secrets；数据库密码与 Payload 密钥用下文命令生成后直接写入 GitHub Secrets，不要写进仓库或文档。
 
 ## 1. 流水线方案
 
@@ -12,242 +23,405 @@ push main / v* 标签 / 手动触发
         │
         ▼
 [build-images]（ubuntu-latest）
-  ├─ 构建 apps/cms 镜像 → ghcr.io/<owner>/<repo>/cms:<完整SHA> + :latest
-  └─ 构建 apps/web 镜像 → ghcr.io/<owner>/<repo>/web:<完整SHA> + :latest
+  ├─ 构建 apps/cms → ghcr.io/tsamsun/monorepo/cms:<完整SHA> + :latest
+  └─ 构建 apps/web → ghcr.io/tsamsun/monorepo/web:<完整SHA> + :latest
         │
         ▼
 [deploy]（ubuntu-latest，environment: production，串行执行）
-  ├─ 用 DEPLOY_SSH_KEY 连接服务器
-  ├─ 通过 tar over SSH 上传 docker-compose.yml、deploy.sh、.env.example、nginx/nginx.conf
-  ├─ 首次部署：若服务器无 deploy/.env，则用 Secrets 生成（权限 600）；已有则保留不覆盖
-  ├─ 在服务器上用本次运行的 GITHUB_TOKEN 登录 ghcr.io（无需额外 PAT Secret）
+  ├─ 用 DEPLOY_SSH_KEY 以 ubuntu 登录 43.143.58.2
+  ├─ tar over SSH 上传 docker-compose.yml、deploy.sh、.env.example、nginx/nginx.conf 到 /opt/personal-site/deploy
+  ├─ 首次部署：若服务器无 deploy/.env，用 Secrets 生成（权限 600）；已有则保留不覆盖
+  ├─ 用本次运行的 GITHUB_TOKEN 在服务器登录 ghcr.io（无需额外 PAT）
   └─ 执行 CMS_IMAGE=... WEB_IMAGE=... ./deploy.sh --pull
-       （docker compose pull → up -d --no-build → 健康检查）
+       （docker compose pull → up -d --no-build → 5 项健康检查）
 ```
 
-特点：
+- 服务器不需要 clone 仓库，也不需要安装 Node/pnpm；只需要 Docker、SSH 和目录写权限。
+- 触发方式：push 到 `main`、push `v*` 标签，或 GitHub Actions 页面手动 `Run workflow`。
+- 回滚：手动触发并填写旧提交完整 SHA 作为 `image_tag`，跳过构建直接部署旧镜像。
 
-- 服务器不需要 clone 仓库、不需要安装 Node/pnpm，也不需要本地构建镜像；
-- 镜像标签使用提交完整 SHA，回滚时可直接指定旧标签；
-- 只使用 GitHub 内置 `GITHUB_TOKEN` 拉取 GHCR 镜像，无需手工创建 PAT；
-- 部署作业配置了 `concurrency: production-deploy`，多次触发会串行执行，避免并发覆盖；
-- 触发方式：
-  - push 到 `main` 分支：自动构建并部署；
-  - push `v*` 标签：自动构建并部署；
-  - 手动 `workflow_dispatch`：可填 `image_tag` 仅部署已有镜像（回滚用），留空则重新构建并部署。
+## 2. 源码包结构与 Windows PowerShell 首次推送
 
-## 2. 需要的 GitHub Secrets
+### 2.1 源码包结构
 
-在 GitHub 仓库 **Settings → Secrets and variables → Actions** 中添加（仓库级 Secrets 即可；若使用 Environment Secrets，请加到 `production` 环境）。
+当前源码包 `personal-site-m1.tar.gz`（位于工作区 `/workspace`）：
 
-### 部署连接（必填）
+- 顶层目录：`personal-site/`
+- 包含：`apps/`、`packages/`、`deploy/`、`scripts/`、`.github/workflows/`、`.gitattributes`、`.gitignore`、`.env.example`、`README.md`、`pnpm-lock.yaml` 等；
+- **不包含 `.git/`**（由 `git archive` 打包，无历史记录），也不包含 `node_modules/`、`.pgdata/`、`dist/`、`.next/`、`.astro/`、`.env`；
+- 解压后需要执行 `git init`、首次提交、设置 remote 再推送；`.gitattributes` 已统一文本文件为 LF，避免 Windows 换行符破坏 shell 脚本。
 
-| Secret | 必填 | 说明 |
-|---|---|---|
-| `DEPLOY_HOST` | 是 | 服务器 IP 或域名 |
-| `DEPLOY_USER` | 是 | SSH 登录用户，需能免密登录且可执行 `docker` |
-| `DEPLOY_SSH_KEY` | 是 | 部署私钥完整内容（含 `-----BEGIN ...-----` 与 `-----END ...-----`） |
-| `DEPLOY_PATH` | 是 | 服务器部署目录，必须是绝对路径，仅含字母、数字、`.`、`_`、`-`、`/`，例如 `/opt/personal-site` |
+### 2.2 Windows PowerShell 命令（解压 → 首次提交 → 推送）
 
-### 部署连接（可选）
+将 `personal-site-m1.tar.gz` 下载到本机后，打开 PowerShell 执行（按实际路径调整）：
 
-| Secret | 必填 | 说明 |
-|---|---|---|
-| `DEPLOY_PORT` | 否 | SSH 端口，默认 `22` |
-| `DEPLOY_KNOWN_HOSTS` | 否（推荐） | `ssh-keyscan` 输出的服务器主机指纹；不配置时流水线会临时执行 `ssh-keyscan`（安全性略低） |
+```powershell
+# 1) 准备目录并解压（Windows 10/11 自带 tar；也可用 7-Zip 解压）
+New-Item -ItemType Directory -Force C:\dev | Out-Null
+Set-Location C:\dev
+# 假设源码包已放在 C:\dev\personal-site-m1.tar.gz
+tar -xzf .\personal-site-m1.tar.gz
+Set-Location .\personal-site
 
-### 应用配置（首次部署必填；服务器已有 `deploy/.env` 时可留空）
+# 确认顶层结构：应看到 apps、deploy、packages、.github 等，且没有 .git
+Get-ChildItem -Force
 
-| Secret | 必填 | 说明 |
-|---|---|---|
-| `SITE_URL` | 首次必填 | 对外访问地址，如 `http://<服务器IP>` 或 `https://<域名>` |
-| `POSTGRES_PASSWORD` | 首次必填 | 数据库密码，仅允许字母、数字、`.`、`_`、`-` |
-| `PAYLOAD_SECRET` | 首次必填 | Payload 加密密钥，至少 32 位且不含空白字符 |
-| `HTTP_PORT` | 否 | Nginx 对外端口，默认 `80` |
-| `POSTGRES_DB` | 否 | 数据库名，默认 `site`（仅字母、数字、下划线） |
-| `POSTGRES_USER` | 否 | 数据库用户，默认 `site`（仅字母、数字、下划线） |
+# 2) 初始化仓库并首次提交
+git init -b main
+git config core.autocrlf false
+git config user.name "<你的 GitHub 用户名>"
+git config user.email "<你的 GitHub 邮箱>"
+git add -A
+git status --short
+git commit -m "chore: 初始化个人站 M1 骨架"
 
-> 说明：
-> - `GITHUB_TOKEN` 由 GitHub 自动提供，**不需要**手动添加 Secret；构建作业使用 `packages: write`，部署作业使用 `packages: read`。
-> - 首次部署后 `.env` 保存在服务器 `$DEPLOY_PATH/deploy/.env`（权限 600），后续流水线不会覆盖它。修改数据库密码等配置时请登录服务器手动编辑 `.env` 再重新触发部署。
-> - 仓库名无需写进任何 Secret：镜像前缀由 `github.repository` 自动转小写生成。
-
-## 3. 首次接入步骤
-
-### 第 1 步：创建 GitHub 仓库
-
-在 GitHub 上新建一个空仓库（不要勾选初始化 README / .gitignore / License，避免与本地历史冲突），记下仓库地址，例如 `git@github.com:<owner>/<repo>.git`。
-
-### 第 2 步：准备 Ubuntu 服务器
-
-确认 Docker 与 Compose 可用，并准备部署目录（`DEPLOY_USER` 对该目录有写权限）：
-
-```bash
-# 登录服务器后执行
-docker --version
-docker compose version
-docker info >/dev/null && echo "Docker 正常"
-
-sudo mkdir -p /opt/personal-site
-sudo chown -R "$USER":"$USER" /opt/personal-site
-```
-
-要求：
-
-- `DEPLOY_USER` 能直接执行 `docker`（在 `docker` 组中，或直接使用 `root`）。可执行 `groups | grep docker` 确认；若刚加入 docker 组，需要重新登录 SSH 会话。
-- 云安全组 / UFW 只放行 `22`（SSH，建议限来源 IP）、`80`、`443`；不要开放 `3000`、`4321`、`5432`。详见 [README.md](./README.md) 第 2 节。
-- 部署目录 `DEPLOY_PATH` 建议用 `/opt/personal-site`；流水线会自动在其中创建 `deploy/` 并上传 compose、nginx 配置和 `deploy.sh`。
-
-### 第 3 步：生成部署密钥并添加到服务器
-
-在**你自己的本机**执行（不要在仓库目录生成，不要提交私钥）：
-
-```bash
-ssh-keygen -t ed25519 -C "github-actions-deploy" -f ~/.ssh/personal_site_deploy -N ""
-```
-
-生成两个文件：
-
-- `~/.ssh/personal_site_deploy`：**私钥**，稍后粘贴到 GitHub Secret `DEPLOY_SSH_KEY`；
-- `~/.ssh/personal_site_deploy.pub`：公钥，添加到服务器。
-
-把公钥添加到服务器（任选其一）：
-
-```bash
-# 方式 A：ssh-copy-id
-ssh-copy-id -i ~/.ssh/personal_site_deploy.pub <SSH用户>@<服务器IP>
-
-# 方式 B：手动追加
-cat ~/.ssh/personal_site_deploy.pub | ssh <SSH用户>@<服务器IP> \
-  'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys'
-```
-
-验证密钥登录与 Docker 权限：
-
-```bash
-ssh -i ~/.ssh/personal_site_deploy -p <SSH端口或22> <SSH用户>@<服务器IP> \
-  'hostname && docker info >/dev/null && echo "Docker 可用"'
-```
-
-### 第 4 步：（可选，推荐）固定服务器主机指纹
-
-```bash
-ssh-keyscan -H <服务器IP>
-# 若 SSH 端口不是 22：
-ssh-keyscan -p <SSH端口> -H <服务器IP>
-```
-
-将输出完整保存为 GitHub Secret `DEPLOY_KNOWN_HOSTS`。未配置时流水线会自动执行 `ssh-keyscan`，但无法防止首次连接被中间人替换，生产环境建议配置。
-
-### 第 5 步：配置 GitHub Secrets
-
-在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 逐项添加，或用 `gh` CLI：
-
-```bash
-# 必填
-gh secret set DEPLOY_HOST --body '<服务器IP或域名>'
-gh secret set DEPLOY_USER --body '<SSH用户>'
-gh secret set DEPLOY_SSH_KEY < ~/.ssh/personal_site_deploy
-gh secret set DEPLOY_PATH --body '/opt/personal-site'
-
-# 可选
-gh secret set DEPLOY_PORT --body '22'
-# ssh-keyscan -H <服务器IP> | gh secret set DEPLOY_KNOWN_HOSTS
-
-# 应用配置（首次部署必填）
-gh secret set SITE_URL --body 'http://<服务器IP或域名>'
-gh secret set POSTGRES_PASSWORD --body '<强密码，仅字母数字._->'
-gh secret set PAYLOAD_SECRET --body "$(openssl rand -hex 32)"
-# 可选：HTTP_PORT、POSTGRES_DB、POSTGRES_USER
-```
-
-检查清单：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH` 必填；首次部署还需要 `SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`。
-
-### 第 6 步：首次推送并触发部署
-
-在本地仓库根目录执行（当前分支应为 `main`）：
-
-```bash
-git remote add origin git@github.com:<owner>/<repo>.git
+# 3) 设置远端并推送
+git remote add origin https://github.com/TSamSun/Monorepo.git
+git remote -v
 git push -u origin main
 ```
 
-推送 `main` 会自动触发 `Build & Deploy`。也可以不推送标签，直接在 GitHub **Actions → Build & Deploy → Run workflow** 手动触发（`image_tag` 留空）。
+说明：
 
-首次运行流程：
+- 若本机已全局配置 `user.name` / `user.email`，可跳过两行 `git config`。
+- HTTPS 推送需要 GitHub 身份验证：Git for Windows 自带 Git Credential Manager 会弹出浏览器登录；也可用 GitHub Personal Access Token 作为密码，或先执行 `gh auth login`。
+- 若你的 GitHub 账号已配置 SSH key，也可用 SSH 地址：`git remote add origin git@github.com:TSamSun/Monorepo.git`（这是你个人账号的 GitHub 认证，与第 3 步的服务器部署密钥无关）。
+- 推送 `main` 会自动触发首次部署；建议先完成第 3～5 步（密钥、服务器、Secrets）再推送。若先推送导致 `deploy` 作业失败，配置完成后在 Actions 页面 **Re-run failed jobs** 或手动 `Run workflow` 即可。
+- Windows 不保留 Unix 可执行位，`deploy.sh` 在 Windows 上提交后可能为 `100644`；工作流上传后会自动执行 `chmod +x`，不影响部署。
 
-1. `Build & Push Images (GHCR)`：构建并推送 `cms`、`web` 镜像；
-2. `Deploy to Ubuntu Server`：上传部署文件 → 服务器无 `.env` 时按 Secrets 生成 → 登录 GHCR → 执行 `./deploy.sh --pull` 拉取镜像、启动容器并做健康检查。
+## 3. 生成部署密钥并添加到服务器
 
-> 如果先推送了代码、后配置 Secrets：首次 `deploy` 作业会在校验 Secrets 时失败，配置完成后在 Actions 页面 **Re-run failed jobs** 或手动 `Run workflow` 即可。
+部署密钥用于 **GitHub Actions runner → 服务器** 的 SSH 登录。  
+不要把这里的公钥添加到 GitHub 仓库的 Deploy Keys（那是给服务器拉 GitHub 代码用的，方向相反）。
 
-### 第 7 步：验证
+### 3.1 本机生成 ed25519 密钥（Windows PowerShell）
 
-1. GitHub Actions 中 `Build & Deploy` 两个作业均为绿色，部署日志末尾出现「部署完成，全部健康检查通过」。
-2. 登录服务器检查：
+```powershell
+ssh-keygen -t ed25519 -C "github-actions-deploy" -f "$HOME\.ssh\personal_site_deploy"
+# 提示 Enter passphrase 时直接回车两次（空口令，供 Actions 无人值守使用）
+Get-Content "$HOME\.ssh\personal_site_deploy.pub"
+```
+
+生成文件：
+
+- `%USERPROFILE%\.ssh\personal_site_deploy`：**私钥**，只粘贴到 GitHub Secret `DEPLOY_SSH_KEY`；
+- `%USERPROFILE%\.ssh\personal_site_deploy.pub`：公钥，下一步添加到服务器。
+
+### 3.2 把公钥追加到服务器 ubuntu 用户
+
+PowerShell（首次连接会提示确认主机指纹，输入 `yes`；若提示 ubuntu 密码则输入一次）：
+
+```powershell
+$pub = (Get-Content "$HOME\.ssh\personal_site_deploy.pub" -Raw).Trim()
+$pub | ssh ubuntu@43.143.58.2 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+也可以在 Git Bash / WSL 中执行：
 
 ```bash
+ssh-copy-id -i ~/.ssh/personal_site_deploy.pub ubuntu@43.143.58.2
+```
+
+或登录服务器后手动把 `.pub` 内容追加到 `/home/ubuntu/.ssh/authorized_keys`（确保 `~/.ssh` 为 700、`authorized_keys` 为 600）。
+
+### 3.3 验证密钥登录与 Docker 权限
+
+```powershell
+ssh -i "$HOME\.ssh\personal_site_deploy" -p 22 ubuntu@43.143.58.2 "hostname && docker info --format '{{.ServerVersion}}' && groups"
+```
+
+预期输出：服务器主机名、Docker 版本号、`groups` 中包含 `docker`。  
+如果仍然提示输入密码，说明公钥未正确写入 `authorized_keys`；如果提示 `permission denied ... docker.sock`，按第 4.1 节把 `ubuntu` 加入 `docker` 组。
+
+### 3.4 固定服务器主机指纹（推荐）
+
+```powershell
+ssh-keyscan -p 22 -H 43.143.58.2
+```
+
+把完整输出保存为 GitHub Secret `DEPLOY_KNOWN_HOSTS`。不配置时工作流会临时执行 `ssh-keyscan`，安全性略低；服务器重装后需重新生成。
+
+## 4. 服务器侧准备
+
+### 4.1 目录创建与权限
+
+```bash
+ssh ubuntu@43.143.58.2
+
+sudo mkdir -p /opt/personal-site
+sudo chown -R ubuntu:ubuntu /opt/personal-site
+ls -ld /opt/personal-site
+
+# 验证 Docker 可用（无需 sudo）
+docker info --format '{{.ServerVersion}}'
+groups | grep docker
+```
+
+若 `docker info` 报权限错误：
+
+```bash
+sudo usermod -aG docker ubuntu
+# 退出 SSH 重新登录使组权限生效
+exit
+ssh -i "$HOME\.ssh\personal_site_deploy" ubuntu@43.143.58.2 "docker info >/dev/null && echo 'Docker 可用'"
+```
+
+检查 80 端口是否被占用（轻量服务器镜像可能自带 nginx/apache）：
+
+```bash
+sudo ss -ltnp | grep -E ':(80|443)\b' || echo '80/443 空闲'
+```
+
+若已被占用，停止对应服务（如 `sudo systemctl disable --now nginx`）或调整 `HTTP_PORT`。
+
+### 4.2 安全组 / 防火墙（只放 22 / 80 / 443）
+
+**腾讯云轻量应用服务器控制台 → 防火墙**添加入站规则：
+
+| 协议/端口 | 来源 | 用途 |
+|---|---|---|
+| TCP 22 | `0.0.0.0/0`（见下方 GitHub Actions 说明） | SSH 运维与 Actions 部署 |
+| TCP 80 | `0.0.0.0/0` | Nginx HTTP 入口 |
+| TCP 443 | `0.0.0.0/0` | HTTPS 预留 |
+
+不要放行 `3000`、`4321`、`5432`；Compose 只把 nginx 的 80 端口映射到宿主机。
+
+服务器 UFW（若启用）：
+
+```bash
+sudo ufw status
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+sudo ufw status verbose
+```
+
+> 先 `allow OpenSSH` 再 `enable`，避免把自己锁在外面。Docker 发布的端口会绕过 UFW，因此**腾讯云防火墙是主要边界**，不要给 `cms`、`web`、`postgres` 添加 `ports`。
+
+### 4.3 GitHub Actions runner 访问 SSH 的注意事项
+
+- GitHub 托管 runner（`ubuntu-latest`）使用**动态公网 IP**，无法只放行你本机的固定 IP。若把 22 端口来源限制为家庭/办公 IP，`deploy` 作业会连接超时。
+- 推荐做法：轻量防火墙对 22 端口放行 `0.0.0.0/0`，同时服务器 sshd 仅允许密钥登录（`PasswordAuthentication no`）、使用非 root 的 `ubuntu` 用户，必要时启用 fail2ban。若希望限制来源，可参考 GitHub 公布的 `actions` IP 段（`https://api.github.com/meta`），但网段较多且会变化，维护成本高；也可改用自建 runner 或堡垒机。
+- 首次部署后可在服务器查看 SSH 日志确认连接来源：`sudo journalctl -u ssh -n 50`。
+- 不需要把 GitHub 的 IP 写进 `authorized_keys`，认证由 `DEPLOY_SSH_KEY` 完成。
+- 仓库设置了 `environment: production`；默认仓库 Secrets 即可用。若在环境上开启了审批，部署作业会等待批准后执行。
+
+## 5. Secrets 清单与建议值
+
+在 GitHub 仓库 **Settings → Secrets and variables → Actions** 添加（仓库级 Secrets 即可）：
+
+| Secret | 建议值 / 获取方式 |
+|---|---|
+| `DEPLOY_HOST` | `43.143.58.2` |
+| `DEPLOY_USER` | `ubuntu` |
+| `DEPLOY_SSH_KEY` | 本机 `~/.ssh/personal_site_deploy` 私钥完整内容（含 BEGIN/END 行），只粘贴到 Secrets |
+| `DEPLOY_PATH` | `/opt/personal-site` |
+| `DEPLOY_PORT` | `22`（可选，默认 22） |
+| `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan -p 22 -H 43.143.58.2` 的完整输出（可选但推荐） |
+| `SITE_URL` | `http://43.143.58.2` |
+| `POSTGRES_PASSWORD` | 用下方命令生成 32 位十六进制随机串 |
+| `PAYLOAD_SECRET` | 用下方命令生成 64 位十六进制随机串 |
+| `HTTP_PORT` | `80`（可选） |
+| `POSTGRES_DB` | `site`（可选） |
+| `POSTGRES_USER` | `site`（可选） |
+
+`GITHUB_TOKEN` 由 GitHub 自动提供，无需配置。
+
+### 5.1 生成密码 / 密钥（不落盘）
+
+PowerShell（Windows PowerShell 5.1 / PowerShell 7 均可用）：
+
+```powershell
+function New-HexSecret([int]$ByteCount) {
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $bytes = New-Object byte[] $ByteCount
+  $rng.GetBytes($bytes)
+  return (($bytes | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+
+$pgPassword = New-HexSecret 16     # 32 位十六进制 → POSTGRES_PASSWORD
+$payloadSecret = New-HexSecret 32  # 64 位十六进制 → PAYLOAD_SECRET
+```
+
+服务器 / Linux / Git Bash 也可用：
+
+```bash
+openssl rand -hex 16   # POSTGRES_PASSWORD
+openssl rand -hex 32   # PAYLOAD_SECRET
+```
+
+> 生成的密码只保存在终端变量/密码管理器中，不要写入仓库、脚本或文档。首次部署后 `.env` 会保留在服务器，后续流水线不会覆盖；请妥善保存，若之后仅修改 GitHub Secret 不会同步到已有 `.env`。
+
+### 5.2 配置方式
+
+GitHub 网页：**Settings → Secrets and variables → Actions → New repository secret**，逐项粘贴。  
+或使用 `gh` CLI（PowerShell）：
+
+```powershell
+gh secret set DEPLOY_HOST --body "43.143.58.2"
+gh secret set DEPLOY_USER --body "ubuntu"
+gh secret set DEPLOY_PORT --body "22"
+gh secret set DEPLOY_PATH --body "/opt/personal-site"
+Get-Content "$HOME\.ssh\personal_site_deploy" -Raw | gh secret set DEPLOY_SSH_KEY
+ssh-keyscan -p 22 -H 43.143.58.2 | gh secret set DEPLOY_KNOWN_HOSTS
+gh secret set SITE_URL --body "http://43.143.58.2"
+gh secret set POSTGRES_PASSWORD --body $pgPassword
+gh secret set PAYLOAD_SECRET --body $payloadSecret
+
+# 可选
+gh secret set HTTP_PORT --body "80"
+gh secret set POSTGRES_DB --body "site"
+gh secret set POSTGRES_USER --body "site"
+```
+
+## 6. 首次触发与验证
+
+1. 按第 2.2 节执行 `git push -u origin main`，或在 GitHub **Actions → Build & Deploy → Run workflow** 手动触发（`image_tag` 留空）。
+2. 首次运行：
+   - `Build & Push Images (GHCR)` 构建并推送 `ghcr.io/tsamsun/monorepo/cms:<SHA>`、`/web:<SHA>`；
+   - `Deploy to Ubuntu Server` 上传部署文件、生成 `/opt/personal-site/deploy/.env`（600）、登录 GHCR、执行 `./deploy.sh --pull` 并完成健康检查。
+3. 在服务器验证：
+
+```bash
+ssh -i "$HOME\.ssh\personal_site_deploy" ubuntu@43.143.58.2
+
 cd /opt/personal-site/deploy
-docker compose ps
+ls -la .env          # 应为 -rw-------，权限 600
+docker compose ps    # postgres healthy，其余 running
 docker compose images
 curl -s http://127.0.0.1/healthz     # {"ok":true,"service":"web"}
 curl -s http://127.0.0.1/api/health  # {"ok":true,"service":"cms"}
-ss -ltnp | grep -E ':(80|443|3000|4321|5432)\b'
+curl -I http://127.0.0.1/admin
+sudo ss -ltnp | grep -E ':(80|443|3000|4321|5432)\b'
 ```
 
-3. 浏览器访问：
-   - `http://<服务器IP或域名>/`：首页，点击「运行检测」应显示 Web 与 CMS 均「正常」；
-   - `http://<服务器IP或域名>/admin`：首次访问引导创建管理员（创建后进入 Dashboard）；
-   - `http://<服务器IP或域名>/blog`：SSR 占位页。
-4. 确认 `deploy/.env` 权限为 `600`，且未进入 Git 仓库。
+4. 浏览器验证：
+   - `http://43.143.58.2/`：首页正常，点击「运行检测」应显示 Astro Web 与 Payload CMS 均「正常」；
+   - `http://43.143.58.2/admin`：首次访问引导创建管理员，创建后进入 Dashboard；
+   - `http://43.143.58.2/blog`：SSR 占位页；
+   - `http://43.143.58.2/api/health` 返回 JSON。
+5. 安全确认：`3000`、`4321`、`5432` 未在公网监听；`deploy/.env` 未进入 Git 仓库。
 
-## 4. 回滚
+## 7. 回滚
 
-镜像以完整提交 SHA 作为标签，回滚无需重新构建：
+镜像以完整提交 SHA 为标签，回滚不需要重新构建：
 
-1. 在本地找到要回滚到的提交完整 SHA：
+1. 本地查看历史提交：
 
-```bash
-git log --format='%H %s' -n 10
+```powershell
+git log --format="%H %s" -n 10
 ```
 
-2. GitHub **Actions → Build & Deploy → Run workflow**：
-   - 分支选 `main`；
-   - `image_tag` 填旧提交的完整 SHA（例如 `abc123...`，必须 40 位或已有标签名）；
-   - 运行后 `build-images` 会跳过，`deploy` 直接拉取旧标签镜像并重启，健康检查通过即完成回滚。
-
-3. 也可以在服务器手动回滚：
+2. GitHub **Actions → Build & Deploy → Run workflow**：分支选 `main`，`image_tag` 填要回滚到的完整 40 位 SHA，运行后 `build-images` 跳过，`deploy` 拉取旧镜像并重启、做健康检查。
+3. 或登录服务器手动回滚：
 
 ```bash
 cd /opt/personal-site/deploy
-CMS_IMAGE='ghcr.io/<owner>/<repo>/cms:<旧SHA>' \
-WEB_IMAGE='ghcr.io/<owner>/<repo>/web:<旧SHA>' \
+CMS_IMAGE='ghcr.io/tsamsun/monorepo/cms:<旧SHA>' \
+WEB_IMAGE='ghcr.io/tsamsun/monorepo/web:<旧SHA>' \
 ./deploy.sh --pull
 ```
 
-注意：
+注意：回滚只切换应用镜像，不会自动回滚数据库迁移；M1 仅初始迁移，后续迁移需保持向后兼容或手动处理。
 
-- 旧标签镜像必须仍存在于 GHCR（`latest` 会随新构建移动，回滚请用 SHA 标签）。
-- 回滚只切换应用镜像，**不会自动回滚数据库迁移**。M1 仅有初始迁移；后续新增迁移应保持向后兼容，或按需手动执行 `payload migrate:down`。
-
-## 5. 排错
+## 8. 常见失败排查
 
 | 现象 | 排查与处理 |
 |---|---|
-| `缺少 GitHub Secrets：...` | 按第 5 步补齐；Secret 名称区分大小写 |
-| SSH `Permission denied` | 确认 `DEPLOY_USER` / `DEPLOY_PORT`；服务器 `~/.ssh/authorized_keys` 含对应公钥；`~/.ssh` 权限 700、`authorized_keys` 600；用第 3 步的 `ssh -i` 命令自测 |
-| `Host key verification failed` | 服务器重装或更换 IP 后指纹变化；重新执行 `ssh-keyscan` 更新 `DEPLOY_KNOWN_HOSTS` |
-| `permission denied ... docker.sock` | `DEPLOY_USER` 未加入 docker 组或会话未刷新；`sudo usermod -aG docker <用户>` 后重新登录，确认 `ssh ... groups` 含 `docker` |
-| GHCR `denied` / `unauthorized` | 确认仓库 Packages 中已生成 `cms`、`web` 包且与仓库关联；构建作业需 `packages: write`、部署作业需 `packages: read`（workflow 已配置）；镜像名由仓库名转小写，无需手工设置 |
-| 服务器无 `deploy/.env` 且缺少应用 Secrets | 配置 `SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET` 后重跑；或登录服务器手动创建 `deploy/.env`（参考 `deploy/.env.example`，权限 600） |
-| `deploy.sh` 健康检查超时 | 登录服务器 `cd /opt/personal-site/deploy && docker compose logs --tail=200 cms web nginx`；检查 80 端口占用、内存是否充足、`.env` 值是否合法；首次启动需等待迁移与 Next.js 启动 |
-| 修改 `.env` 后不生效 | 流水线只在 `.env` 不存在时生成；登录服务器编辑 `$DEPLOY_PATH/deploy/.env` 后重新触发部署（或手动 `./deploy.sh --pull`） |
-| 服务器是 ARM64 架构 | 当前 workflow 默认构建 `linux/amd64` 镜像；若服务器为 arm64，需在 `build-images` 中增加 QEMU 与 `platforms: linux/amd64,linux/arm64` 后重新构建 |
-| 服务器拉取镜像失败（网络） | 确认服务器可访问 `ghcr.io`；必要时为 Docker 配置代理或镜像加速 |
+| 部署作业报「缺少 GitHub Secrets」 | 按第 5 节补齐；Secret 名称区分大小写 |
+| `ssh: connect to host 43.143.58.2 port 22: Connection timed out` | 轻量控制台防火墙未放行 22，或 22 仅放行了本机 IP 导致 GitHub runner 被拒；检查防火墙规则、`sudo ss -ltnp \| grep :22`、`sudo journalctl -u ssh -n 50` |
+| `Permission denied (publickey)` | 公钥未写入 `/home/ubuntu/.ssh/authorized_keys` 或权限不对（`~/.ssh` 700、`authorized_keys` 600、属主 ubuntu）；先用第 3.3 节命令本地自测 |
+| `Host key verification failed` | 服务器重装或 IP 变化；重新执行 `ssh-keyscan -p 22 -H 43.143.58.2` 更新 `DEPLOY_KNOWN_HOSTS` |
+| `permission denied while trying to connect to the Docker daemon socket` | `ubuntu` 未加入 `docker` 组或会话未刷新；`sudo usermod -aG docker ubuntu` 后重新登录，确认 `groups` 含 `docker` |
+| 构建作业推送 GHCR 报 `denied` / `permission_denied` | 检查仓库 Settings → Actions → General → Workflow permissions 是否允许写权限；确认工作流 `packages: write` 未被组织策略限制 |
+| 部署作业拉取 GHCR 超时 / `EOF` / `TLS handshake timeout` | 国内服务器访问 `ghcr.io` 不稳定；见第 9 节备选方案。若构建已成功，可重跑失败作业避免重复构建 |
+| `deploy.sh` 健康检查超时 | 登录服务器执行 `cd /opt/personal-site/deploy && docker compose logs --tail=200 cms web nginx`；检查 80 端口是否被占用、内存是否足够、`.env` 值是否合法；首次启动需等待迁移与 Next.js 就绪 |
+| `Bind for 0.0.0.0:80 failed: port is already allocated` | 宿主机已有服务占用 80；`sudo ss -ltnp \| grep :80` 找到并停止，或修改 `HTTP_PORT` 后重跑 |
+| 修改 GitHub Secret 后不生效 | 流水线只在服务器没有 `.env` 时生成；登录服务器编辑 `/opt/personal-site/deploy/.env` 后重新触发部署（或 `./deploy.sh --pull`） |
+| Windows 推送后 `deploy.sh` 报 `\r` 错误 | 确认已包含 `.gitattributes` 且 `git config core.autocrlf false`；工作流也会 `chmod +x`，如仍异常检查文件换行 |
+| `environment: production` 部署一直等待 | 仓库为该环境启用了必需审批；在 Actions 页面批准，或移除环境的 protection rules |
 
-## 6. 安全说明
+## 9. GHCR 国内服务器拉取慢或失败的备选方案
 
-- 本仓库不包含、也不会生成任何真实私钥；`~/.ssh/personal_site_deploy` 仅保存在你本机，私钥只粘贴到 GitHub Secrets。
-- `.env` 只存在于服务器（权限 600），不进入 Git，也不随源码包分发。
-- 流水线使用的 `GITHUB_TOKEN` 为当次运行临时令牌；部署时会在服务器执行 `docker login ghcr.io` 保存登录态，如需清理可在服务器执行 `docker logout ghcr.io`。
-- 建议在 GitHub 仓库设置中限制 `main` 分支保护，并为 `production` 环境按需开启部署审批。
+先在服务器确认是否可访问 GHCR：
+
+```bash
+curl -I --max-time 10 https://ghcr.io/v2/ || echo "ghcr.io 访问失败"
+```
+
+### 方案 A：给服务器 Docker 配置代理（不改流水线，推荐有代理时使用）
+
+需要一台腾讯云服务器可访问的 HTTP/HTTPS 代理（需符合网络与合规要求）：
+
+```bash
+sudo mkdir -p /etc/systemd/system/docker.service.d
+sudo tee /etc/systemd/system/docker.service.d/http-proxy.conf >/dev/null <<'EOF'
+[Service]
+Environment="HTTP_PROXY=http://<代理地址>:<端口>"
+Environment="HTTPS_PROXY=http://<代理地址>:<端口>"
+Environment="NO_PROXY=localhost,127.0.0.1"
+EOF
+sudo systemctl daemon-reload
+sudo systemctl restart docker
+curl -I --max-time 10 https://ghcr.io/v2/
+```
+
+说明：重启 Docker 会短暂停止容器，随后 `docker compose up -d` 或重新触发部署即可；代理同时可加速拉取 `postgres:17-alpine`、`nginx:1.27-alpine` 等 Docker Hub 基础镜像。
+
+### 方案 B：应急离线导入镜像（服务器无法访问 GHCR 时）
+
+在能访问 GHCR 的机器上导出镜像（镜像前缀为 `ghcr.io/tsamsun/monorepo`）：
+
+```bash
+docker pull ghcr.io/tsamsun/monorepo/cms:<SHA>
+docker pull ghcr.io/tsamsun/monorepo/web:<SHA>
+docker save ghcr.io/tsamsun/monorepo/cms:<SHA> ghcr.io/tsamsun/monorepo/web:<SHA> \
+  | gzip > site-images-<SHA>.tar.gz
+scp site-images-<SHA>.tar.gz ubuntu@43.143.58.2:/tmp/
+```
+
+在服务器导入并启动（跳过 `docker compose pull`）：
+
+```bash
+gunzip -c /tmp/site-images-<SHA>.tar.gz | docker load
+cd /opt/personal-site/deploy
+export CMS_IMAGE='ghcr.io/tsamsun/monorepo/cms:<SHA>'
+export WEB_IMAGE='ghcr.io/tsamsun/monorepo/web:<SHA>'
+docker compose up -d --no-build
+curl -fsS http://127.0.0.1/healthz && curl -fsS http://127.0.0.1/api/health
+```
+
+注意：首次部署还需要 `postgres:17-alpine` 与 `nginx:1.27-alpine` 基础镜像；若 Docker Hub 也受限，同样提前 `docker pull` 后 `docker save`/`load` 导入。
+
+### 方案 C：使用腾讯云 TCR 作为长期国内镜像源
+
+1. 在腾讯云容器镜像服务 TCR 创建命名空间（如 `personal-site`）与镜像仓库 `cms`、`web`，获取 registry 地址与访问凭证；
+2. 在能访问 GHCR 的机器（或后续在 CI 中增加同步步骤）把镜像转推到 TCR：
+
+```bash
+docker login <TCR_REGISTRY> -u <TCR_USERNAME>
+docker pull ghcr.io/tsamsun/monorepo/cms:<SHA>
+docker tag ghcr.io/tsamsun/monorepo/cms:<SHA> <TCR_REGISTRY>/personal-site/cms:<SHA>
+docker push <TCR_REGISTRY>/personal-site/cms:<SHA>
+# web 同理
+```
+
+3. 在服务器登录 TCR 并部署：
+
+```bash
+docker login <TCR_REGISTRY> -u <TCR_USERNAME>
+cd /opt/personal-site/deploy
+CMS_IMAGE='<TCR_REGISTRY>/personal-site/cms:<SHA>' \
+WEB_IMAGE='<TCR_REGISTRY>/personal-site/web:<SHA>' \
+./deploy.sh --pull
+```
+
+4. 若希望完全自动化，可在 `.github/workflows/deploy.yml` 中增加可选 Secrets（`TCR_REGISTRY`、`TCR_NAMESPACE`、`TCR_USERNAME`、`TCR_PASSWORD`）与镜像同步/服务器登录步骤；当前流水线默认只推送 GHCR。使用腾讯云同地域内网地址可显著提升拉取速度。
+
+## 10. 安全说明
+
+- 本仓库不包含、也不会生成真实私钥或密码；部署私钥仅保存在你本机，只粘贴到 GitHub Secrets。
+- `.env` 只存在于服务器 `/opt/personal-site/deploy/.env`（权限 600），不进入 Git、不随源码包分发。
+- 流水线使用当次运行的内置 `GITHUB_TOKEN`；部署时在服务器执行 `docker login ghcr.io` 会保存登录态，如需清理可执行 `docker logout ghcr.io`。
+- 建议为 `main` 开启分支保护，并为 `production` 环境按需开启部署审批。
