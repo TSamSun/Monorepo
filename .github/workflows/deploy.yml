@@ -1,13 +1,28 @@
 name: Build & Deploy
 
-# M1 骨架阶段提供镜像构建与 SSH 部署流程骨架。
-# 需要仓库 Secrets：DEPLOY_HOST、DEPLOY_USER、DEPLOY_SSH_KEY、DEPLOY_PATH（服务器上仓库路径）。
-# 服务器系统信息确定后，在 M6 按实际路径与镜像仓库调整。
+# 自动部署流水线（Ubuntu + Docker Compose）：
+#   1. build-images：构建 apps/cms 与 apps/web 镜像并推送到 GHCR（标签为提交完整 SHA 与 latest）
+#   2. deploy：通过 SSH 上传 deploy 文件到服务器，首次部署时根据 Secrets 生成 .env（已有则保留），
+#      登录 GHCR 拉取镜像，执行 deploy/deploy.sh --pull（含健康检查）
+#
+# 触发方式：
+#   - push 到 main 分支或 v* 标签：自动构建并部署
+#   - workflow_dispatch：可填写 image_tag 回滚/仅部署已有镜像标签（留空则重新构建并部署）
+#
+# 所需 Secrets 与接入步骤见 deploy/github-actions.md。
 on:
-  workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: '回滚/仅部署指定镜像标签（完整提交 SHA 或 latest）；留空则重新构建并部署'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -16,19 +31,26 @@ permissions:
 jobs:
   build-images:
     name: Build & Push Images (GHCR)
+    if: github.event_name != 'workflow_dispatch' || inputs.image_tag == ''
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       image_prefix: ${{ steps.meta.outputs.image_prefix }}
-      tag: ${{ steps.meta.outputs.tag }}
+      image_tag: ${{ steps.meta.outputs.image_tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Compute image metadata
         id: meta
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          echo "image_prefix=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-          echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          prefix="ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "image_prefix=$prefix" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+          echo "将构建镜像：$prefix/cms:$COMMIT_SHA、$prefix/web:$COMMIT_SHA"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -47,8 +69,10 @@ jobs:
           file: apps/cms/Dockerfile
           push: true
           tags: |
-            ${{ steps.meta.outputs.image_prefix }}/cms:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.image_prefix }}/cms:${{ steps.meta.outputs.image_tag }}
             ${{ steps.meta.outputs.image_prefix }}/cms:latest
+          cache-from: type=gha,scope=cms
+          cache-to: type=gha,mode=max,scope=cms
 
       - name: Build & push web image
         uses: docker/build-push-action@v6
@@ -57,33 +81,209 @@ jobs:
           file: apps/web/Dockerfile
           push: true
           tags: |
-            ${{ steps.meta.outputs.image_prefix }}/web:${{ steps.meta.outputs.tag }}
+            ${{ steps.meta.outputs.image_prefix }}/web:${{ steps.meta.outputs.image_tag }}
             ${{ steps.meta.outputs.image_prefix }}/web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
 
   deploy:
-    name: Deploy to Server
+    name: Deploy to Ubuntu Server
     needs: build-images
+    if: always() && (needs.build-images.result == 'success' || needs.build-images.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: production
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
     steps:
-      - name: Deploy over SSH
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve image metadata
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          COMMIT_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          prefix="ghcr.io/$(echo "$REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          tag="${INPUT_TAG:-$COMMIT_SHA}"
+          if ! [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::image_tag 非法：$tag（仅允许字母、数字、点、下划线、连字符）"
+            exit 1
+          fi
+          echo "image_prefix=$prefix" >> "$GITHUB_OUTPUT"
+          echo "image_tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "部署镜像：$prefix/cms:$tag、$prefix/web:$tag"
+
+      - name: Validate required deploy secrets
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-          IMAGE_PREFIX: ${{ needs.build-images.outputs.image_prefix }}
-          IMAGE_TAG: ${{ needs.build-images.outputs.tag }}
         run: |
-          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_PATH" ]; then
-            echo "缺少部署 Secrets（DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY / DEPLOY_PATH），跳过部署"
+          missing=""
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_PATH; do
+            if [ -z "${!name:-}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::缺少 GitHub Secrets：${missing# }。请参考 deploy/github-actions.md 配置。"
+            exit 1
+          fi
+          if ! [[ "$DEPLOY_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+            echo "::error::DEPLOY_PATH 必须是绝对路径且仅含字母、数字、. _ - /：$DEPLOY_PATH"
+            exit 1
+          fi
+
+      - name: Configure SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          port="${DEPLOY_PORT:-22}"
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          else
+            echo "::warning::未设置 DEPLOY_KNOWN_HOSTS，将使用 ssh-keyscan 自动获取主机指纹（建议配置该 Secret 以校验服务器身份）"
+            ssh-keyscan -p "$port" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          fi
+          chmod 600 ~/.ssh/known_hosts
+          if [ ! -s ~/.ssh/known_hosts ]; then
+            echo "::error::known_hosts 为空，无法校验服务器主机指纹。请检查 DEPLOY_HOST / DEPLOY_PORT 或配置 DEPLOY_KNOWN_HOSTS。"
+            exit 1
+          fi
+
+          cat > ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName ${DEPLOY_HOST}
+            User ${DEPLOY_USER}
+            Port ${port}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            BatchMode yes
+            ConnectTimeout 15
+          EOF
+          chmod 600 ~/.ssh/config
+
+          ssh deploy-target "echo 'SSH 连接成功：'\$(hostname)"
+
+      - name: Upload deploy files to server
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
+          ssh deploy-target "mkdir -p '$DEPLOY_PATH/deploy/nginx'"
+          # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
+          tar -C deploy -czf - docker-compose.yml deploy.sh .env.example nginx/nginx.conf \
+            | ssh deploy-target "tar -xzf - -C '$DEPLOY_PATH/deploy' && chmod +x '$DEPLOY_PATH/deploy/deploy.sh'"
+          echo "已上传 deploy 文件到 $DEPLOY_PATH/deploy"
+
+      - name: Ensure server .env exists
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          SITE_URL: ${{ secrets.SITE_URL }}
+          HTTP_PORT: ${{ secrets.HTTP_PORT }}
+          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
+        run: |
+          env_file="$DEPLOY_PATH/deploy/.env"
+          # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
+          if ssh deploy-target "test -f '$env_file'"; then
+            echo "服务器已存在 $env_file，保留现有配置（流水线不会覆盖）"
             exit 0
           fi
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && git pull --ff-only && cd deploy && \
-             CMS_IMAGE='${IMAGE_PREFIX}/cms:${IMAGE_TAG}' WEB_IMAGE='${IMAGE_PREFIX}/web:${IMAGE_TAG}' docker compose pull cms web && \
-             CMS_IMAGE='${IMAGE_PREFIX}/cms:${IMAGE_TAG}' WEB_IMAGE='${IMAGE_PREFIX}/web:${IMAGE_TAG}' docker compose up -d --no-build"
+
+          missing=""
+          if [ -z "$SITE_URL" ]; then missing="$missing SITE_URL"; fi
+          if [ -z "$POSTGRES_PASSWORD" ]; then missing="$missing POSTGRES_PASSWORD"; fi
+          if [ -z "$PAYLOAD_SECRET" ]; then missing="$missing PAYLOAD_SECRET"; fi
+          if [ -n "$missing" ]; then
+            echo "::error::服务器尚无 deploy/.env，首次部署需要 GitHub Secrets：${missing# }。"
+            exit 1
+          fi
+
+          if ! [[ "$POSTGRES_PASSWORD" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::POSTGRES_PASSWORD 仅允许字母、数字、点、下划线、连字符（避免连接串转义问题）"
+            exit 1
+          fi
+          if [[ "$PAYLOAD_SECRET" =~ [[:space:]] ]] || [ "${#PAYLOAD_SECRET}" -lt 32 ]; then
+            echo "::error::PAYLOAD_SECRET 至少 32 位且不能包含空白字符"
+            exit 1
+          fi
+          if [[ "$SITE_URL" =~ [[:space:]] ]]; then
+            echo "::error::SITE_URL 不能包含空白字符"
+            exit 1
+          fi
+
+          port="${HTTP_PORT:-80}"
+          db="${POSTGRES_DB:-site}"
+          user="${POSTGRES_USER:-site}"
+          if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+            echo "::error::HTTP_PORT 无效：$port（应为 1-65535）"
+            exit 1
+          fi
+          if ! [[ "$db" =~ ^[A-Za-z0-9_]+$ ]] || ! [[ "$user" =~ ^[A-Za-z0-9_]+$ ]]; then
+            echo "::error::POSTGRES_DB / POSTGRES_USER 仅允许字母、数字、下划线"
+            exit 1
+          fi
+
+          # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
+          {
+            printf 'SITE_URL=%s\n' "$SITE_URL"
+            printf 'HTTP_PORT=%s\n' "$port"
+            printf 'POSTGRES_DB=%s\n' "$db"
+            printf 'POSTGRES_USER=%s\n' "$user"
+            printf 'POSTGRES_PASSWORD=%s\n' "$POSTGRES_PASSWORD"
+            printf 'PAYLOAD_SECRET=%s\n' "$PAYLOAD_SECRET"
+          } | ssh deploy-target "umask 077 && cat > '$env_file' && chmod 600 '$env_file'"
+          echo "已在服务器生成 $env_file（权限 600）；后续部署将保留该文件"
+
+      - name: Login to GHCR on server
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
+          printf '%s' "$GHCR_TOKEN" | ssh deploy-target "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+
+      - name: Pull images and deploy
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+        run: |
+          # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
+          ssh deploy-target "cd '$DEPLOY_PATH/deploy' && export CMS_IMAGE='$IMAGE_PREFIX/cms:$IMAGE_TAG' WEB_IMAGE='$IMAGE_PREFIX/web:$IMAGE_TAG' && ./deploy.sh --pull"
+
+      - name: Deployment summary
+        env:
+          IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+        run: |
+          {
+            echo "### 部署完成"
+            echo ""
+            echo "- 镜像标签：\`$IMAGE_TAG\`"
+            echo "- CMS 镜像：\`$IMAGE_PREFIX/cms:$IMAGE_TAG\`"
+            echo "- Web 镜像：\`$IMAGE_PREFIX/web:$IMAGE_TAG\`"
+            echo "- 访问地址：见服务器 \`deploy/.env\` 中的 \`SITE_URL\`"
+            echo "- 后台入口：\`<SITE_URL>/admin\`（首次访问创建管理员）"
+          } >> "$GITHUB_STEP_SUMMARY"

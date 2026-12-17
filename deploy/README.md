@@ -141,6 +141,7 @@ cd /opt/personal-site/deploy
 
 ```bash
 ./deploy.sh --help   # 查看说明
+./deploy.sh --pull   # 不本地构建，拉取 CMS_IMAGE / WEB_IMAGE 指定的远程镜像后启动（GitHub Actions 使用）
 ```
 
 不通过脚本手动部署也可以：
@@ -209,11 +210,12 @@ cd deploy
 ./deploy.sh
 ```
 
-GitHub Actions 镜像方式（`deploy.yml`，参数均通过 Secrets 注入，未假设域名或 SSH 信息）：
+GitHub Actions 自动部署（推荐，完整接入步骤见 [github-actions.md](./github-actions.md)）：
 
-- 配置仓库 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`；
-- 推送 `v*` 标签或手动触发 `Build & Deploy`，工作流构建 `cms`、`web` 镜像并推送到 GHCR；
-- 服务器 `deploy/.env` 中配置 `CMS_IMAGE`、`WEB_IMAGE` 后，工作流通过 SSH 执行 `docker compose pull cms web && docker compose up -d --no-build`。
+- 推送 `main` 分支、`v*` 标签或手动触发 `Build & Deploy`，工作流构建 `cms`、`web` 镜像并推送到 GHCR（标签为提交完整 SHA 与 `latest`）；
+- 部署作业通过 SSH 上传 `deploy/` 下的 compose、nginx 配置与 `deploy.sh`，首次部署按 Secrets 生成服务器 `.env`（已有则保留），然后执行 `./deploy.sh --pull` 拉取镜像并做健康检查；
+- 所需 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`（可选 `DEPLOY_PORT`、`DEPLOY_KNOWN_HOSTS`）；首次部署还需 `SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`（可选 `HTTP_PORT`、`POSTGRES_DB`、`POSTGRES_USER`）；
+- 回滚：手动触发工作流并填写旧提交 SHA 作为 `image_tag`。
 
 ## 9. HTTPS（域名确定后）
 

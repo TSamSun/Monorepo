@@ -4,11 +4,12 @@
 # 功能：
 #   1. 检查 Docker 与 Docker Compose 是否可用
 #   2. 按需从 .env.example 生成 .env（权限 600），并检查/引导填写必填项
-#   3. 执行 docker compose up -d --build
+#   3. 执行 docker compose up -d --build（或 --pull 模式：拉取远程镜像后启动）
 #   4. 等待服务就绪并执行健康检查
 #
 # 用法：
-#   ./deploy.sh           # 部署或更新（可重复执行）
+#   ./deploy.sh           # 本地构建并部署或更新（可重复执行）
+#   ./deploy.sh --pull    # 不本地构建，拉取 CMS_IMAGE / WEB_IMAGE 指定的远程镜像并启动
 #   ./deploy.sh --help    # 查看帮助
 #
 # 说明：
@@ -37,12 +38,13 @@ fail() {
 
 usage() {
   cat <<'EOF'
-用法: ./deploy.sh [--help]
+用法: ./deploy.sh [--pull] [--help]
 
 在 deploy/ 目录下执行：
   1. 检查 Docker / Docker Compose
   2. 按需从 .env.example 生成 .env，并校验必填项
-  3. docker compose up -d --build
+  3. 构建并启动（默认 docker compose up -d --build）
+     或 --pull：拉取 CMS_IMAGE / WEB_IMAGE 指定的远程镜像后 docker compose up -d --no-build
   4. 等待并检查首页、/blog、/admin、/healthz、/api/health
 
 必填项（deploy/.env）：
@@ -53,19 +55,28 @@ usage() {
 可选：
   HTTP_PORT          对外端口，默认 80
   CMS_IMAGE / WEB_IMAGE  使用远程镜像时设置（默认本地构建）
+
+参数：
+  --pull             不本地构建，直接拉取远程镜像并启动（GitHub Actions 部署使用）
+  --help             显示本帮助
 EOF
 }
 
-case "${1:-}" in
-  -h | --help)
-    usage
-    exit 0
-    ;;
-  '') ;;
-  *)
-    fail "未知参数: $1（使用 --help 查看用法）"
-    ;;
-esac
+PULL_MODE=0
+for arg in "$@"; do
+  case "$arg" in
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --pull)
+      PULL_MODE=1
+      ;;
+    *)
+      fail "未知参数: $arg（使用 --help 查看用法）"
+      ;;
+  esac
+done
 
 # ---------------------------------------------------------------------------
 # 1. 检查 Docker 环境
@@ -205,10 +216,22 @@ fi
 log "环境变量校验通过（.env 权限 $(stat -c '%a' "$ENV_FILE" 2>/dev/null || echo 600)）"
 
 # ---------------------------------------------------------------------------
-# 3. 构建并启动
+# 3. 构建并启动（或 --pull 模式拉取远程镜像）
 # ---------------------------------------------------------------------------
-log "开始构建并启动服务（首次构建需要几分钟）…"
-"${COMPOSE[@]}" up -d --build
+if [ "$PULL_MODE" -eq 1 ]; then
+  if [ -z "${CMS_IMAGE:-}" ] && [ -z "$(get_env CMS_IMAGE)" ]; then
+    fail "--pull 模式需要设置 CMS_IMAGE（例如 ghcr.io/owner/repo/cms:<sha>），可在环境变量或 .env 中配置。"
+  fi
+  if [ -z "${WEB_IMAGE:-}" ] && [ -z "$(get_env WEB_IMAGE)" ]; then
+    fail "--pull 模式需要设置 WEB_IMAGE（例如 ghcr.io/owner/repo/web:<sha>），可在环境变量或 .env 中配置。"
+  fi
+  log "拉取远程镜像并启动服务（--pull 模式，不在服务器本地构建）…"
+  "${COMPOSE[@]}" pull
+  "${COMPOSE[@]}" up -d --no-build
+else
+  log "开始构建并启动服务（首次构建需要几分钟）…"
+  "${COMPOSE[@]}" up -d --build
+fi
 
 # ---------------------------------------------------------------------------
 # 4. 健康检查
@@ -228,8 +251,8 @@ fetch_body() {
 }
 
 wait_for() {
-  local path="$1" expect="$2" label="$3" attempt body
-  for attempt in $(seq 1 60); do
+  local path="$1" expect="$2" label="$3" body
+  for _ in $(seq 1 60); do
     body="$(fetch_body "$path")"
     if [ -n "$body" ] && printf '%s' "$body" | grep -q -- "$expect"; then
       log "健康检查通过：${label}（${path}）"

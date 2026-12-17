@@ -90,7 +90,11 @@ docker run -d --name site-postgres -p 5432:5432 \
 
 ## 生产部署
 
-见 [deploy/README.md](./deploy/README.md)（Ubuntu + Docker 逐步说明）。上传并解压源码包后，在服务器执行：
+- **GitHub Actions 自动部署（推荐）**：见 [deploy/github-actions.md](./deploy/github-actions.md)。工作流 `.github/workflows/deploy.yml` 在 push `main` / `v*` 标签或手动触发时，构建 `cms`、`web` 镜像推送到 GHCR，再通过 SSH 在 Ubuntu 服务器上执行 `deploy.sh --pull` 完成拉取、启动与健康检查。
+  - 必填 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`；可选 `DEPLOY_PORT`、`DEPLOY_KNOWN_HOSTS`。
+  - 首次部署应用配置 Secrets：`SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`（可选 `HTTP_PORT`、`POSTGRES_DB`、`POSTGRES_USER`）；服务器已有 `deploy/.env` 时自动保留。
+  - 回滚：手动触发工作流并填写旧提交 SHA 作为 `image_tag`。
+- **手动部署（Ubuntu + Docker）**：见 [deploy/README.md](./deploy/README.md)。上传并解压源码包后，在服务器执行：
 
 ```bash
 cd personal-site/deploy
