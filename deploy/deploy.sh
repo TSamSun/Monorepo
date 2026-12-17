@@ -55,8 +55,13 @@ usage() {
   SITE_URL           对外访问地址（如 http://服务器IP 或 https://域名）
 
 可选：
-  HTTP_PORT          对外端口，默认 80
+  HTTP_PORT          对外 HTTP 端口，默认 80
+  HTTPS_PORT         对外 HTTPS 端口，默认 443
   CMS_IMAGE / WEB_IMAGE  使用远程镜像时设置（默认本地构建）
+
+HTTPS 说明：
+  SITE_URL=https://... 时，脚本会校验 /etc/letsencrypt/live/<域名>/ 证书存在，
+  并通过本地 443 端口验证 HTTPS 健康检查与 HTTP→HTTPS 301 跳转。
 
 参数：
   --pull             不本地构建，直接拉取远程镜像并启动
@@ -201,6 +206,8 @@ PAYLOAD_SECRET_VALUE="$(get_env PAYLOAD_SECRET)"
 SITE_URL="$(get_env SITE_URL)"
 HTTP_PORT="$(get_env HTTP_PORT)"
 HTTP_PORT="${HTTP_PORT:-80}"
+HTTPS_PORT="$(get_env HTTPS_PORT)"
+HTTPS_PORT="${HTTPS_PORT:-443}"
 
 is_placeholder "$PG_PASSWORD" && fail "POSTGRES_PASSWORD 未设置或仍为占位值。"
 if ! [[ "$PG_PASSWORD" =~ ^[A-Za-z0-9._-]+$ ]]; then
@@ -219,8 +226,33 @@ fi
 if ! [[ "$HTTP_PORT" =~ ^[0-9]+$ ]] || [ "$HTTP_PORT" -lt 1 ] || [ "$HTTP_PORT" -gt 65535 ]; then
   fail "HTTP_PORT 无效：$HTTP_PORT（应为 1-65535）。"
 fi
+if ! [[ "$HTTPS_PORT" =~ ^[0-9]+$ ]] || [ "$HTTPS_PORT" -lt 1 ] || [ "$HTTPS_PORT" -gt 65535 ]; then
+  fail "HTTPS_PORT 无效：$HTTPS_PORT（应为 1-65535）。"
+fi
 if [ "$SITE_URL" = "http://localhost" ]; then
   warn "SITE_URL 仍为 http://localhost，正式环境请改为服务器 IP 或域名。"
+fi
+
+SITE_SCHEME=""
+SITE_HOST=""
+if [[ "$SITE_URL" == https://* ]]; then
+  SITE_SCHEME="https"
+  SITE_HOST="${SITE_URL#https://}"
+elif [[ "$SITE_URL" == http://* ]]; then
+  SITE_SCHEME="http"
+  SITE_HOST="${SITE_URL#http://}"
+else
+  fail "SITE_URL 必须以 http:// 或 https:// 开头：$SITE_URL"
+fi
+SITE_HOST="${SITE_HOST%%/*}"
+SITE_HOST="${SITE_HOST%%:*}"
+[ -z "$SITE_HOST" ] && fail "SITE_URL 缺少主机名：$SITE_URL"
+
+if [ "$SITE_SCHEME" = "https" ]; then
+  CERT_DIR="/etc/letsencrypt/live/${SITE_HOST}"
+  if [ ! -f "${CERT_DIR}/fullchain.pem" ] || [ ! -f "${CERT_DIR}/privkey.pem" ]; then
+    fail "未找到证书 ${CERT_DIR}/fullchain.pem（或 privkey.pem）。请先用 certbot 签发证书，见 deploy/README.md 的 HTTPS 章节。"
+  fi
 fi
 
 log "环境变量校验通过（.env 权限 $(stat -c '%a' "$ENV_FILE" 2>/dev/null || echo 600)）"
@@ -250,17 +282,27 @@ fi
 # ---------------------------------------------------------------------------
 # 4. 健康检查
 # ---------------------------------------------------------------------------
-BASE_URL="http://127.0.0.1:${HTTP_PORT}"
+if [ "$SITE_SCHEME" = "https" ]; then
+  BASE_URL="https://${SITE_HOST}:${HTTPS_PORT}"
+  CURL_RESOLVE=(--resolve "${SITE_HOST}:${HTTPS_PORT}:127.0.0.1")
+else
+  BASE_URL="http://127.0.0.1:${HTTP_PORT}"
+  CURL_RESOLVE=()
+fi
 
 fetch_body() {
   local path="$1"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL -m 5 "${BASE_URL}${path}" 2>/dev/null || true
+    curl -fsSL -m 5 "${CURL_RESOLVE[@]}" "${BASE_URL}${path}" 2>/dev/null || true
   elif command -v wget >/dev/null 2>&1; then
     wget -q -O - --timeout=5 "${BASE_URL}${path}" 2>/dev/null || true
   else
     # 宿主机无 curl/wget 时，退回到 nginx 容器内部探测（仍会经过全部上游）
-    "${COMPOSE[@]}" exec -T nginx wget -q -O - "http://127.0.0.1${path}" 2>/dev/null || true
+    if [ "$SITE_SCHEME" = "https" ]; then
+      "${COMPOSE[@]}" exec -T nginx wget -q -O - --no-check-certificate "https://127.0.0.1${path}" 2>/dev/null || true
+    else
+      "${COMPOSE[@]}" exec -T nginx wget -q -O - "http://127.0.0.1${path}" 2>/dev/null || true
+    fi
   fi
 }
 
@@ -286,6 +328,27 @@ wait_for "/healthz" '"service":"web"' "Astro 健康检查" || health_ok=0
 wait_for "/api/health" '"service":"cms"' "Payload 健康检查" || health_ok=0
 wait_for "/admin" "Payload" "Payload 后台" || health_ok=0
 
+if [ "$SITE_SCHEME" = "https" ]; then
+  log "检查 HTTP 自动跳转 HTTPS…"
+  redirect_ok=0
+  redirect_code=""
+  redirect_location=""
+  for _ in $(seq 1 30); do
+    redirect_code="$(curl -s -o /dev/null -w '%{http_code}' -m 5 -H "Host: ${SITE_HOST}" "http://127.0.0.1:${HTTP_PORT}/" 2>/dev/null || true)"
+    redirect_location="$(curl -s -o /dev/null -D - -m 5 -H "Host: ${SITE_HOST}" "http://127.0.0.1:${HTTP_PORT}/" 2>/dev/null | awk 'tolower($1)=="location:"{print $2}' | tr -d '\r' | tail -n 1 || true)"
+    if [ "$redirect_code" = "301" ] && [ "$redirect_location" = "https://${SITE_HOST}/" ]; then
+      log "HTTP 跳转检查通过：301 → https://${SITE_HOST}/"
+      redirect_ok=1
+      break
+    fi
+    sleep 2
+  done
+  if [ "$redirect_ok" -ne 1 ]; then
+    warn "HTTP 跳转检查失败：期望 301 → https://${SITE_HOST}/（实际 code=${redirect_code:-?} location=${redirect_location:-?}）"
+    health_ok=0
+  fi
+fi
+
 if [ "$health_ok" -ne 1 ]; then
   warn "部分健康检查未通过，输出最近日志："
   "${COMPOSE[@]}" logs --tail=80 cms web nginx || true
@@ -293,13 +356,9 @@ if [ "$health_ok" -ne 1 ]; then
 fi
 
 echo
-if [ "$HTTP_PORT" = "80" ]; then
-  PUBLIC_BASE="http://<服务器IP或域名>"
-else
-  PUBLIC_BASE="http://<服务器IP或域名>:${HTTP_PORT}"
-fi
+PUBLIC_BASE="${SITE_URL%/}"
 log "部署完成，全部健康检查通过。"
-log "前端首页：${PUBLIC_BASE}/ （SITE_URL=${SITE_URL}）"
+log "前端首页：${PUBLIC_BASE}/"
 log "后台入口：${PUBLIC_BASE}/admin （首次访问会引导创建管理员）"
 echo
 "${COMPOSE[@]}" ps

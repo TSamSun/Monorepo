@@ -9,7 +9,8 @@
 | 公网 IP | `43.143.58.2` |
 | SSH 用户 / 端口 | `ubuntu` / `22` |
 | 部署目录 | `/opt/personal-site` |
-| 对外访问地址 | `http://43.143.58.2` |
+| 域名 | `aicoglab.com`、`www.aicoglab.com`（A 记录指向 `43.143.58.2`） |
+| 对外访问地址 | `https://aicoglab.com` |
 | 部署方式 | GitHub Actions 上传源码 → 服务器本地 Docker Compose 构建并启动 |
 
 > 安全约束：本文档不包含任何真实私钥或密码。部署私钥只保存在你的本机并粘贴到 GitHub Secrets；数据库密码与 Payload 密钥用下文命令生成后直接写入 GitHub Secrets，不要写进仓库或文档。
@@ -177,10 +178,10 @@ sudo ss -ltnp | grep -E ':(80|443)\b' || echo '80/443 空闲'
 | 协议/端口 | 来源 | 用途 |
 |---|---|---|
 | TCP 22 | `0.0.0.0/0`（见下方 GitHub Actions 说明） | SSH 运维与 Actions 部署 |
-| TCP 80 | `0.0.0.0/0` | Nginx HTTP 入口 |
-| TCP 443 | `0.0.0.0/0` | HTTPS 预留 |
+| TCP 80 | `0.0.0.0/0` | Nginx HTTP 入口（ACME 验证 + 301 跳转 HTTPS） |
+| TCP 443 | `0.0.0.0/0` | Nginx HTTPS 入口（已启用） |
 
-不要放行 `3000`、`4321`、`5432`；Compose 只把 nginx 的 80 端口映射到宿主机。
+不要放行 `3000`、`4321`、`5432`；Compose 只把 nginx 的 80/443 端口映射到宿主机。
 
 服务器 UFW（若启用）：
 
@@ -215,7 +216,7 @@ sudo ufw status verbose
 | `DEPLOY_PATH` | `/opt/personal-site` |
 | `DEPLOY_PORT` | `22`（可选，默认 22） |
 | `DEPLOY_KNOWN_HOSTS` | `ssh-keyscan -p 22 -H 43.143.58.2` 的完整输出（可选但推荐） |
-| `SITE_URL` | `http://43.143.58.2` |
+| `SITE_URL` | `https://aicoglab.com` |
 | `POSTGRES_PASSWORD` | 用下方命令生成 32 位十六进制随机串 |
 | `PAYLOAD_SECRET` | 用下方命令生成 64 位十六进制随机串 |
 | `HTTP_PORT` | `80`（可选） |
@@ -261,7 +262,7 @@ gh secret set DEPLOY_PORT --body "22"
 gh secret set DEPLOY_PATH --body "/opt/personal-site"
 Get-Content "$HOME\.ssh\personal_site_deploy" -Raw | gh secret set DEPLOY_SSH_KEY
 ssh-keyscan -p 22 -H 43.143.58.2 | gh secret set DEPLOY_KNOWN_HOSTS
-gh secret set SITE_URL --body "http://43.143.58.2"
+gh secret set SITE_URL --body "https://aicoglab.com"
 gh secret set POSTGRES_PASSWORD --body $pgPassword
 gh secret set PAYLOAD_SECRET --body $payloadSecret
 
@@ -287,18 +288,20 @@ cd /opt/personal-site/deploy
 ls -la .env          # 应为 -rw-------，权限 600
 docker compose ps    # postgres healthy，其余 running
 docker compose images
-curl -s http://127.0.0.1/healthz     # {"ok":true,"service":"web"}
-curl -s http://127.0.0.1/api/health  # {"ok":true,"service":"cms"}
-curl -I http://127.0.0.1/admin
+curl -fsS --resolve aicoglab.com:443:127.0.0.1 https://aicoglab.com/healthz     # {"ok":true,"service":"web"}
+curl -fsS --resolve aicoglab.com:443:127.0.0.1 https://aicoglab.com/api/health  # {"ok":true,"service":"cms"}
+curl -I --resolve aicoglab.com:443:127.0.0.1 https://aicoglab.com/admin
+curl -I http://aicoglab.com/   # 301 → https://aicoglab.com/
 sudo ss -ltnp | grep -E ':(80|443|3000|4321|5432)\b'
 ```
 
 4. 浏览器验证：
-   - `http://43.143.58.2/`：首页正常，点击「运行检测」应显示 Astro Web 与 Payload CMS 均「正常」；
-   - `http://43.143.58.2/admin`：首次访问引导创建管理员，创建后进入 Dashboard；
-   - `http://43.143.58.2/blog`：SSR 占位页；
-   - `http://43.143.58.2/api/health` 返回 JSON。
-5. 安全确认：`3000`、`4321`、`5432` 未在公网监听；`deploy/.env` 未进入 Git 仓库。
+   - `https://aicoglab.com/`：首页正常，点击「运行检测」应显示 Astro Web 与 Payload CMS 均「正常」；
+   - `https://aicoglab.com/admin`：后台登录 / 创建管理员；
+   - `https://aicoglab.com/blog`：SSR 占位页；
+   - `https://aicoglab.com/api/health` 返回 JSON；
+   - `http://aicoglab.com/` 与 `http://www.aicoglab.com/` 应 301 跳转到 `https://aicoglab.com/`。
+5. 安全确认：`3000`、`4321`、`5432` 未在公网监听；`deploy/.env` 未进入 Git 仓库；HTTPS 证书与续期说明见 [README.md](./README.md) 第 9 节。
 
 ## 7. 回滚
 

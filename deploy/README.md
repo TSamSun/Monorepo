@@ -36,8 +36,8 @@ sudo usermod -aG docker "$USER"
 | 端口 | 协议 | 来源 | 用途 |
 |---|---|---|---|
 | 22 | TCP | 建议仅自己的管理 IP | SSH 运维 |
-| 80 | TCP | 0.0.0.0/0 | Nginx HTTP 入口（当前阶段） |
-| 443 | TCP | 0.0.0.0/0 | HTTPS 预留（配置证书后启用） |
+| 80 | TCP | 0.0.0.0/0 | HTTP 入口（ACME 验证 + 301 跳转 HTTPS） |
+| 443 | TCP | 0.0.0.0/0 | HTTPS 入口（aicoglab.com / www.aicoglab.com） |
 
 **不要开放** `3000`（Payload）、`4321`（Astro）、`5432`（PostgreSQL）：Compose 中这些服务只在内部网络通信，仅 `nginx` 映射宿主机端口。
 
@@ -48,8 +48,8 @@ sudo usermod -aG docker "$USER"
 在云厂商控制台的安全组入方向规则中：
 
 1. 保留/添加 `22/tcp`（SSH，来源限制为自己的 IP）；
-2. 放行 `80/tcp`，来源 `0.0.0.0/0`；
-3. 放行 `443/tcp`，来源 `0.0.0.0/0`（为后续 HTTPS 预留）；
+2. 放行 `80/tcp`，来源 `0.0.0.0/0`（HTTP 跳转与 ACME 续期验证）；
+3. 放行 `443/tcp`，来源 `0.0.0.0/0`（HTTPS 访问）；
 4. 删除或不要添加 `3000`、`4321`、`5432` 等端口规则。
 
 ### 主机防火墙（UFW）
@@ -70,9 +70,9 @@ sudo ufw status
 ss -ltnp | grep -E ':(22|80|443|3000|4321|5432)\b'
 ```
 
-预期：只有 `22`（SSH）和 `80`（Docker 发布的 nginx）监听在公网接口；`3000`、`4321`、`5432` 不应出现在宿主机对外监听中（PostgreSQL 仅容器内网）。
+预期：只有 `22`（SSH）、`80` 和 `443`（Docker 发布的 nginx）监听在公网接口；`3000`、`4321`、`5432` 不应出现在宿主机对外监听中（PostgreSQL 仅容器内网）。
 
-> 说明：Docker 发布的端口会绕过 UFW，因此安全性依赖 Compose 只发布 nginx 的 80 端口，不要自行给 `cms`、`web`、`postgres` 添加 `ports`。
+> 说明：Docker 发布的端口会绕过 UFW，因此安全性依赖 Compose 只发布 nginx 的 80/443 端口，不要自行给 `cms`、`web`、`postgres` 添加 `ports`。
 
 ## 3. 上传并解压源码包
 
@@ -107,16 +107,17 @@ ls -la
 |---|---|---|
 | `POSTGRES_PASSWORD` | 是 | 数据库密码；脚本仅接受字母、数字、`.`、`_`、`-`，避免连接串转义问题 |
 | `PAYLOAD_SECRET` | 是 | Payload 加密密钥，至少 32 位；可用 `openssl rand -hex 32` 生成 |
-| `SITE_URL` | 是 | 对外访问地址，如 `http://<服务器IP>` 或 `https://<域名>`；不要保留 `http://localhost`（脚本会警告） |
+| `SITE_URL` | 是 | 对外访问地址；生产环境为 `https://aicoglab.com`（HTTPS 模式下脚本会校验证书并检查 301 跳转） |
 
 可选配置：
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `HTTP_PORT` | `80` | Nginx 映射到宿主机的端口 |
+| `HTTP_PORT` | `80` | Nginx 映射到宿主机的 HTTP 端口 |
+| `HTTPS_PORT` | `443` | Nginx 映射到宿主机的 HTTPS 端口 |
 | `POSTGRES_DB` | `site` | 数据库名 |
 | `POSTGRES_USER` | `site` | 数据库用户 |
-| `CMS_IMAGE` / `WEB_IMAGE` | 本地构建 | 指定后使用远程镜像（如 GHCR 构建产物） |
+| `CMS_IMAGE` / `WEB_IMAGE` | 本地构建 | 指定后使用预构建/远程镜像 |
 
 > 非交互环境（如 `ssh host '...'`、CI）不会弹出输入提示，请先手动写好 `deploy/.env` 再执行脚本。
 
@@ -218,14 +219,52 @@ GitHub Actions 自动部署（推荐，完整接入步骤见 [github-actions.md]
 - 所需 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`（可选 `DEPLOY_PORT`、`DEPLOY_KNOWN_HOSTS`）；首次部署还需 `SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`（可选 `HTTP_PORT`、`POSTGRES_DB`、`POSTGRES_USER`）；
 - 回滚：手动触发工作流并填写旧提交 SHA 作为 `git_ref`。
 
-## 9. HTTPS（域名确定后）
+## 9. HTTPS（aicoglab.com）
 
-当前 `nginx.conf` 只监听 80。拿到域名后二选一：
+当前生产已启用 HTTPS：
 
-1. 云负载均衡 / CDN 终止 HTTPS，回源服务器 80；
-2. 在 Nginx 增加 443 server 块并挂载证书（Let's Encrypt / 云厂商免费证书），HTTP 301 跳转 HTTPS。
+- 域名：`aicoglab.com`、`www.aicoglab.com` 的 A 记录均指向 `43.143.58.2`；
+- 证书：Let's Encrypt（ECDSA，HTTP-01 webroot 签发），SAN 包含 `aicoglab.com` 与 `www.aicoglab.com`；
+- 证书路径：`/etc/letsencrypt/live/aicoglab.com/{fullchain,privkey}.pem`，Compose 只读挂载 `/etc/letsencrypt` 到 nginx；
+- ACME webroot：`/var/www/aicoglab.com`（nginx 只暴露 `/.well-known/acme-challenge/`，Compose 只读挂载）；
+- `nginx.conf`：80 端口保留 ACME challenge，其余 301 跳转 `https://aicoglab.com`；443 服务主域名，`www.aicoglab.com` 301 跳转到主域名；
+- `deploy/.env`：`SITE_URL=https://aicoglab.com`，`HTTPS_PORT=443`。
 
-同时将 `deploy/.env` 的 `SITE_URL` 改为 `https://<域名>`，重新执行 `./deploy.sh`。微信支付 / 支付宝回调要求 HTTPS 公网域名与 IP 白名单，需在支付联调前完成。
+### 续期与 Nginx reload
+
+- 系统已安装 `certbot` 并启用 `certbot.timer`（每日两次检查续期，`renew_before_expiry = 30 days`）；
+- 续期认证方式：`webroot`，webroot 路径 `/var/www/aicoglab.com`；
+- 续期部署钩子：`/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`，证书更新后自动执行 `docker compose exec -T nginx nginx -s reload`。
+
+验证续期（不消耗签发额度）：
+
+```bash
+sudo certbot renew --dry-run
+sudo certbot certificates
+sudo systemctl list-timers certbot.timer
+```
+
+查看证书到期时间：
+
+```bash
+sudo openssl x509 -enddate -noout -in /etc/letsencrypt/live/aicoglab.com/fullchain.pem
+```
+
+### 新服务器首次签发证书
+
+`nginx.conf` 默认按 `aicoglab.com` 证书路径配置。新服务器需先准备 webroot 并签发证书，再执行 `./deploy.sh`：
+
+```bash
+sudo apt-get update && sudo apt-get install -y certbot
+sudo mkdir -p /var/www/aicoglab.com
+sudo certbot certonly --webroot -w /var/www/aicoglab.com \
+  -d aicoglab.com -d www.aicoglab.com \
+  --agree-tos --register-unsafely-without-email
+```
+
+首次签发时若 nginx 尚未运行，可临时用 `certbot certonly --standalone`（需先停掉占用 80 端口的服务），签发后配置 webroot 续期并创建上面的 reload 钩子。若更换域名，需同步修改 `deploy/nginx/nginx.conf` 中的 `server_name` 与证书路径。
+
+> 微信支付 / 支付宝回调要求 HTTPS 公网域名与 IP 白名单，域名与证书已就绪，支付联调前仍需在支付平台配置回调地址。
 
 ## 10. 数据备份与迁移
 
