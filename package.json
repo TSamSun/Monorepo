@@ -1,0 +1,35 @@
+{
+  "name": "personal-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "个人站 Monorepo（Astro + Payload 3 + PostgreSQL）",
+  "packageManager": "pnpm@10.12.4",
+  "engines": {
+    "node": ">=22.23.4",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "pnpm --filter @site/web dev",
+    "dev:cms": "pnpm --filter @site/cms dev",
+    "db:up": "node scripts/dev.mjs --db-only",
+    "build": "pnpm --filter @site/web build && pnpm --filter @site/cms build",
+    "start:web": "pnpm --filter @site/web start",
+    "start:cms": "pnpm --filter @site/cms start",
+    "typecheck": "pnpm -r typecheck",
+    "generate:types": "pnpm --filter @site/cms generate:types",
+    "generate:importmap": "pnpm --filter @site/cms generate:importmap"
+  },
+  "devDependencies": {
+    "dotenv": "16.4.7",
+    "embedded-postgres": "17.12.0-beta.19",
+    "typescript": "5.7.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "sharp",
+      "esbuild",
+      "unrs-resolver"
+    ]
+  }
+}

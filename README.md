@@ -1,0 +1,112 @@
+# 个人站（M1 骨架）
+
+从零重建的个人站 Monorepo，全 TypeScript 技术栈：
+
+- **前端**：Astro + React Islands + Tailwind CSS（`apps/web`）
+- **后台**：Payload 3 + PostgreSQL（`apps/cms`）
+- **共享包**：类型、常量、校验（`packages/shared`）
+- **部署**：Nginx + Docker Compose（`deploy/`），GitHub Actions（`.github/workflows/`）
+
+当前为 **M1 骨架阶段**：只包含可运行的最小骨架（首页、SSR 占位页、Payload 后台与 `/api/health`、PostgreSQL 迁移）。
+内容模型、搜索、多语言、表单、会员、License、支付均在后续里程碑实现。
+
+## 目录结构
+
+```text
+.
+├─ apps/
+│  ├─ web/                 # Astro 前端（首页 SSG，/blog 与 /healthz 为 SSR）
+│  └─ cms/                 # Payload 3 后台（Next.js）
+├─ packages/shared/        # 前后端共享类型、常量、校验
+├─ scripts/dev.mjs         # 本地开发编排（嵌入式 PostgreSQL + CMS + Web）
+├─ deploy/
+│  ├─ docker-compose.yml   # postgres + cms + web + nginx
+│  ├─ nginx/nginx.conf     # 统一入口与路径分流
+│  ├─ .env.example
+│  └─ README.md            # 云服务器部署说明
+└─ .github/workflows/      # CI 与镜像构建/部署骨架
+```
+
+## 本地开发（Windows / macOS / Linux）
+
+前置条件：
+
+- **Node.js 22.23.4**（Payload 3.93 要求 `^22.23.4 || >=24.22.1`，见 `.nvmrc`）
+- **pnpm 10**：`corepack enable` 或 `npm i -g pnpm@10.12.4`
+- 不需要 Docker；也不需要单独安装 PostgreSQL（脚本会自动启动嵌入式 PostgreSQL）
+
+步骤：
+
+```powershell
+pnpm install
+pnpm dev
+```
+
+启动后：
+
+| 地址 | 说明 |
+|---|---|
+| http://localhost:4321 | Astro 前端首页（本地直连） |
+| http://localhost:3000/admin | Payload 后台（首次访问会引导创建管理员） |
+| http://localhost:3000/api/health | Payload 健康检查 |
+
+`pnpm dev` 会自动：
+
+1. 在 `.pgdata/` 初始化并启动嵌入式 PostgreSQL（端口 5432，数据库 `site`）；
+2. 启动 `apps/cms`（Next.js，端口 3000）；
+3. 启动 `apps/web`（Astro，端口 4321）。
+
+可选配置：复制 `.env.example` 为 `.env` 后修改。若已有 PostgreSQL（本机安装或 Docker），在 `.env` 中设置 `DATABASE_URL` 即可跳过嵌入式数据库。首次连接空库需执行迁移：
+
+```bash
+pnpm --filter @site/cms migrate
+```
+
+### 常用命令
+
+| 命令 | 作用 |
+|---|---|
+| `pnpm dev` | 启动本地数据库 + CMS + Web |
+| `pnpm dev:web` / `pnpm dev:cms` | 单独启动前端 / 后台（需先有可用数据库） |
+| `pnpm db:up` | 仅启动嵌入式 PostgreSQL（前台） |
+| `pnpm build` | 构建 web 与 cms |
+| `pnpm typecheck` | 类型检查（Astro check + tsc） |
+| `pnpm --filter @site/cms migrate` | 执行 Payload 数据库迁移 |
+| `pnpm --filter @site/cms migrate:create <name>` | 生成新的数据库迁移 |
+| `pnpm generate:types` | 生成 Payload TypeScript 类型 |
+
+> `pnpm build` 构建 Payload 时需要 `PAYLOAD_SECRET`：本地可先复制 `.env.example` 为 `.env`，或直接运行 `pnpm dev`（脚本自带开发默认值）。
+### Docker Compose（可选）
+
+本地也可以用 Docker 只起 PostgreSQL：
+
+```bash
+docker run -d --name site-postgres -p 5432:5432 \
+  -e POSTGRES_DB=site -e POSTGRES_USER=site -e POSTGRES_PASSWORD=site \
+  postgres:17-alpine
+```
+
+然后在根目录 `.env` 设置 `DATABASE_URL=postgres://site:site@127.0.0.1:5432/site`，再执行 `pnpm dev`。
+
+## 生产部署
+
+见 [deploy/README.md](./deploy/README.md)。核心命令：
+
+```bash
+cd deploy
+cp .env.example .env   # 修改 POSTGRES_PASSWORD、PAYLOAD_SECRET、SITE_URL
+docker compose up -d --build
+```
+
+Nginx 统一入口按路径分流：
+
+- `/`：Astro 静态产物（SSG 首页等）
+- `/blog`、`/posts`、`/search`、`/preview`、`/healthz`：Astro Node SSR
+- `/admin`、`/api`、`/_next/`：Payload 3
+
+## 约束与约定
+
+- 仅使用 TypeScript；文章类页面后续必须保持 `prerender = false`（SSR），不得改为构建时生成。
+- 密钥只通过环境变量注入；`.env`、`.pgdata/` 已加入 `.gitignore`。
+- 媒体后续统一走腾讯 COS，不落本地磁盘。
+- 后台管理员与前台会员分离；会员与 License 两套权益在 M4 分开实现。

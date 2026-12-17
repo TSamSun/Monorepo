@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+**/.next
+**/dist
+**/.astro
+**/*.tsbuildinfo
+.git
+.github
+.env
+**/.env
+.pgdata
+.attachments
+deploy
+README.md

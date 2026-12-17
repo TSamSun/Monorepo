@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+# Astro 前端镜像：构建静态首页 + Node SSR 服务
+FROM node:22-bookworm-slim AS base
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+RUN corepack enable && corepack prepare pnpm@10.12.4 --activate
+WORKDIR /app
+
+FROM base AS build
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/package.json
+COPY apps/cms/package.json apps/cms/package.json
+COPY packages/shared/package.json packages/shared/package.json
+RUN pnpm install --frozen-lockfile --filter @site/web...
+COPY packages/shared packages/shared
+COPY apps/web apps/web
+RUN pnpm --filter @site/web build
+
+FROM base AS runtime
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=4321
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/packages/shared ./packages/shared
+COPY --from=build /app/apps/web ./apps/web
+COPY apps/web/docker-entrypoint.sh /usr/local/bin/web-entrypoint.sh
+RUN chmod +x /usr/local/bin/web-entrypoint.sh
+WORKDIR /app/apps/web
+EXPOSE 4321
+ENTRYPOINT ["/usr/local/bin/web-entrypoint.sh"]

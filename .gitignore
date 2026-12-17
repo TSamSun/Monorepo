@@ -1,0 +1,26 @@
+# 依赖与构建产物
+node_modules/
+.pnpm-store/
+dist/
+.next/
+.astro/
+out/
+coverage/
+*.tsbuildinfo
+
+# 环境变量与本地密钥（示例文件除外）
+.env
+.env.*
+!.env.example
+
+# 本地嵌入式 PostgreSQL 数据目录
+.pgdata/
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# 任务附件（不属于项目源码）
+.attachments/
