@@ -3,7 +3,8 @@ name: Build & Deploy
 # 自动部署流水线（Ubuntu + Docker Compose）：
 #   1. build-images：构建 apps/cms 与 apps/web 镜像并推送到 GHCR（标签为提交完整 SHA 与 latest）
 #   2. deploy：通过 SSH 上传 deploy 文件到服务器，首次部署时根据 Secrets 生成 .env（已有则保留），
-#      登录 GHCR 拉取镜像，执行 deploy/deploy.sh --pull（含健康检查）
+#      在 runner 拉取 GHCR 镜像并通过 SSH 流式导入服务器（docker save | gzip | ssh docker load），
+#      执行 deploy/deploy.sh --no-pull（含健康检查）
 #
 # 触发方式：
 #   - push 到 main 分支或 v* 标签：自动构建并部署
@@ -91,7 +92,7 @@ jobs:
     needs: build-images
     if: always() && (needs.build-images.result == 'success' || needs.build-images.result == 'skipped')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     environment: production
     concurrency:
       group: production-deploy
@@ -178,6 +179,8 @@ jobs:
             UserKnownHostsFile ~/.ssh/known_hosts
             BatchMode yes
             ConnectTimeout 15
+            ServerAliveInterval 30
+            ServerAliveCountMax 20
           EOF
           chmod 600 ~/.ssh/config
 
@@ -256,22 +259,41 @@ jobs:
           } | ssh deploy-target "umask 077 && cat > '$env_file' && chmod 600 '$env_file'"
           echo "已在服务器生成 $env_file（权限 600）；后续部署将保留该文件"
 
-      - name: Login to GHCR on server
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GHCR_USER: ${{ github.actor }}
-        run: |
-          # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
-          printf '%s' "$GHCR_TOKEN" | ssh deploy-target "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
+      - name: Login to GHCR on runner
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Pull images and deploy
+      - name: Pull images on runner
+        env:
+          IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+        run: |
+          docker pull "$IMAGE_PREFIX/cms:$IMAGE_TAG"
+          docker pull "$IMAGE_PREFIX/web:$IMAGE_TAG"
+
+      - name: Transfer images to server
+        env:
+          IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
+          IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
+        run: |
+          set -o pipefail
+          echo "通过 SSH 流式传输镜像到服务器（docker save | gzip | ssh docker load）…"
+          docker save "$IMAGE_PREFIX/cms:$IMAGE_TAG" "$IMAGE_PREFIX/web:$IMAGE_TAG" \
+            | gzip -1 \
+            | ssh deploy-target "docker load"
+          echo "镜像已导入服务器"
+
+      - name: Start services and verify
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           IMAGE_PREFIX: ${{ steps.meta.outputs.image_prefix }}
           IMAGE_TAG: ${{ steps.meta.outputs.image_tag }}
         run: |
           # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
-          ssh deploy-target "cd '$DEPLOY_PATH/deploy' && export CMS_IMAGE='$IMAGE_PREFIX/cms:$IMAGE_TAG' WEB_IMAGE='$IMAGE_PREFIX/web:$IMAGE_TAG' && ./deploy.sh --pull"
+          ssh deploy-target "cd '$DEPLOY_PATH/deploy' && export CMS_IMAGE='$IMAGE_PREFIX/cms:$IMAGE_TAG' WEB_IMAGE='$IMAGE_PREFIX/web:$IMAGE_TAG' && ./deploy.sh --no-pull"
 
       - name: Deployment summary
         env:

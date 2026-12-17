@@ -10,6 +10,7 @@
 # 用法：
 #   ./deploy.sh           # 本地构建并部署或更新（可重复执行）
 #   ./deploy.sh --pull    # 不本地构建，拉取 CMS_IMAGE / WEB_IMAGE 指定的远程镜像并启动
+#   ./deploy.sh --no-pull # 不构建也不拉取，直接使用服务器上已导入的 CMS_IMAGE / WEB_IMAGE 镜像启动
 #   ./deploy.sh --help    # 查看帮助
 #
 # 说明：
@@ -38,13 +39,14 @@ fail() {
 
 usage() {
   cat <<'EOF'
-用法: ./deploy.sh [--pull] [--help]
+用法: ./deploy.sh [--pull | --no-pull] [--help]
 
 在 deploy/ 目录下执行：
   1. 检查 Docker / Docker Compose
   2. 按需从 .env.example 生成 .env，并校验必填项
   3. 构建并启动（默认 docker compose up -d --build）
      或 --pull：拉取 CMS_IMAGE / WEB_IMAGE 指定的远程镜像后 docker compose up -d --no-build
+     或 --no-pull：不拉取不构建，直接使用服务器上已导入的镜像执行 docker compose up -d --no-build
   4. 等待并检查首页、/blog、/admin、/healthz、/api/health
 
 必填项（deploy/.env）：
@@ -57,12 +59,14 @@ usage() {
   CMS_IMAGE / WEB_IMAGE  使用远程镜像时设置（默认本地构建）
 
 参数：
-  --pull             不本地构建，直接拉取远程镜像并启动（GitHub Actions 部署使用）
+  --pull             不本地构建，直接拉取远程镜像并启动
+  --no-pull          不拉取也不构建，使用服务器上已导入的远程镜像启动
   --help             显示本帮助
 EOF
 }
 
 PULL_MODE=0
+NO_PULL_MODE=0
 for arg in "$@"; do
   case "$arg" in
     -h | --help)
@@ -72,11 +76,17 @@ for arg in "$@"; do
     --pull)
       PULL_MODE=1
       ;;
+    --no-pull)
+      NO_PULL_MODE=1
+      ;;
     *)
       fail "未知参数: $arg（使用 --help 查看用法）"
       ;;
   esac
 done
+if [ "$PULL_MODE" -eq 1 ] && [ "$NO_PULL_MODE" -eq 1 ]; then
+  fail "--pull 与 --no-pull 不能同时使用。"
+fi
 
 # ---------------------------------------------------------------------------
 # 1. 检查 Docker 环境
@@ -218,15 +228,19 @@ log "环境变量校验通过（.env 权限 $(stat -c '%a' "$ENV_FILE" 2>/dev/nu
 # ---------------------------------------------------------------------------
 # 3. 构建并启动（或 --pull 模式拉取远程镜像）
 # ---------------------------------------------------------------------------
-if [ "$PULL_MODE" -eq 1 ]; then
+if [ "$PULL_MODE" -eq 1 ] || [ "$NO_PULL_MODE" -eq 1 ]; then
   if [ -z "${CMS_IMAGE:-}" ] && [ -z "$(get_env CMS_IMAGE)" ]; then
-    fail "--pull 模式需要设置 CMS_IMAGE（例如 ghcr.io/owner/repo/cms:<sha>），可在环境变量或 .env 中配置。"
+    fail "远程镜像模式需要设置 CMS_IMAGE（例如 ghcr.io/owner/repo/cms:<sha>），可在环境变量或 .env 中配置。"
   fi
   if [ -z "${WEB_IMAGE:-}" ] && [ -z "$(get_env WEB_IMAGE)" ]; then
-    fail "--pull 模式需要设置 WEB_IMAGE（例如 ghcr.io/owner/repo/web:<sha>），可在环境变量或 .env 中配置。"
+    fail "远程镜像模式需要设置 WEB_IMAGE（例如 ghcr.io/owner/repo/web:<sha>），可在环境变量或 .env 中配置。"
   fi
-  log "拉取远程镜像并启动服务（--pull 模式，不在服务器本地构建）…"
-  "${COMPOSE[@]}" pull
+  if [ "$PULL_MODE" -eq 1 ]; then
+    log "拉取远程镜像并启动服务（--pull 模式，不在服务器本地构建）…"
+    "${COMPOSE[@]}" pull
+  else
+    log "使用服务器上已导入的镜像启动服务（--no-pull 模式，不拉取、不构建）…"
+  fi
   "${COMPOSE[@]}" up -d --no-build
 else
   log "开始构建并启动服务（首次构建需要几分钟）…"
