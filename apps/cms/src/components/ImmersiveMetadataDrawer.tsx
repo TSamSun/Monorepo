@@ -17,12 +17,26 @@ import {
 import { MediaPicker } from './MediaPicker'
 import type { MediaTab } from './media-types'
 
+interface AiTextProviderOption {
+  id: string
+  name: string
+  type: string
+  model: string
+  mock: boolean
+  isDefault: boolean
+}
+
 interface AiTextStatusResponse {
   configured: boolean
   provider: 'openai-compatible' | 'mock' | 'none'
   model: string | null
   mock: boolean
   missingEnv: string[]
+  providerId?: string | null
+  providerName?: string | null
+  providerType?: string | null
+  defaultProviderId?: string | null
+  providers?: AiTextProviderOption[]
 }
 
 interface AiSuggestionResponse {
@@ -38,7 +52,7 @@ interface AiSuggestionResponse {
 
 interface AiGenerateResponse {
   suggestion: AiSuggestionResponse
-  provider: { id: string; model: string; mock: boolean }
+  provider: { id: string; name?: string; type?: string; model: string; mock: boolean }
 }
 
 type AiFieldKey = 'title' | 'slug' | 'excerpt' | 'tags' | 'metaTitle' | 'metaDescription' | 'cover'
@@ -110,9 +124,14 @@ export const ImmersiveMetadataDrawer: React.FC<ImmersiveMetadataDrawerProps> = (
   const [aiNotice, setAiNotice] = useState<string | null>(null)
   const [aiDraft, setAiDraft] = useState<AiDraft | null>(null)
   const [aiSelected, setAiSelected] = useState<Record<AiFieldKey, boolean>>(EMPTY_SELECTION)
-  const [aiProvider, setAiProvider] = useState<{ id: string; model: string; mock: boolean } | null>(
-    null,
-  )
+  const [aiProvider, setAiProvider] = useState<{
+    id: string
+    name?: string
+    type?: string
+    model: string
+    mock: boolean
+  } | null>(null)
+  const [aiProviderId, setAiProviderId] = useState('')
 
   const fetchAiStatus = useCallback(async () => {
     setAiStatusLoading(true)
@@ -132,12 +151,28 @@ export const ImmersiveMetadataDrawer: React.FC<ImmersiveMetadataDrawerProps> = (
         throw new Error(detail || `读取 AI 状态失败（HTTP ${response.status}）`)
       }
       const status = data as AiTextStatusResponse
+      const providers = Array.isArray(status?.providers) ? status.providers : []
       setAiStatus({
         configured: Boolean(status?.configured),
         provider: status?.provider || 'none',
         model: status?.model ?? null,
         mock: Boolean(status?.mock),
         missingEnv: Array.isArray(status?.missingEnv) ? status.missingEnv : [],
+        providerId: status?.providerId ?? null,
+        providerName: status?.providerName ?? null,
+        providerType: status?.providerType ?? null,
+        defaultProviderId:
+          status?.defaultProviderId ?? providers.find((item) => item.isDefault)?.id ?? null,
+        providers,
+      })
+      setAiProviderId((prev) => {
+        if (prev && providers.some((item) => item.id === prev)) return prev
+        return (
+          status?.defaultProviderId ??
+          providers.find((item) => item.isDefault)?.id ??
+          providers[0]?.id ??
+          ''
+        )
       })
     } catch (error) {
       setAiStatus(null)
@@ -208,6 +243,7 @@ export const ImmersiveMetadataDrawer: React.FC<ImmersiveMetadataDrawerProps> = (
           content,
           title: asText(titleField.value).trim() || undefined,
           postId,
+          providerId: aiProviderId || undefined,
         }),
       })
       let data: unknown = null
@@ -449,11 +485,31 @@ export const ImmersiveMetadataDrawer: React.FC<ImmersiveMetadataDrawerProps> = (
                 未配置 AI 文本服务（{aiStatus.missingEnv.join(' / ') || '缺少环境变量'}），按钮已禁用，不会伪造生成结果。
               </div>
             )}
+            {aiStatus?.configured && (aiStatus.providers?.length || 0) > 1 && (
+              <label className="immersive-ai-provider-select">
+                <span>文本供应商</span>
+                <select
+                  value={aiProviderId}
+                  onChange={(event) => setAiProviderId(event.target.value)}
+                >
+                  {aiStatus.providers?.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                      {item.model ? ` · ${item.model}` : ''}
+                      {item.mock ? '（Mock）' : ''}
+                      {item.isDefault ? ' · 默认' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {aiStatus?.configured && (
               <div className="immersive-hint">
                 {aiStatus.mock
-                  ? 'Mock 演示模式（本地测试用，非真实 AI 输出）'
-                  : `模型：${aiStatus.model || '已配置'} · 服务端调用，密钥不下发浏览器`}
+                  ? `Mock 演示模式 · ${aiStatus.providerName || 'Mock'} · ${aiStatus.model || 'mock-text-v1'}（本地测试用，非真实 AI 输出）`
+                  : `供应商：${aiStatus.providerName || '已配置'} · 模型：${
+                      aiStatus.model || '已配置'
+                    } · 服务端调用，密钥不下发浏览器`}
               </div>
             )}
             {aiError && (
@@ -469,9 +525,13 @@ export const ImmersiveMetadataDrawer: React.FC<ImmersiveMetadataDrawerProps> = (
               <div className="immersive-ai-preview__head">
                 <strong>AI 生成结果预览</strong>
                 {aiProvider?.mock ? (
-                  <span className="immersive-badge is-mock">Mock 演示</span>
+                  <span className="immersive-badge is-mock">
+                    Mock 演示 · {aiProvider?.name || 'Mock'} · {aiProvider?.model || 'mock'}
+                  </span>
                 ) : (
-                  <span className="immersive-badge">{aiProvider?.model || 'AI'}</span>
+                  <span className="immersive-badge">
+                    {[aiProvider?.name, aiProvider?.model].filter(Boolean).join(' · ') || 'AI'}
+                  </span>
                 )}
               </div>
               <p className="immersive-hint">

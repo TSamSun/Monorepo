@@ -1,4 +1,14 @@
+import { cleanFigureText } from '@site/shared'
 import sharp from 'sharp'
+
+export interface NapkinProviderConfig {
+  id?: string
+  name?: string
+  baseUrl?: string
+  apiKey?: string
+  model?: string
+  timeoutMs?: number
+}
 
 export interface NapkinStatus {
   configured: boolean
@@ -16,6 +26,8 @@ export interface GenerateNapkinVisualResult {
   requestId: string
   provider: {
     id: string
+    name: string
+    type: string
     model: string
     mock: boolean
   }
@@ -40,32 +52,37 @@ const MAX_SELECTION_TEXT = 8_000
 const MAX_CONTEXT_TEXT = 2_000
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
-function getBaseUrl(): string {
-  return (process.env.NAPKIN_BASE_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, '')
+function getBaseUrl(config?: NapkinProviderConfig): string {
+  return (config?.baseUrl || process.env.NAPKIN_BASE_URL || DEFAULT_BASE_URL)
+    .trim()
+    .replace(/\/+$/, '')
 }
 
-function getApiKey(): string {
-  return (process.env.NAPKIN_API_KEY || '').trim()
+function getApiKey(config?: NapkinProviderConfig): string {
+  return (config?.apiKey ?? process.env.NAPKIN_API_KEY ?? '').trim()
 }
 
-function getTimeoutMs(): number {
+function getTimeoutMs(config?: NapkinProviderConfig): number {
+  if (typeof config?.timeoutMs === 'number' && Number.isFinite(config.timeoutMs) && config.timeoutMs > 0) {
+    return Math.min(180_000, Math.max(10_000, Math.round(config.timeoutMs)))
+  }
   const raw = Number(process.env.NAPKIN_TIMEOUT_MS)
   if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_TIMEOUT_MS
   return Math.min(180_000, Math.max(10_000, Math.round(raw)))
 }
 
-export function getNapkinStatus(): NapkinStatus {
+export function getNapkinStatus(config?: NapkinProviderConfig): NapkinStatus {
   const missingEnv: string[] = []
-  if (!getApiKey()) missingEnv.push('NAPKIN_API_KEY')
+  if (!getApiKey(config)) missingEnv.push('NAPKIN_API_KEY')
   return {
     configured: missingEnv.length === 0,
     missingEnv,
-    timeoutMs: getTimeoutMs(),
+    timeoutMs: getTimeoutMs(config),
   }
 }
 
-export function isNapkinConfigured(): boolean {
-  return getNapkinStatus().configured
+export function isNapkinConfigured(config?: NapkinProviderConfig): boolean {
+  return getNapkinStatus(config).configured
 }
 
 function sleep(ms: number): Promise<void> {
@@ -171,7 +188,7 @@ function mapFailedRequest(errorPayload: unknown): NapkinError {
   )
 }
 
-function assertAllowedDownloadUrl(rawUrl: string): URL {
+function assertAllowedDownloadUrl(rawUrl: string, configuredBaseUrl?: string): URL {
   let parsed: URL
   try {
     parsed = new URL(rawUrl)
@@ -180,7 +197,7 @@ function assertAllowedDownloadUrl(rawUrl: string): URL {
   }
   const baseUrl = (() => {
     try {
-      return new URL(getBaseUrl())
+      return new URL(configuredBaseUrl || getBaseUrl())
     } catch {
       return new URL(DEFAULT_BASE_URL)
     }
@@ -195,15 +212,18 @@ function assertAllowedDownloadUrl(rawUrl: string): URL {
   return parsed
 }
 
-export async function generateNapkinVisual(input: {
-  text: string
-  title?: string
-  context?: string
-}): Promise<GenerateNapkinVisualResult> {
-  const apiKey = getApiKey()
+export async function generateNapkinVisual(
+  input: {
+    text: string
+    title?: string
+    context?: string
+  },
+  config?: NapkinProviderConfig,
+): Promise<GenerateNapkinVisualResult> {
+  const apiKey = getApiKey(config)
   if (!apiKey) {
     throw new NapkinError(
-      'Napkin AI 未配置，请设置服务端环境变量 NAPKIN_API_KEY',
+      'Napkin AI 未配置，请设置服务端环境变量 NAPKIN_API_KEY 或后台 AI 供应商 API Key',
       503,
       'NAPKIN_NOT_CONFIGURED',
     )
@@ -215,9 +235,12 @@ export async function generateNapkinVisual(input: {
   const content = rawText.slice(0, MAX_SELECTION_TEXT)
   const title = typeof input.title === 'string' ? input.title.trim().slice(0, 200) : ''
   const context = typeof input.context === 'string' ? input.context.trim().slice(0, MAX_CONTEXT_TEXT) : ''
-  const timeoutMs = getTimeoutMs()
+  const timeoutMs = getTimeoutMs(config)
   const deadline = Date.now() + timeoutMs
-  const baseUrl = getBaseUrl()
+  const baseUrl = getBaseUrl(config)
+  const providerName = (config?.name || 'Napkin AI').trim() || 'Napkin AI'
+  const providerId = config?.id || 'napkin'
+  const providerModel = config?.model || 'napkin-v1'
   const authHeaders = { Authorization: `Bearer ${apiKey}` }
 
   async function request(pathOrUrl: string, init: RequestInit): Promise<Response> {
@@ -329,7 +352,7 @@ export async function generateNapkinVisual(input: {
   if (!firstFile) {
     throw new NapkinError('Napkin AI 已完成但未返回生成文件', 502, 'NAPKIN_INVALID_RESPONSE')
   }
-  const fileUrl = assertAllowedDownloadUrl(String(firstFile.url))
+  const fileUrl = assertAllowedDownloadUrl(String(firstFile.url), baseUrl)
   const fileResponse = await request(fileUrl.toString(), {
     method: 'GET',
     headers: authHeaders,
@@ -366,19 +389,25 @@ export async function generateNapkinVisual(input: {
     throw new NapkinError('Napkin AI 生成的 PNG 校验失败', 502, 'NAPKIN_INVALID_IMAGE')
   }
 
-  const compact = content.replace(/\s+/g, ' ').trim()
-  const altSource = title || compact || '文章配图'
+  const caption = cleanFigureText(content, { fallback: 'AI 配图' })
+  const titleClean = cleanFigureText(title, { fallback: '', preferFirstSentence: false })
+  const alt = cleanFigureText(titleClean || caption, {
+    fallback: 'AI 配图',
+    preferFirstSentence: false,
+  })
   return {
     buffer,
     width: meta.width,
     height: meta.height,
-    alt: `Napkin AI 配图：${altSource}`.slice(0, 120),
-    caption: compact.slice(0, 120),
-    credit: 'AI 配图（Napkin AI）',
+    alt,
+    caption,
+    credit: `AI 配图（${providerName}）`,
     requestId,
     provider: {
-      id: 'napkin',
-      model: 'napkin-v1',
+      id: providerId,
+      name: providerName,
+      type: 'napkin',
+      model: providerModel,
       mock: false,
     },
   }

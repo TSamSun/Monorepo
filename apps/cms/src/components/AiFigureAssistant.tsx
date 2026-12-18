@@ -17,18 +17,42 @@ export interface AiFigureSelection {
   } | null
 }
 
+export interface AiFigureProviderOption {
+  id: string
+  name: string
+  type: 'openai-compatible' | 'anthropic' | 'napkin'
+  model: string
+  mock: boolean
+  isDefault: boolean
+  capabilities: string[]
+  source?: string
+  timeoutSeconds?: number
+}
+
 interface AiFigureStatusResponse {
   configured: boolean
-  provider: 'openai-compatible' | 'mock' | 'none'
+  provider: string
   model: string | null
   mock: boolean
   missingEnv: string[]
+  providerId?: string | null
+  providerName?: string | null
+  defaultProviderId?: string | null
+  providers?: AiFigureProviderOption[]
   napkin?: {
     available: boolean
     label?: string
     missingEnv?: string[]
     timeoutSeconds?: number
   }
+}
+
+interface AiFigureProviderSummary {
+  id: string
+  name?: string
+  type?: string
+  model: string
+  mock: boolean
 }
 
 interface AiFigureGenerateResponse {
@@ -38,11 +62,7 @@ interface AiFigureGenerateResponse {
   credit?: string
   width?: number
   height?: number
-  provider?: {
-    id: string
-    model: string
-    mock: boolean
-  }
+  provider?: AiFigureProviderSummary
   mock?: boolean
 }
 
@@ -50,11 +70,7 @@ interface AiFigureResult {
   media: MediaItem
   width?: number
   height?: number
-  provider?: {
-    id: string
-    model: string
-    mock: boolean
-  }
+  provider?: AiFigureProviderSummary
   mock: boolean
 }
 
@@ -72,6 +88,23 @@ function excerpt(value: string, max = 96): string {
   return `${compact.slice(0, max)}…`
 }
 
+function providerTypeLabel(type: string): string {
+  if (type === 'napkin') return 'Napkin AI'
+  if (type === 'anthropic') return 'Anthropic'
+  return 'OpenAI 兼容'
+}
+
+function providerOptionHint(provider: AiFigureProviderOption): string {
+  if (provider.type === 'anthropic') return '适配器接口预留，暂未实现'
+  if (provider.type === 'napkin') {
+    return `${provider.name} · ${provider.model || 'napkin-v1'} · 异步生成 PNG（约 10–60 秒，最长 ${
+      provider.timeoutSeconds || 90
+    } 秒）`
+  }
+  if (provider.mock) return `Mock 演示 · ${provider.model || 'mock'}`
+  return `${providerTypeLabel(provider.type)} · ${provider.model || '已配置'} · 生成 SVG → PNG`
+}
+
 export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
   selection,
   onClose,
@@ -85,7 +118,7 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
   const [alt, setAlt] = useState('')
   const [caption, setCaption] = useState('')
   const [credit, setCredit] = useState('')
-  const [activeProvider, setActiveProvider] = useState<'deepseek' | 'napkin'>('deepseek')
+  const [activeProvider, setActiveProvider] = useState<AiFigureProviderOption | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -128,7 +161,7 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
     return () => window.removeEventListener('keydown', handler)
   }, [onClose])
 
-  const handleGenerate = async (provider: 'deepseek' | 'napkin' = 'deepseek') => {
+  const handleGenerate = async (provider: AiFigureProviderOption) => {
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
@@ -136,17 +169,17 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
     setStage('loading')
     setError(null)
     setResult(null)
-    const timeoutMs = provider === 'napkin'
-      ? Math.max(95_000, (status?.napkin?.timeoutSeconds || 90) * 1000 + 5_000)
-      : 35_000
+    const timeoutMs =
+      provider.type === 'napkin'
+        ? Math.max(95_000, (provider.timeoutSeconds || 90) * 1000 + 5_000)
+        : 35_000
     let timedOut = false
     const timer = window.setTimeout(() => {
       timedOut = true
       controller.abort()
     }, timeoutMs)
     try {
-      const endpoint = provider === 'napkin' ? '/api/ai-figure/napkin' : '/api/ai-figure/generate'
-      const response = await fetch(endpoint, {
+      const response = await fetch('/api/ai-figure/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
@@ -154,6 +187,7 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
           text: selection.text,
           title: selection.title,
           context: selection.context,
+          providerId: provider.id,
         }),
         signal: controller.signal,
       })
@@ -186,9 +220,9 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
       if ((err as { name?: string } | null)?.name === 'AbortError') {
         if (timedOut) {
           setError(
-            provider === 'napkin'
-              ? `Napkin AI 生成超时（${Math.round(timeoutMs / 1000)} 秒），请稍后重试`
-              : 'AI 配图生成超时，请稍后重试',
+            provider.type === 'napkin'
+              ? `${provider.name} 生成超时（${Math.round(timeoutMs / 1000)} 秒），请稍后重试`
+              : `${provider.name} 配图生成超时，请稍后重试`,
           )
           setStage('error')
         }
@@ -202,109 +236,116 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
     }
   }
 
-  const deepseekReady = status ? status.configured : true
-  const deepseekHint = statusLoading && !status
-    ? '检测配置中…'
-    : status
-      ? status.configured
-        ? status.mock
-          ? `Mock 演示 · ${status.model || 'mock'}`
-          : `DeepSeek · ${status.model || '已配置'}`
-        : `未配置${status.missingEnv?.length ? `（${status.missingEnv.join(' / ')}）` : ''}`
-      : '点击后检测配置'
-  const napkinReady = Boolean(status?.napkin?.available)
-  const napkinHint = statusLoading && !status
-    ? '检测配置中…'
-    : napkinReady
-      ? `Napkin AI · 异步生成（约 10–60 秒，最长 ${status?.napkin?.timeoutSeconds || 90} 秒）`
-      : `未配置${status?.napkin?.missingEnv?.length ? `（${status.napkin.missingEnv.join(' / ')}）` : ''}`
-  const activeProviderLabel = activeProvider === 'napkin' ? 'Napkin AI' : 'DeepSeek'
+  const providers = useMemo<AiFigureProviderOption[]>(() => {
+    if (Array.isArray(status?.providers) && status.providers.length > 0) {
+      return status.providers
+    }
+    if (status?.providerId && status.providerName) {
+      return [
+        {
+          id: status.providerId,
+          name: status.providerName,
+          type: status.provider === 'napkin' ? 'napkin' : 'openai-compatible',
+          model: status.model || '',
+          mock: Boolean(status.mock),
+          isDefault: true,
+          capabilities: ['figure'],
+        },
+      ]
+    }
+    return []
+  }, [status])
 
   const menuStyle = useMemo<React.CSSProperties>(() => {
     if (typeof window === 'undefined') return { position: 'fixed', top: 120, left: 24 }
-    const width = 320
+    const width = 340
+    const estimatedHeight = Math.min(460, 150 + providers.length * 68)
     const anchor = selection.anchorRect
     const top = anchor
-      ? Math.min(Math.max(12, anchor.bottom + 6), Math.max(12, window.innerHeight - 210))
-      : Math.min(120, Math.max(12, window.innerHeight - 210))
+      ? Math.min(
+          Math.max(12, anchor.bottom + 6),
+          Math.max(12, window.innerHeight - estimatedHeight - 12),
+        )
+      : Math.min(120, Math.max(12, window.innerHeight - estimatedHeight - 12))
     const left = anchor
       ? Math.min(Math.max(12, anchor.left), Math.max(12, window.innerWidth - width - 12))
       : Math.max(12, window.innerWidth / 2 - width / 2)
     return { position: 'fixed', top, left, width }
-  }, [selection.anchorRect])
+  }, [selection.anchorRect, providers.length])
 
   if (stage === 'menu') {
     return createPortal(
       <>
-        <div
-          className="ai-figure-menu-backdrop"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-        <div
-          className="ai-figure-menu"
-          role="menu"
-          aria-label="AI 配图"
-          style={menuStyle}
-        >
+        <div className="ai-figure-menu-backdrop" onClick={onClose} aria-hidden="true" />
+        <div className="ai-figure-menu" role="menu" aria-label="AI 配图" style={menuStyle}>
           <div className="ai-figure-menu__head">
             <strong>AI 配图</strong>
             <span>根据选中文字生成配图并插入光标位置</span>
           </div>
           <div className="ai-figure-menu__selection">“{excerpt(selection.text, 72)}”</div>
-          <button
-            type="button"
-            role="menuitem"
-            className="ai-figure-menu__item"
-            disabled={!deepseekReady}
-            onClick={() => void handleGenerate('deepseek')}
-          >
-            <span className="ai-figure-menu__item-main">
-              <strong>DeepSeek 生成 SVG</strong>
-              {!deepseekReady && <em className="ai-figure-badge is-muted">未配置</em>}
-            </span>
-            <small>{deepseekHint}</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="ai-figure-menu__item"
-            disabled={!napkinReady}
-            aria-disabled={!napkinReady}
-            title={napkinReady ? '使用 Napkin AI 生成 PNG 配图' : 'Napkin AI 未配置'}
-            onClick={() => void handleGenerate('napkin')}
-          >
-            <span className="ai-figure-menu__item-main">
-              <strong>Napkin AI</strong>
-              {napkinReady ? (
-                <em className="ai-figure-badge is-ready">已启用</em>
-              ) : (
-                <em className="ai-figure-badge is-muted">未配置</em>
-              )}
-            </span>
-            <small>{napkinHint}</small>
-          </button>
+          {statusLoading && !status && (
+            <div className="ai-figure-menu__empty">正在读取 AI 供应商配置…</div>
+          )}
+          {!statusLoading && providers.length === 0 && (
+            <div className="ai-figure-menu__empty">
+              未配置可用的配图供应商，请在后台「设置 → AI 供应商」中添加并启用。
+            </div>
+          )}
+          {providers.map((provider) => {
+            const disabled = provider.type === 'anthropic'
+            return (
+              <button
+                key={provider.id}
+                type="button"
+                role="menuitem"
+                className="ai-figure-menu__item"
+                disabled={disabled}
+                aria-disabled={disabled}
+                title={disabled ? 'Anthropic 适配器接口预留，尚未实现' : providerOptionHint(provider)}
+                onClick={() => void handleGenerate(provider)}
+              >
+                <span className="ai-figure-menu__item-main">
+                  <strong>
+                    {provider.name}
+                    {provider.model ? <small className="ai-figure-model"> · {provider.model}</small> : null}
+                  </strong>
+                  {provider.isDefault && <em className="ai-figure-badge is-ready">默认</em>}
+                  {provider.mock && <em className="ai-figure-badge is-mock">Mock</em>}
+                  {disabled && <em className="ai-figure-badge is-muted">待实现</em>}
+                </span>
+                <small>{providerOptionHint(provider)}</small>
+              </button>
+            )
+          })}
         </div>
       </>,
       document.body,
     )
   }
 
-  const dialogTitle = stage === 'preview' ? 'AI 配图预览' : stage === 'error' ? 'AI 配图生成失败' : 'AI 配图生成中'
+  const dialogTitle =
+    stage === 'preview'
+      ? 'AI 配图预览'
+      : stage === 'error'
+        ? 'AI 配图生成失败'
+        : 'AI 配图生成中'
+
+  const resultProvider = result?.provider
+  const resultProviderLabel = resultProvider
+    ? result.mock
+      ? `${resultProvider.name || 'Mock 演示'} · ${resultProvider.model || 'mock'}`
+      : `${resultProvider.name || resultProvider.model || 'AI 供应商'} · ${resultProvider.model || ''}`
+    : ''
+
   const providerLabel =
     stage === 'preview' && result
-      ? result.mock
-        ? 'Mock 演示'
-        : result.provider?.id === 'napkin'
-          ? 'Napkin AI'
-          : result.provider?.model || 'DeepSeek'
-      : stage === 'loading'
-        ? activeProvider === 'napkin'
-          ? 'Napkin AI'
-          : status?.mock
-            ? 'Mock 演示'
-            : status?.model || 'DeepSeek'
+      ? resultProviderLabel
+      : stage === 'loading' && activeProvider
+        ? `${activeProvider.name} · ${activeProvider.model || providerTypeLabel(activeProvider.type)}`
         : '错误'
+
+  const activeProviderName = activeProvider?.name || 'AI 供应商'
+  const activeIsNapkin = activeProvider?.type === 'napkin'
 
   return createPortal(
     <div
@@ -341,12 +382,12 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
               <div className="ai-figure-spinner" aria-hidden="true" />
               <div>
                 <strong>
-                  {activeProvider === 'napkin'
-                    ? '正在用 Napkin AI 生成 PNG 配图…'
-                    : '正在用 DeepSeek 生成 SVG 配图…'}
+                  {activeIsNapkin
+                    ? `正在用 ${activeProviderName} 生成 PNG 配图…`
+                    : `正在用 ${activeProviderName} 生成 SVG 配图…`}
                 </strong>
                 <p>
-                  {activeProvider === 'napkin'
+                  {activeIsNapkin
                     ? '正在异步提交、轮询状态并下载 PNG，校验后上传 COS，最长等待 90 秒。'
                     : '生成后将依次执行 SVG 安全清洗、2x PNG 转换并上传 COS，再显示预览。'}
                 </p>
@@ -368,8 +409,13 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
               </div>
               <div className="ai-figure-meta">
                 {result.width && result.height ? `${result.width}×${result.height} · ` : ''}
-                {result.provider?.id === 'napkin'
-                  ? 'Napkin AI → PNG 校验 → COS · Free 套餐可能带水印'
+                {resultProvider
+                  ? `${resultProvider.name || providerTypeLabel(resultProvider.type || '')} · ${
+                      resultProvider.model || ''
+                    } · `
+                  : ''}
+                {resultProvider?.type === 'napkin'
+                  ? 'PNG 校验 → COS · Free 套餐可能带水印'
                   : 'SVG 安全清洗 → 2x PNG → COS'}
                 {result.mock ? ' · Mock 演示，非真实输出' : ''}
               </div>
@@ -396,7 +442,7 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
                   <input
                     value={credit}
                     onChange={(event) => setCredit(event.target.value)}
-                    placeholder="例如：AI 配图（DeepSeek）"
+                    placeholder={`例如：AI 配图（${resultProvider?.name || 'DeepSeek'}）`}
                   />
                 </label>
               </div>
@@ -418,7 +464,10 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
               <button
                 type="button"
                 className="immersive-btn is-primary"
-                onClick={() => void handleGenerate(activeProvider)}
+                disabled={!activeProvider}
+                onClick={() => {
+                  if (activeProvider) void handleGenerate(activeProvider)
+                }}
               >
                 重试
               </button>

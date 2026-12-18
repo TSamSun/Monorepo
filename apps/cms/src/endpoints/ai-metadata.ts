@@ -6,6 +6,7 @@ import {
   getAiTextStatus,
   type AiTextFormat,
 } from '../lib/ai-text'
+import { AiProviderError, listPublicProviders } from '../lib/ai-providers'
 import { isSafeImageUrl } from '../lib/content-text'
 
 function json(data: unknown, init?: ResponseInit): Response {
@@ -33,6 +34,9 @@ async function parseJsonBody(req: PayloadRequest): Promise<Record<string, unknow
 
 function errorResponse(error: unknown, req: PayloadRequest): Response {
   if (error instanceof AiTextError) {
+    return json({ error: error.message, code: error.code }, { status: error.status })
+  }
+  if (error instanceof AiProviderError) {
     return json({ error: error.message, code: error.code }, { status: error.status })
   }
   const maybe = error as { status?: number; message?: string }
@@ -106,13 +110,19 @@ const aiMetadataStatus: Endpoint = {
   method: 'get',
   handler: async (req) => {
     if (!req.user) return unauthorized()
-    const status = getAiTextStatus()
+    const status = await getAiTextStatus(req.payload)
+    const providers = await listPublicProviders(req.payload, 'text')
     return json({
       configured: status.configured,
       provider: status.provider,
       model: status.model,
       mock: status.mock,
       missingEnv: status.missingEnv,
+      providerId: status.providerId,
+      providerName: status.providerName,
+      providerType: status.providerType,
+      defaultProviderId: providers.find((item) => item.isDefault)?.id || providers[0]?.id || null,
+      providers,
     })
   },
 }
@@ -143,11 +153,14 @@ const aiMetadataGenerate: Endpoint = {
         typeof body.postId === 'number' || typeof body.postId === 'string'
           ? body.postId
           : undefined
+      const providerId = typeof body.providerId === 'string' ? body.providerId.trim() : undefined
 
       const result = await generateAiMetadata({
+        payload: req.payload,
         format: format as AiTextFormat,
         content,
         title,
+        providerId,
       })
       const cover = await resolveCoverImage(req, result.firstImage)
       const slug = await ensureUniqueSlug(req, result.fields.slug, postId)

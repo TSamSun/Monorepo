@@ -8,14 +8,17 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
+import { AiProviders } from './collections/AiProviders'
 import { Media } from './collections/Media'
 import { Posts } from './collections/Posts'
 import { Products } from './collections/Products'
 import { Users } from './collections/Users'
 import { aiFigureEndpoints } from './endpoints/ai-figure'
 import { aiMetadataEndpoints } from './endpoints/ai-metadata'
+import { aiProviderEndpoints } from './endpoints/ai-providers'
 import { mediaToolsEndpoints } from './endpoints/media-tools'
 import { SiteSettings } from './globals/SiteSettings'
+import { ensureAiProvidersFromEnv } from './lib/ai-providers'
 import { getCosStorageConfig } from './lib/media-config'
 import { MediaPickerFeature } from './lib/media-picker-feature'
 import { signPreviewToken, verifyPreviewToken } from './lib/preview-token'
@@ -77,8 +80,11 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Posts, Products, Media, Users],
+  collections: [Posts, Products, Media, Users, AiProviders],
   globals: [SiteSettings],
+  onInit: async (payload) => {
+    await ensureAiProvidersFromEnv(payload)
+  },
   plugins: [mediaStoragePlugin],
   // 为 M3 多语言预留：内容字段已标记 localized，本轮前端仅使用默认语言 zh
   localization: {
@@ -97,6 +103,7 @@ export default buildConfig({
     ...mediaToolsEndpoints,
     ...aiMetadataEndpoints,
     ...aiFigureEndpoints,
+    ...aiProviderEndpoints,
     {
       path: '/health',
       method: 'get',

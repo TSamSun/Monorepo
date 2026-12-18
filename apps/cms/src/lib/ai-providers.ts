@@ -1,0 +1,578 @@
+import crypto from 'node:crypto'
+import type { Payload } from 'payload'
+
+import { decryptSecret, encryptSecret, getSecretLast4 } from './ai-provider-crypto'
+
+export type AiProviderType = 'openai-compatible' | 'anthropic' | 'napkin'
+export type AiCapability = 'text' | 'figure'
+
+export class AiProviderError extends Error {
+  status: number
+  code: string
+
+  constructor(message: string, status = 400, code = 'AI_PROVIDER_ERROR') {
+    super(message)
+    this.name = 'AiProviderError'
+    this.status = status
+    this.code = code
+  }
+}
+
+export interface AiProviderRecord {
+  id: number | string
+  name: string
+  type: AiProviderType
+  baseUrl: string
+  model: string
+  capabilities: AiCapability[]
+  enabled: boolean
+  defaultText: boolean
+  defaultFigure: boolean
+  sortOrder: number
+  apiKeyEncrypted?: string
+  apiKeyLast4?: string
+  apiKeyInput?: string
+}
+
+export interface ResolvedAiProvider {
+  id: string
+  recordId?: number | string
+  name: string
+  type: AiProviderType
+  baseUrl: string
+  model: string
+  apiKey: string
+  capabilities: AiCapability[]
+  enabled: boolean
+  defaultText: boolean
+  defaultFigure: boolean
+  sortOrder: number
+  source: 'db' | 'env' | 'mock'
+  mock: boolean
+}
+
+export interface PublicAiProvider {
+  id: string
+  name: string
+  type: AiProviderType
+  model: string
+  mock: boolean
+  isDefault: boolean
+  capabilities: AiCapability[]
+  source: 'db' | 'env' | 'mock'
+}
+
+const PROVIDER_COLLECTION = 'ai-providers'
+const DEFAULT_NAPKIN_BASE_URL = 'https://api.napkin.ai'
+const DEFAULT_TIMEOUT_MS = 30_000
+
+export function normalizeProviderType(value: unknown): AiProviderType {
+  return value === 'anthropic' || value === 'napkin' || value === 'openai-compatible'
+    ? value
+    : 'openai-compatible'
+}
+
+export function normalizeCapabilities(value: unknown): AiCapability[] {
+  const raw = Array.isArray(value) ? value : typeof value === 'string' ? [value] : []
+  const result: AiCapability[] = []
+  for (const item of raw) {
+    if (item === 'text' || item === 'figure') {
+      if (!result.includes(item)) result.push(item)
+    }
+  }
+  return result
+}
+
+export function defaultBaseUrlForType(type: AiProviderType): string {
+  if (type === 'napkin') return DEFAULT_NAPKIN_BASE_URL
+  if (type === 'anthropic') return 'https://api.anthropic.com/v1'
+  return ''
+}
+
+export function normalizeBaseUrl(type: AiProviderType, value: string): string {
+  const trimmed = value.trim().replace(/\/+$/, '')
+  return trimmed || defaultBaseUrlForType(type)
+}
+
+function parseTimeoutMs(rawEnv?: string, fallback = DEFAULT_TIMEOUT_MS): number {
+  const raw = Number(rawEnv)
+  if (!Number.isFinite(raw) || raw <= 0) return fallback
+  return Math.min(180_000, Math.max(5_000, Math.round(raw)))
+}
+
+export function getProviderTimeoutMs(provider: ResolvedAiProvider): number {
+  if (provider.type === 'napkin') {
+    return parseTimeoutMs(process.env.NAPKIN_TIMEOUT_MS, 90_000)
+  }
+  return parseTimeoutMs(process.env.AI_TEXT_TIMEOUT_MS, DEFAULT_TIMEOUT_MS)
+}
+
+function isEnvMockMode(): boolean {
+  const provider = (process.env.AI_TEXT_PROVIDER || '').trim().toLowerCase()
+  const mockFlag = (process.env.AI_TEXT_MOCK || '').trim().toLowerCase()
+  return provider === 'mock' || mockFlag === 'true' || mockFlag === '1'
+}
+
+/** 从环境变量合成兜底供应商（数据库没有供应商记录或某能力无可用供应商时使用）。 */
+export function getEnvProviders(): ResolvedAiProvider[] {
+  const providers: ResolvedAiProvider[] = []
+  if (isEnvMockMode()) {
+    providers.push({
+      id: 'env-mock',
+      name: 'Mock 演示',
+      type: 'openai-compatible',
+      baseUrl: '',
+      model: 'mock-text-v1',
+      apiKey: '',
+      capabilities: ['text', 'figure'],
+      enabled: true,
+      defaultText: true,
+      defaultFigure: true,
+      sortOrder: 0,
+      source: 'mock',
+      mock: true,
+    })
+  } else {
+    const baseUrl = (process.env.AI_TEXT_BASE_URL || '').trim()
+    const apiKey = (process.env.AI_TEXT_API_KEY || '').trim()
+    const model = (process.env.AI_TEXT_MODEL || '').trim()
+    if (baseUrl && apiKey && model) {
+      providers.push({
+        id: 'env-deepseek',
+        name: 'DeepSeek',
+        type: 'openai-compatible',
+        baseUrl: normalizeBaseUrl('openai-compatible', baseUrl),
+        model,
+        apiKey,
+        capabilities: ['text', 'figure'],
+        enabled: true,
+        defaultText: true,
+        defaultFigure: true,
+        sortOrder: 100,
+        source: 'env',
+        mock: false,
+      })
+    }
+  }
+  const napkinKey = (process.env.NAPKIN_API_KEY || '').trim()
+  if (napkinKey) {
+    providers.push({
+      id: 'env-napkin',
+      name: 'Napkin AI',
+      type: 'napkin',
+      baseUrl: normalizeBaseUrl('napkin', process.env.NAPKIN_BASE_URL || ''),
+      model: 'napkin-v1',
+      apiKey: napkinKey,
+      capabilities: ['figure'],
+      enabled: true,
+      defaultText: false,
+      defaultFigure: false,
+      sortOrder: 110,
+      source: 'env',
+      mock: false,
+    })
+  }
+  return providers
+}
+
+export function recordToResolvedProvider(record: AiProviderRecord): ResolvedAiProvider {
+  const type = normalizeProviderType(record.type)
+  return {
+    id: String(record.id),
+    recordId: record.id,
+    name: (record.name || '').trim() || 'AI 供应商',
+    type,
+    baseUrl: normalizeBaseUrl(type, record.baseUrl || ''),
+    model: (record.model || '').trim(),
+    apiKey: decryptSecret(record.apiKeyEncrypted),
+    capabilities: normalizeCapabilities(record.capabilities),
+    enabled: record.enabled !== false,
+    defaultText: Boolean(record.defaultText),
+    defaultFigure: Boolean(record.defaultFigure),
+    sortOrder: typeof record.sortOrder === 'number' ? record.sortOrder : 0,
+    source: 'db',
+    mock: false,
+  }
+}
+
+export async function listProviderRecords(payload: Payload): Promise<AiProviderRecord[]> {
+  try {
+    const result = await payload.find({
+      collection: PROVIDER_COLLECTION as never,
+      sort: 'sortOrder',
+      limit: 200,
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+    })
+    const docs = Array.isArray(result?.docs) ? (result.docs as unknown[]) : []
+    return docs
+      .map((doc) => doc as unknown as AiProviderRecord)
+      .sort((a, b) => {
+        const orderDiff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+        if (orderDiff !== 0) return orderDiff
+        return String(a.id).localeCompare(String(b.id))
+      })
+  } catch (error) {
+    // 集合尚未创建/数据库未迁移时退回 env 配置，不阻塞 AI 功能
+    return []
+  }
+}
+
+export async function getAllResolvedProviders(payload: Payload): Promise<ResolvedAiProvider[]> {
+  const records = await listProviderRecords(payload)
+  if (records.length > 0) {
+    return records.map(recordToResolvedProvider)
+  }
+  return getEnvProviders()
+}
+
+function sortForCapability(providers: ResolvedAiProvider[], capability: AiCapability): ResolvedAiProvider[] {
+  return providers
+    .filter((provider) => provider.enabled && provider.capabilities.includes(capability))
+    .sort((a, b) => {
+      const aDefault = capability === 'text' ? a.defaultText : a.defaultFigure
+      const bDefault = capability === 'text' ? b.defaultText : b.defaultFigure
+      if (aDefault !== bDefault) return aDefault ? -1 : 1
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder
+      return a.name.localeCompare(b.name)
+    })
+}
+
+export async function listProvidersForCapability(
+  payload: Payload,
+  capability: AiCapability,
+): Promise<ResolvedAiProvider[]> {
+  const dbRecords = await listProviderRecords(payload)
+  const dbProviders = dbRecords.map(recordToResolvedProvider)
+  let candidates = sortForCapability(dbProviders, capability)
+  if (candidates.length === 0) {
+    candidates = sortForCapability(getEnvProviders(), capability)
+  }
+  return candidates
+}
+
+export async function resolveProviderForCapability(
+  payload: Payload,
+  capability: AiCapability,
+  providerId?: string | null,
+): Promise<ResolvedAiProvider> {
+  const requestedId = typeof providerId === 'string' ? providerId.trim() : ''
+  const dbRecords = await listProviderRecords(payload)
+  const dbProviders = dbRecords.map(recordToResolvedProvider)
+  const envProviders = getEnvProviders()
+  const allProviders = [...dbProviders, ...envProviders]
+
+  if (requestedId) {
+    const matched = allProviders.find((provider) => provider.id === requestedId)
+    if (!matched) {
+      throw new AiProviderError('所选 AI 供应商不存在，请刷新页面后重试', 400, 'AI_PROVIDER_NOT_FOUND')
+    }
+    if (!matched.enabled) {
+      throw new AiProviderError(`AI 供应商「${matched.name}」已停用`, 400, 'AI_PROVIDER_DISABLED')
+    }
+    if (!matched.capabilities.includes(capability)) {
+      throw new AiProviderError(
+        `AI 供应商「${matched.name}」不支持${capability === 'text' ? '文本' : '配图'}能力`,
+        400,
+        'AI_PROVIDER_CAPABILITY_MISMATCH',
+      )
+    }
+    return matched
+  }
+
+  let candidates = sortForCapability(dbProviders, capability)
+  if (candidates.length === 0) {
+    candidates = sortForCapability(envProviders, capability)
+  }
+  if (candidates.length === 0) {
+    throw new AiProviderError(
+      '未配置可用的 AI 供应商，请在后台「设置 → AI 供应商」中添加',
+      503,
+      'AI_PROVIDER_NOT_CONFIGURED',
+    )
+  }
+  return candidates[0]
+}
+
+export function toPublicProvider(
+  provider: ResolvedAiProvider,
+  capability: AiCapability,
+): PublicAiProvider {
+  return {
+    id: provider.id,
+    name: provider.name,
+    type: provider.type,
+    model: provider.model,
+    mock: provider.mock,
+    isDefault: capability === 'text' ? provider.defaultText : provider.defaultFigure,
+    capabilities: provider.capabilities,
+    source: provider.source,
+  }
+}
+
+export async function listPublicProviders(
+  payload: Payload,
+  capability: AiCapability,
+): Promise<PublicAiProvider[]> {
+  const providers = await listProvidersForCapability(payload, capability)
+  return providers.map((provider) => toPublicProvider(provider, capability))
+}
+
+export interface ConnectionTestResult {
+  ok: boolean
+  message: string
+  status?: number
+  detail?: string
+  models?: string[]
+}
+
+function extractModelIds(payload: unknown): string[] {
+  if (!payload || typeof payload !== 'object') return []
+  const record = payload as Record<string, unknown>
+  const list = Array.isArray(record.data)
+    ? record.data
+    : Array.isArray(record.models)
+      ? record.models
+      : Array.isArray(record)
+        ? record
+        : []
+  const ids: string[] = []
+  for (const item of list) {
+    if (typeof item === 'string') ids.push(item)
+    else if (item && typeof item === 'object') {
+      const id = (item as Record<string, unknown>).id
+      if (typeof id === 'string') ids.push(id)
+    }
+  }
+  return ids.slice(0, 50)
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 20_000,
+): Promise<{ response?: Response; error?: 'timeout' | 'network' }> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal })
+    return { response }
+  } catch (error) {
+    if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
+      return { error: 'timeout' }
+    }
+    return { error: 'network' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function trimBaseUrl(baseUrl: string): string {
+  return baseUrl.trim().replace(/\/+$/, '')
+}
+
+export async function testProviderConnection(
+  provider: ResolvedAiProvider,
+): Promise<ConnectionTestResult> {
+  if (provider.mock) {
+    return { ok: true, message: 'Mock 演示模式无需连接测试' }
+  }
+  if (provider.type === 'anthropic') {
+    return {
+      ok: false,
+      message: 'Anthropic 适配器接口已预留，尚未实现连接测试',
+    }
+  }
+  if (provider.type === 'napkin') {
+    if (!provider.apiKey) {
+      return { ok: false, message: '未配置 API Key，无法测试 Napkin 连接' }
+    }
+    const baseUrl = trimBaseUrl(provider.baseUrl || DEFAULT_NAPKIN_BASE_URL)
+    const testId = crypto.randomUUID()
+    const url = `${baseUrl}/v1/visual/${testId}/status`
+    const { response, error } = await fetchWithTimeout(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${provider.apiKey}` },
+    })
+    if (error === 'timeout') return { ok: false, message: '连接测试超时，请检查服务器网络' }
+    if (error || !response) return { ok: false, message: '无法连接 Napkin AI 服务，请检查 Base URL 与网络' }
+    if (response.status === 404 || response.status === 200) {
+      return { ok: true, status: response.status, message: '鉴权通过（Napkin 零成本 status 接口）' }
+    }
+    if (response.status === 401 || response.status === 403) {
+      return {
+        ok: false,
+        status: response.status,
+        message: `鉴权失败（HTTP ${response.status}），请检查 API Key 是否有效`,
+      }
+    }
+    return {
+      ok: false,
+      status: response.status,
+      message: `Napkin AI 返回异常状态（HTTP ${response.status}）`,
+    }
+  }
+
+  // OpenAI 兼容：优先 GET /models，失败时退回最小 chat/completions 请求
+  const baseUrl = trimBaseUrl(provider.baseUrl)
+  if (!baseUrl) return { ok: false, message: '请填写 Base URL' }
+  const authHeaders: Record<string, string> = provider.apiKey
+    ? { Authorization: `Bearer ${provider.apiKey}` }
+    : {}
+  const modelsUrl = /\/models$/i.test(baseUrl) ? baseUrl : `${baseUrl}/models`
+  const modelsResult = await fetchWithTimeout(modelsUrl, {
+    method: 'GET',
+    headers: authHeaders,
+  })
+  if (modelsResult.error === 'timeout') {
+    return { ok: false, message: '连接测试超时，请检查服务器网络或 Base URL' }
+  }
+  if (modelsResult.error || !modelsResult.response) {
+    return { ok: false, message: '无法连接 AI 服务，请检查 Base URL 与服务器网络' }
+  }
+  const modelsResponse = modelsResult.response
+  if (modelsResponse.ok) {
+    let models: string[] = []
+    try {
+      models = extractModelIds(await modelsResponse.json())
+    } catch {
+      models = []
+    }
+    const modelHint =
+      provider.model && models.length > 0
+        ? models.includes(provider.model)
+          ? `，模型 ${provider.model} 可用`
+          : `，已连接（返回 ${models.length} 个模型，未在列表中找到 ${provider.model}）`
+        : provider.model
+          ? `，已连接（模型 ${provider.model}）`
+          : ''
+    return {
+      ok: true,
+      status: modelsResponse.status,
+      message: `连接成功${modelHint}`,
+      models,
+    }
+  }
+  if (modelsResponse.status === 401 || modelsResponse.status === 403) {
+    return {
+      ok: false,
+      status: modelsResponse.status,
+      message: `鉴权失败（HTTP ${modelsResponse.status}），请检查 API Key 是否有效`,
+    }
+  }
+  if (modelsResponse.status !== 404 && modelsResponse.status !== 405) {
+    return {
+      ok: false,
+      status: modelsResponse.status,
+      message: `AI 服务返回错误（HTTP ${modelsResponse.status}）`,
+    }
+  }
+
+  // 部分厂商不提供 /models，退回最小 chat/completions 请求
+  const chatUrl = /\/chat\/completions$/i.test(baseUrl) ? baseUrl : `${baseUrl}/chat/completions`
+  const model = provider.model || 'gpt-4o-mini'
+  const chatResult = await fetchWithTimeout(chatUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'user', content: 'ping' }],
+      max_tokens: 1,
+      stream: false,
+    }),
+  })
+  if (chatResult.error === 'timeout') {
+    return { ok: false, message: '连接测试超时，请检查服务器网络或 Base URL' }
+  }
+  if (chatResult.error || !chatResult.response) {
+    return { ok: false, message: '无法连接 AI 服务，请检查 Base URL 与服务器网络' }
+  }
+  const chatResponse = chatResult.response
+  if (chatResponse.ok) {
+    return {
+      ok: true,
+      status: chatResponse.status,
+      message: `连接成功（最小请求，模型 ${model}）`,
+    }
+  }
+  if (chatResponse.status === 401 || chatResponse.status === 403) {
+    return {
+      ok: false,
+      status: chatResponse.status,
+      message: `鉴权失败（HTTP ${chatResponse.status}），请检查 API Key 是否有效`,
+    }
+  }
+  return {
+    ok: false,
+    status: chatResponse.status,
+    message: `AI 服务返回错误（HTTP ${chatResponse.status}）`,
+  }
+}
+
+export function providerFromInput(input: {
+  id?: string | number
+  name?: string
+  type?: unknown
+  baseUrl?: string
+  model?: string
+  apiKey?: string
+  capabilities?: unknown
+}): ResolvedAiProvider {
+  const type = normalizeProviderType(input.type)
+  return {
+    id: input.id !== undefined ? String(input.id) : 'test-provider',
+    recordId: input.id,
+    name: (input.name || '').trim() || '测试供应商',
+    type,
+    baseUrl: normalizeBaseUrl(type, input.baseUrl || ''),
+    model: (input.model || '').trim(),
+    apiKey: (input.apiKey || '').trim(),
+    capabilities: normalizeCapabilities(input.capabilities ?? ['text', 'figure']),
+    enabled: true,
+    defaultText: false,
+    defaultFigure: false,
+    sortOrder: 0,
+    source: 'db',
+    mock: false,
+  }
+}
+
+/**
+ * 首次启动时把 env 中已有 DeepSeek / Napkin 配置迁移为供应商记录；
+ * 仅在集合为空时初始化，后续以数据库记录为准，env 仍作为兜底保留。
+ */
+export async function ensureAiProvidersFromEnv(payload: Payload): Promise<void> {
+  const existing = await listProviderRecords(payload)
+  if (existing.length > 0) return
+  const envProviders = getEnvProviders().filter((provider) => provider.source !== 'mock')
+  if (envProviders.length === 0) return
+  for (const provider of envProviders) {
+    try {
+      const encrypted = provider.apiKey ? encryptSecret(provider.apiKey) : ''
+      await payload.create({
+        collection: PROVIDER_COLLECTION as never,
+        data: {
+          name: provider.name,
+          type: provider.type,
+          baseUrl: provider.baseUrl,
+          model: provider.model,
+          apiKeyEncrypted: encrypted,
+          apiKeyLast4: getSecretLast4(provider.apiKey),
+          capabilities: provider.capabilities,
+          enabled: true,
+          defaultText: provider.defaultText,
+          defaultFigure: provider.defaultFigure,
+          sortOrder: provider.sortOrder,
+        } as never,
+        overrideAccess: true,
+        context: { skipProviderDefaultSync: true },
+      })
+    } catch (error) {
+      payload.logger?.error?.({ err: error, msg: '初始化 AI 供应商记录失败' })
+    }
+  }
+}

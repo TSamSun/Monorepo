@@ -1915,3 +1915,102 @@ body.immersive-writing-open {
     padding: 20px 18px 14px;
   }
 }
+
+/* AI 供应商配置与多厂商菜单 */
+.ai-figure-model {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--theme-elevation-500, #7a7a86);
+}
+.ai-figure-menu__empty {
+  padding: 12px 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--theme-elevation-500, #7a7a86);
+}
+.immersive-ai-provider-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--theme-elevation-600, #5f5f6a);
+}
+.immersive-ai-provider-select select {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--theme-elevation-150, #d8d8de);
+  border-radius: 6px;
+  background: var(--theme-elevation-0, #fff);
+  color: var(--theme-elevation-800, #17171c);
+  font-size: 12px;
+}
+.ai-provider-key-field {
+  margin: 6px 0 14px;
+}
+.ai-provider-key-field__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--theme-elevation-800, #17171c);
+}
+.ai-provider-key-field__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-provider-key-field__input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--theme-elevation-150, #d8d8de);
+  border-radius: 6px;
+  background: var(--theme-elevation-0, #fff);
+  color: var(--theme-elevation-800, #17171c);
+  font-size: 13px;
+}
+.ai-provider-key-field__test {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--theme-elevation-200, #c8c8d0);
+  border-radius: 6px;
+  background: var(--theme-elevation-50, #f6f6f8);
+  color: var(--theme-elevation-800, #17171c);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ai-provider-key-field__test:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.ai-provider-key-field__hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--theme-elevation-500, #7a7a86);
+}
+.ai-provider-key-field__result {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ai-provider-key-field__result.is-ok {
+  background: rgba(34, 197, 94, 0.12);
+  color: #15803d;
+}
+.ai-provider-key-field__result.is-error {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+.ai-provider-key-cell {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}

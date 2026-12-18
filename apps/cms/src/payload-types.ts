@@ -71,6 +71,7 @@ export interface Config {
     products: Product;
     media: Media;
     users: User;
+    'ai-providers': AiProvider;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -82,6 +83,7 @@ export interface Config {
     products: ProductsSelect<false> | ProductsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    'ai-providers': AiProvidersSelect<false> | AiProvidersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -350,6 +352,50 @@ export interface User {
   collection: 'users';
 }
 /**
+ * 统一管理 AI 文本与配图供应商。API Key 使用 AES-256-GCM 加密保存，列表与接口只返回后 4 位掩码；同一能力只允许一个默认供应商。
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-providers".
+ */
+export interface AiProvider {
+  id: number;
+  /**
+   * 例如：DeepSeek、通义千问、豆包、OpenAI、OpenRouter、本地 Ollama、Napkin AI
+   */
+  name: string;
+  type: 'openai-compatible' | 'napkin' | 'anthropic';
+  /**
+   * OpenAI 兼容示例：https://api.deepseek.com/v1、https://dashscope.aliyuncs.com/compatible-mode/v1、http://127.0.0.1:11434/v1；Napkin 留空默认 https://api.napkin.ai
+   */
+  baseUrl?: string | null;
+  /**
+   * 例如 deepseek-chat、qwen-plus、gpt-4o-mini、llama3.1；Napkin 可填 napkin-v1
+   */
+  model?: string | null;
+  /**
+   * 仅用于写入新 Key：保存后立即加密，接口与页面均不会回显；留空表示保持原 Key 不变。
+   */
+  apiKeyInput?: string | null;
+  apiKeyEncrypted?: string | null;
+  apiKeyLast4?: string | null;
+  capabilities: ('text' | 'figure')[];
+  enabled?: boolean | null;
+  /**
+   * 同一时间只能有一个默认文本供应商
+   */
+  defaultText?: boolean | null;
+  /**
+   * 同一时间只能有一个默认配图供应商
+   */
+  defaultFigure?: boolean | null;
+  /**
+   * 数字越小越靠前
+   */
+  sortOrder?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -388,6 +434,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'ai-providers';
+        value: number | AiProvider;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -549,6 +599,26 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-providers_select".
+ */
+export interface AiProvidersSelect<T extends boolean = true> {
+  name?: T;
+  type?: T;
+  baseUrl?: T;
+  model?: T;
+  apiKeyInput?: T;
+  apiKeyEncrypted?: T;
+  apiKeyLast4?: T;
+  capabilities?: T;
+  enabled?: T;
+  defaultText?: T;
+  defaultFigure?: T;
+  sortOrder?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

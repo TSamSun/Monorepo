@@ -1,4 +1,5 @@
 import { cleanFigureText } from '@site/shared'
+import type { Payload } from 'payload'
 
 import {
   countVisibleCharacters,
@@ -8,6 +9,11 @@ import {
   normalizeTagList,
   type ContentImageCandidate,
 } from './content-text'
+import {
+  getProviderTimeoutMs,
+  resolveProviderForCapability,
+  type ResolvedAiProvider,
+} from './ai-providers'
 
 export type AiTextFormat = 'markdown' | 'lexical'
 
@@ -20,25 +26,25 @@ export interface AiMetadataFields {
   metaDescription: string
 }
 
+export interface AiProviderSummary {
+  id: string
+  name: string
+  type: string
+  model: string
+  mock: boolean
+}
+
 export interface GenerateAiMetadataResult {
   fields: AiMetadataFields
   firstImage: ContentImageCandidate | null
-  provider: {
-    id: string
-    model: string
-    mock: boolean
-  }
+  provider: AiProviderSummary
 }
 
 export interface GenerateAiFigureSvgResult {
   svg: string
   alt: string
   caption: string
-  provider: {
-    id: string
-    model: string
-    mock: boolean
-  }
+  provider: AiProviderSummary
 }
 
 export interface AiTextStatus {
@@ -48,6 +54,9 @@ export interface AiTextStatus {
   mock: boolean
   missingEnv: string[]
   timeoutMs: number
+  providerId: string | null
+  providerName: string | null
+  providerType: string | null
 }
 
 export class AiTextError extends Error {
@@ -74,48 +83,39 @@ function parseTimeoutMs(): number {
   return Math.min(120_000, Math.max(5_000, Math.round(raw)))
 }
 
-function isMockMode(): boolean {
-  const provider = (process.env.AI_TEXT_PROVIDER || '').trim().toLowerCase()
-  const mockFlag = (process.env.AI_TEXT_MOCK || '').trim().toLowerCase()
-  return provider === 'mock' || mockFlag === 'true' || mockFlag === '1'
-}
-
-export function getAiTextStatus(): AiTextStatus {
+export async function getAiTextStatus(payload: Payload): Promise<AiTextStatus> {
   const timeoutMs = parseTimeoutMs()
-  if (isMockMode()) {
+  try {
+    const active = await resolveProviderForCapability(payload, 'text')
+    const provider =
+      active.mock
+        ? 'mock'
+        : active.type === 'openai-compatible'
+          ? 'openai-compatible'
+          : 'none'
     return {
-      configured: true,
-      provider: 'mock',
-      model: 'mock-text-v1',
-      mock: true,
-      missingEnv: [],
-      timeoutMs,
+      configured: provider !== 'none',
+      provider,
+      model: active.model || null,
+      mock: active.mock,
+      missingEnv: provider === 'none' ? ['AI 供应商适配器'] : [],
+      timeoutMs: getProviderTimeoutMs(active),
+      providerId: active.id,
+      providerName: active.name,
+      providerType: active.type,
     }
-  }
-  const baseUrl = (process.env.AI_TEXT_BASE_URL || '').trim()
-  const apiKey = (process.env.AI_TEXT_API_KEY || '').trim()
-  const model = (process.env.AI_TEXT_MODEL || '').trim()
-  const missingEnv: string[] = []
-  if (!baseUrl) missingEnv.push('AI_TEXT_BASE_URL')
-  if (!apiKey) missingEnv.push('AI_TEXT_API_KEY')
-  if (!model) missingEnv.push('AI_TEXT_MODEL')
-  if (missingEnv.length > 0) {
+  } catch {
     return {
       configured: false,
       provider: 'none',
-      model: model || null,
+      model: null,
       mock: false,
-      missingEnv,
+      missingEnv: ['AI 供应商'],
       timeoutMs,
+      providerId: null,
+      providerName: null,
+      providerType: null,
     }
-  }
-  return {
-    configured: true,
-    provider: 'openai-compatible',
-    model,
-    mock: false,
-    missingEnv: [],
-    timeoutMs,
   }
 }
 
@@ -233,7 +233,9 @@ function normalizeAiMetadataPayload(input: unknown): AiMetadataFields {
 }
 
 interface AiTextProvider {
-  id: 'openai-compatible' | 'mock'
+  id: string
+  name: string
+  type: string
   model: string
   mock: boolean
   generate(input: {
@@ -243,25 +245,29 @@ interface AiTextProvider {
   }): Promise<AiMetadataFields>
 }
 
-const mockProvider: AiTextProvider = {
-  id: 'mock',
-  model: 'mock-text-v1',
-  mock: true,
-  async generate({ text, title }) {
-    const plain = text.replace(/\s+/g, ' ').trim()
-    const sentence = firstSentence(plain)
-    const derivedTitle = (title?.trim() || sentence || '未命名文章').slice(0, 40)
-    const slug = buildSlugFromText(title, plain)
-    const excerpt = (sentence || plain).slice(0, 120)
-    return {
-      title: derivedTitle,
-      slug,
-      excerpt,
-      tags: ['Mock 生成', '本地测试'],
-      metaTitle: derivedTitle.slice(0, 60),
-      metaDescription: excerpt.slice(0, 150),
-    }
-  },
+function createMockProvider(provider: ResolvedAiProvider): AiTextProvider {
+  return {
+    id: provider.id,
+    name: provider.name,
+    type: provider.type,
+    model: provider.model || 'mock-text-v1',
+    mock: true,
+    async generate({ text, title }) {
+      const plain = text.replace(/\s+/g, ' ').trim()
+      const sentence = firstSentence(plain)
+      const derivedTitle = (title?.trim() || sentence || '未命名文章').slice(0, 40)
+      const slug = buildSlugFromText(title, plain)
+      const excerpt = (sentence || plain).slice(0, 120)
+      return {
+        title: derivedTitle,
+        slug,
+        excerpt,
+        tags: ['Mock 生成', '本地测试'],
+        metaTitle: derivedTitle.slice(0, 60),
+        metaDescription: excerpt.slice(0, 150),
+      }
+    },
+  }
 }
 
 function buildChatEndpoint(baseUrl: string): string {
@@ -320,14 +326,16 @@ interface OpenAiCompatibleConfig {
   apiKey: string
   model: string
   timeoutMs: number
+  name: string
 }
 
-function getOpenAiCompatibleConfig(status: AiTextStatus): OpenAiCompatibleConfig {
+function getOpenAiCompatibleConfig(provider: ResolvedAiProvider): OpenAiCompatibleConfig {
   return {
-    baseUrl: (process.env.AI_TEXT_BASE_URL || '').trim(),
-    apiKey: (process.env.AI_TEXT_API_KEY || '').trim(),
-    model: status.model || '',
-    timeoutMs: status.timeoutMs,
+    baseUrl: provider.baseUrl,
+    apiKey: provider.apiKey,
+    model: provider.model,
+    timeoutMs: getProviderTimeoutMs(provider),
+    name: provider.name,
   }
 }
 
@@ -360,7 +368,7 @@ async function requestChatCompletion(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey}`,
+        ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
       },
       body: JSON.stringify(body),
       signal: controller.signal,
@@ -370,10 +378,14 @@ async function requestChatCompletion(
       controller.signal.aborted ||
       (error instanceof Error && error.name === 'AbortError')
     ) {
-      throw new AiTextError('AI 文本服务请求超时，请稍后重试', 504, 'AI_TEXT_TIMEOUT')
+      throw new AiTextError(
+        `AI 服务「${config.name}」请求超时，请稍后重试`,
+        504,
+        'AI_TEXT_TIMEOUT',
+      )
     }
     throw new AiTextError(
-      '无法连接 AI 文本服务，请检查 AI_TEXT_BASE_URL 或网络配置',
+      `无法连接 AI 服务「${config.name}」，请检查 Base URL 或网络配置`,
       502,
       'AI_TEXT_UPSTREAM_ERROR',
     )
@@ -388,9 +400,16 @@ async function requestChatCompletion(
     } catch {
       // 忽略响应体读取错误
     }
-    console.error('[ai-text] upstream error', response.status, detail)
+    console.error('[ai-text] upstream error', config.name, response.status, detail)
+    if (response.status === 401 || response.status === 403) {
+      throw new AiTextError(
+        `AI 服务「${config.name}」鉴权失败（HTTP ${response.status}），请检查 API Key`,
+        502,
+        'AI_TEXT_AUTH_FAILED',
+      )
+    }
     throw new AiTextError(
-      `AI 文本服务返回错误（HTTP ${response.status}）`,
+      `AI 服务「${config.name}」返回错误（HTTP ${response.status}）`,
       502,
       'AI_TEXT_UPSTREAM_ERROR',
     )
@@ -409,9 +428,14 @@ async function requestChatCompletion(
   return messageContent
 }
 
-function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): AiTextProvider {
+function createOpenAiCompatibleProvider(
+  config: OpenAiCompatibleConfig,
+  provider: ResolvedAiProvider,
+): AiTextProvider {
   return {
-    id: 'openai-compatible',
+    id: provider.id,
+    name: provider.name,
+    type: provider.type,
     model: config.model,
     mock: false,
     async generate({ text, title, format }) {
@@ -447,22 +471,30 @@ function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): AiTextP
   }
 }
 
-function getProvider(): { provider: AiTextProvider; status: AiTextStatus } {
-  const status = getAiTextStatus()
-  if (!status.configured) {
+function assertSupportedTextProvider(provider: ResolvedAiProvider): void {
+  if (provider.type === 'anthropic') {
+    throw new AiTextError('Anthropic 适配器接口已预留，尚未实现', 501, 'AI_PROVIDER_UNSUPPORTED')
+  }
+  if (provider.type === 'napkin') {
+    throw new AiTextError('Napkin AI 仅支持配图能力，不支持文本生成', 400, 'AI_PROVIDER_CAPABILITY_MISMATCH')
+  }
+  if (!provider.mock && (!provider.baseUrl || !provider.model)) {
     throw new AiTextError(
-      `AI 文本服务未配置，请设置 ${status.missingEnv.join(' / ')}`,
+      `AI 供应商「${provider.name}」配置不完整，请检查 Base URL 与模型`,
       503,
       'AI_TEXT_NOT_CONFIGURED',
     )
   }
-  if (status.provider === 'mock') {
-    return { provider: mockProvider, status }
-  }
-  return {
-    provider: createOpenAiCompatibleProvider(getOpenAiCompatibleConfig(status)),
-    status,
-  }
+}
+
+async function getTextProvider(
+  payload: Payload,
+  providerId?: string | null,
+): Promise<AiTextProvider> {
+  const resolved = await resolveProviderForCapability(payload, 'text', providerId)
+  assertSupportedTextProvider(resolved)
+  if (resolved.mock) return createMockProvider(resolved)
+  return createOpenAiCompatibleProvider(getOpenAiCompatibleConfig(resolved), resolved)
 }
 
 function escapeXml(value: string): string {
@@ -506,9 +538,9 @@ function buildFigureTextDefaults(
 }
 
 function buildMockFigureSvg(text: string, title?: string): string {
-  const compact = text.replace(/\s+/g, ' ').trim()
-  const label = (title?.trim() || firstSentence(compact) || 'AI 配图').slice(0, 18)
-  const subtitle = (firstSentence(compact) || compact || 'Mock 演示配图').slice(0, 36)
+  const cleaned = cleanFigureText(text, { fallback: 'Mock 演示配图' })
+  const label = (title?.trim() || cleaned || 'AI 配图').slice(0, 18)
+  const subtitle = (cleaned || 'Mock 演示配图').slice(0, 36)
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">',
     '  <defs>',
@@ -545,9 +577,12 @@ const FIGURE_SYSTEM_PROMPT = [
 ].join('\n')
 
 export async function generateAiFigureSvg(input: {
+  payload: Payload
   text: string
   title?: string
   context?: string
+  providerId?: string | null
+  provider?: ResolvedAiProvider
 }): Promise<GenerateAiFigureSvgResult> {
   const rawText = typeof input.text === 'string' ? input.text.replace(/\r\n/g, '\n').trim() : ''
   if (countVisibleCharacters(rawText) === 0) {
@@ -559,20 +594,23 @@ export async function generateAiFigureSvg(input: {
     typeof input.context === 'string' ? input.context.trim().slice(0, MAX_FIGURE_CONTEXT) : ''
   const defaults = buildFigureTextDefaults(text, title || undefined)
 
-  const status = getAiTextStatus()
-  if (!status.configured) {
-    throw new AiTextError(
-      `AI 文本服务未配置，请设置 ${status.missingEnv.join(' / ')}`,
-      503,
-      'AI_TEXT_NOT_CONFIGURED',
-    )
+  const resolved =
+    input.provider ?? (await resolveProviderForCapability(input.payload, 'figure', input.providerId))
+  assertSupportedTextProvider(resolved)
+
+  const summary: AiProviderSummary = {
+    id: resolved.id,
+    name: resolved.name,
+    type: resolved.type,
+    model: resolved.model || (resolved.mock ? 'mock-text-v1' : ''),
+    mock: resolved.mock,
   }
 
-  if (status.provider === 'mock') {
+  if (resolved.mock) {
     return {
       svg: buildMockFigureSvg(text, title || undefined),
       ...defaults,
-      provider: { id: 'mock', model: 'mock-text-v1', mock: true },
+      provider: summary,
     }
   }
 
@@ -585,7 +623,7 @@ export async function generateAiFigureSvg(input: {
     .filter(Boolean)
     .join('\n')
 
-  const messageContent = await requestChatCompletion(getOpenAiCompatibleConfig(status), {
+  const messageContent = await requestChatCompletion(getOpenAiCompatibleConfig(resolved), {
     systemPrompt: FIGURE_SYSTEM_PROMPT,
     userPrompt,
     temperature: 0.3,
@@ -595,24 +633,22 @@ export async function generateAiFigureSvg(input: {
   return {
     svg,
     ...defaults,
-    provider: {
-      id: 'openai-compatible',
-      model: status.model || '',
-      mock: false,
-    },
+    provider: summary,
   }
 }
 
 export async function generateAiMetadata(input: {
+  payload: Payload
   format: AiTextFormat
   content: unknown
   title?: string
+  providerId?: string | null
 }): Promise<GenerateAiMetadataResult> {
   const extracted = extractArticleContent(input)
   if (countVisibleCharacters(extracted.text) === 0) {
     throw new AiTextError('正文为空，无法生成元数据', 400, 'EMPTY_CONTENT')
   }
-  const { provider } = getProvider()
+  const provider = await getTextProvider(input.payload, input.providerId)
   const fields = await provider.generate({
     text: extracted.text,
     title: typeof input.title === 'string' ? input.title : undefined,
@@ -624,6 +660,8 @@ export async function generateAiMetadata(input: {
     firstImage: extracted.firstImage,
     provider: {
       id: provider.id,
+      name: provider.name,
+      type: provider.type,
       model: provider.model,
       mock: provider.mock,
     },
