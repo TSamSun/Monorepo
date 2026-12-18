@@ -1,0 +1,38 @@
+---
+import SiteFooter from '../components/SiteFooter.astro'
+import SiteHeader from '../components/SiteHeader.astro'
+import BaseLayout from '../layouts/BaseLayout.astro'
+
+Astro.response.status = 404
+---
+
+<BaseLayout
+  title="页面不存在 — AICOGLAB"
+  description="你访问的页面不存在或已被移动。"
+  noindex={true}
+  bodyClass="page-404"
+>
+  <SiteHeader />
+  <main id="main" class="article-page">
+    <section class="section">
+      <div class="container">
+        <div class="empty-panel">
+          <div>
+            <p class="eyebrow">404 / NOT FOUND</p>
+            <h2>页面不存在或已被移动</h2>
+            <p>请检查链接是否正确，或返回首页、文章列表继续浏览。</p>
+            <div class="empty-actions">
+              <a class="btn btn-outline" href="/">返回首页 <span aria-hidden="true">→</span></a>
+              <a class="btn btn-text" href="/blog">阅读文章 <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+          <div class="empty-art">
+            <img src="/assets/ink-mountain.svg" alt="" />
+            <img class="empty-art-circuit" src="/assets/circuit-grid.svg" alt="" />
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</BaseLayout>

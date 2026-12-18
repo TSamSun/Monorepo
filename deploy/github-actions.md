@@ -227,6 +227,7 @@ sudo ufw status verbose
 | `COS_ENDPOINT` / `COS_PUBLIC_BASE_URL` | `https://cos.ap-nanjing.myqcloud.com` / `https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com`（可选） |
 | `PEXELS_API_KEY` / `UNSPLASH_ACCESS_KEY` | 免费图库 API Key（可选） |
 | `AI_TEXT_BASE_URL` / `AI_TEXT_API_KEY` / `AI_TEXT_MODEL` | AI 文本元数据生成（OpenAI-compatible；可选；仅首次生成服务器 `.env` 时写入，已有服务器直接编辑 `/opt/personal-site/deploy/.env` 后重启 `cms`） |
+| `NAPKIN_API_KEY` | Napkin AI 配图（可选；仅服务端读取；仅首次生成服务器 `.env` 时写入，已有服务器直接编辑 `/opt/personal-site/deploy/.env` 后重启 `cms`） |
 
 `GITHUB_TOKEN` 由 GitHub 自动提供，无需配置。
 

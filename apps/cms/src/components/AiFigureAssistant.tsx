@@ -26,6 +26,8 @@ interface AiFigureStatusResponse {
   napkin?: {
     available: boolean
     label?: string
+    missingEnv?: string[]
+    timeoutSeconds?: number
   }
 }
 
@@ -83,6 +85,7 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
   const [alt, setAlt] = useState('')
   const [caption, setCaption] = useState('')
   const [credit, setCredit] = useState('')
+  const [activeProvider, setActiveProvider] = useState<'deepseek' | 'napkin'>('deepseek')
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -125,15 +128,25 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
     return () => window.removeEventListener('keydown', handler)
   }, [onClose])
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (provider: 'deepseek' | 'napkin' = 'deepseek') => {
     abortRef.current?.abort()
     const controller = new AbortController()
     abortRef.current = controller
+    setActiveProvider(provider)
     setStage('loading')
     setError(null)
     setResult(null)
+    const timeoutMs = provider === 'napkin'
+      ? Math.max(95_000, (status?.napkin?.timeoutSeconds || 90) * 1000 + 5_000)
+      : 35_000
+    let timedOut = false
+    const timer = window.setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, timeoutMs)
     try {
-      const response = await fetch('/api/ai-figure/generate', {
+      const endpoint = provider === 'napkin' ? '/api/ai-figure/napkin' : '/api/ai-figure/generate'
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
@@ -170,9 +183,22 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
       setCredit(data.credit || data.media.credit || '')
       setStage('preview')
     } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') return
+      if ((err as { name?: string } | null)?.name === 'AbortError') {
+        if (timedOut) {
+          setError(
+            provider === 'napkin'
+              ? `Napkin AI 生成超时（${Math.round(timeoutMs / 1000)} 秒），请稍后重试`
+              : 'AI 配图生成超时，请稍后重试',
+          )
+          setStage('error')
+        }
+        return
+      }
       setError(err instanceof Error ? err.message : 'AI 配图生成失败')
       setStage('error')
+    } finally {
+      window.clearTimeout(timer)
+      if (abortRef.current === controller) abortRef.current = null
     }
   }
 
@@ -186,6 +212,13 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
           : `DeepSeek · ${status.model || '已配置'}`
         : `未配置${status.missingEnv?.length ? `（${status.missingEnv.join(' / ')}）` : ''}`
       : '点击后检测配置'
+  const napkinReady = Boolean(status?.napkin?.available)
+  const napkinHint = statusLoading && !status
+    ? '检测配置中…'
+    : napkinReady
+      ? `Napkin AI · 异步生成（约 10–60 秒，最长 ${status?.napkin?.timeoutSeconds || 90} 秒）`
+      : `未配置${status?.napkin?.missingEnv?.length ? `（${status.napkin.missingEnv.join(' / ')}）` : ''}`
+  const activeProviderLabel = activeProvider === 'napkin' ? 'Napkin AI' : 'DeepSeek'
 
   const menuStyle = useMemo<React.CSSProperties>(() => {
     if (typeof window === 'undefined') return { position: 'fixed', top: 120, left: 24 }
@@ -224,7 +257,7 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
             role="menuitem"
             className="ai-figure-menu__item"
             disabled={!deepseekReady}
-            onClick={() => void handleGenerate()}
+            onClick={() => void handleGenerate('deepseek')}
           >
             <span className="ai-figure-menu__item-main">
               <strong>DeepSeek 生成 SVG</strong>
@@ -236,15 +269,20 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
             type="button"
             role="menuitem"
             className="ai-figure-menu__item"
-            disabled
-            aria-disabled="true"
-            title="Napkin AI 待接入"
+            disabled={!napkinReady}
+            aria-disabled={!napkinReady}
+            title={napkinReady ? '使用 Napkin AI 生成 PNG 配图' : 'Napkin AI 未配置'}
+            onClick={() => void handleGenerate('napkin')}
           >
             <span className="ai-figure-menu__item-main">
               <strong>Napkin AI</strong>
-              <em className="ai-figure-badge">待接入</em>
+              {napkinReady ? (
+                <em className="ai-figure-badge is-ready">已启用</em>
+              ) : (
+                <em className="ai-figure-badge is-muted">未配置</em>
+              )}
             </span>
-            <small>等待云舟确认 API 后再接入，当前不可用</small>
+            <small>{napkinHint}</small>
           </button>
         </div>
       </>,
@@ -257,11 +295,15 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
     stage === 'preview' && result
       ? result.mock
         ? 'Mock 演示'
-        : result.provider?.model || 'DeepSeek'
+        : result.provider?.id === 'napkin'
+          ? 'Napkin AI'
+          : result.provider?.model || 'DeepSeek'
       : stage === 'loading'
-        ? status?.mock
-          ? 'Mock 演示'
-          : status?.model || 'DeepSeek'
+        ? activeProvider === 'napkin'
+          ? 'Napkin AI'
+          : status?.mock
+            ? 'Mock 演示'
+            : status?.model || 'DeepSeek'
         : '错误'
 
   return createPortal(
@@ -298,8 +340,16 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
             <div className="ai-figure-loading" role="status">
               <div className="ai-figure-spinner" aria-hidden="true" />
               <div>
-                <strong>正在用 DeepSeek 生成 SVG 配图…</strong>
-                <p>生成后将依次执行 SVG 安全清洗、2x PNG 转换并上传 COS，再显示预览。</p>
+                <strong>
+                  {activeProvider === 'napkin'
+                    ? '正在用 Napkin AI 生成 PNG 配图…'
+                    : '正在用 DeepSeek 生成 SVG 配图…'}
+                </strong>
+                <p>
+                  {activeProvider === 'napkin'
+                    ? '正在异步提交、轮询状态并下载 PNG，校验后上传 COS，最长等待 90 秒。'
+                    : '生成后将依次执行 SVG 安全清洗、2x PNG 转换并上传 COS，再显示预览。'}
+                </p>
               </div>
             </div>
           )}
@@ -318,8 +368,10 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
               </div>
               <div className="ai-figure-meta">
                 {result.width && result.height ? `${result.width}×${result.height} · ` : ''}
-                SVG 安全清洗 → 2x PNG → COS
-                {result.mock ? ' · Mock 演示，非真实 DeepSeek 输出' : ''}
+                {result.provider?.id === 'napkin'
+                  ? 'Napkin AI → PNG 校验 → COS · Free 套餐可能带水印'
+                  : 'SVG 安全清洗 → 2x PNG → COS'}
+                {result.mock ? ' · Mock 演示，非真实输出' : ''}
               </div>
               <div className="ai-figure-fields">
                 <label>
@@ -366,7 +418,7 @@ export const AiFigureAssistant: React.FC<AiFigureAssistantProps> = ({
               <button
                 type="button"
                 className="immersive-btn is-primary"
-                onClick={() => void handleGenerate()}
+                onClick={() => void handleGenerate(activeProvider)}
               >
                 重试
               </button>

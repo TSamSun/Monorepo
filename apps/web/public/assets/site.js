@@ -372,19 +372,160 @@
   });
 })();
 
-/* ---------- 文章图片灯箱（正文图片 / 内联 SVG / 封面图） ---------- */
+/* ---------- 主题切换（亮 / 暗 / 跟随系统） ---------- */
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'aicoglab-theme';
+  var root = document.documentElement;
+  var mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function getMode() {
+    try {
+      var saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+    } catch (err) {
+      // 忽略 localStorage 不可用
+    }
+    return root.dataset.themeMode === 'light' || root.dataset.themeMode === 'dark'
+      ? root.dataset.themeMode
+      : 'system';
+  }
+
+  function resolveTheme(mode) {
+    if (mode === 'light' || mode === 'dark') return mode;
+    return mql && mql.matches ? 'dark' : 'light';
+  }
+
+  function applyTheme(mode) {
+    var resolved = resolveTheme(mode);
+    root.dataset.theme = resolved;
+    root.dataset.themeMode = mode;
+    root.style.colorScheme = resolved;
+    var meta = document.querySelector('[data-theme-color]');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0e1412' : '#e8f1eb');
+    var buttons = document.querySelectorAll('[data-theme-set]');
+    Array.prototype.forEach.call(buttons, function (btn) {
+      var active = btn.getAttribute('data-theme-set') === mode;
+      btn.setAttribute('aria-pressed', String(active));
+      btn.classList.toggle('is-active', active);
+    });
+  }
+
+  function setMode(mode) {
+    if (mode !== 'light' && mode !== 'dark' && mode !== 'system') return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, mode);
+    } catch (err) {
+      // 忽略 localStorage 不可用
+    }
+    applyTheme(mode);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-theme-set]'), function (btn) {
+    btn.addEventListener('click', function () {
+      setMode(btn.getAttribute('data-theme-set'));
+    });
+  });
+
+  if (mql) {
+    var onChange = function () {
+      if (getMode() === 'system') applyTheme('system');
+    };
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', onChange);
+    } else if (typeof mql.addListener === 'function') {
+      mql.addListener(onChange);
+    }
+  }
+
+  applyTheme(getMode());
+})();
+
+/* ---------- 文章图片灯箱（正文图片 / 内联 SVG / 封面图，支持缩放与平移） ---------- */
 (function () {
   'use strict';
 
   var dialog = document.querySelector('[data-image-dialog]');
   if (!dialog) return;
   var stage = dialog.querySelector('[data-image-stage]');
+  var content = dialog.querySelector('[data-image-content]');
   var imgEl = dialog.querySelector('[data-image-lightbox-img]');
   var svgHost = dialog.querySelector('[data-image-lightbox-svg]');
   var captionEl = dialog.querySelector('[data-image-caption]');
   var closeBtn = dialog.querySelector('[data-image-close]');
+  var zoomInBtn = dialog.querySelector('[data-image-zoom-in]');
+  var zoomOutBtn = dialog.querySelector('[data-image-zoom-out]');
+  var zoomResetBtn = dialog.querySelector('[data-image-zoom-reset]');
+  var zoomFitBtn = dialog.querySelector('[data-image-zoom-fit]');
+  var zoomLabel = dialog.querySelector('[data-image-zoom-label]');
   var lastTrigger = null;
   var isOpen = false;
+
+  var MIN_SCALE = 0.5;
+  var MAX_SCALE = 3;
+  var ZOOM_STEP = 1.25;
+  var scale = 1;
+  var panX = 0;
+  var panY = 0;
+  var pointers = new Map();
+  var dragState = null;
+  var pinchState = null;
+  var suppressClickUntil = 0;
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function clampPan() {
+    if (!stage || !content) return;
+    if (scale <= 1.001) {
+      panX = 0;
+      panY = 0;
+      return;
+    }
+    var stageRect = stage.getBoundingClientRect();
+    var scaledWidth = content.offsetWidth * scale;
+    var scaledHeight = content.offsetHeight * scale;
+    var maxX = Math.max(0, (scaledWidth - stageRect.width) / 2);
+    var maxY = Math.max(0, (scaledHeight - stageRect.height) / 2);
+    panX = clamp(panX, -maxX, maxX);
+    panY = clamp(panY, -maxY, maxY);
+  }
+
+  function applyTransform() {
+    if (!content) return;
+    content.style.transform =
+      'translate3d(' + panX.toFixed(2) + 'px, ' + panY.toFixed(2) + 'px, 0) scale(' + scale.toFixed(4) + ')';
+    if (stage) stage.classList.toggle('is-zoomed', scale > 1.001);
+    if (zoomLabel) zoomLabel.textContent = Math.round(scale * 100) + '%';
+    if (zoomInBtn) zoomInBtn.disabled = scale >= MAX_SCALE - 0.001;
+    if (zoomOutBtn) zoomOutBtn.disabled = scale <= MIN_SCALE + 0.001;
+  }
+
+  function resetView() {
+    scale = 1;
+    panX = 0;
+    panY = 0;
+    applyTransform();
+  }
+
+  function setZoom(nextScale, clientX, clientY) {
+    if (!stage) return;
+    var target = clamp(nextScale, MIN_SCALE, MAX_SCALE);
+    if (Math.abs(target - scale) < 0.0001) return;
+    var rect = stage.getBoundingClientRect();
+    var centerX = rect.left + rect.width / 2;
+    var centerY = rect.top + rect.height / 2;
+    var pointX = typeof clientX === 'number' ? clientX : centerX;
+    var pointY = typeof clientY === 'number' ? clientY : centerY;
+    var ratio = target / scale;
+    panX = panX + (pointX - centerX - panX) * (1 - ratio);
+    panY = panY + (pointY - centerY - panY) * (1 - ratio);
+    scale = target;
+    clampPan();
+    applyTransform();
+  }
 
   function sanitizeSvgClone(clone) {
     var blocked = clone.querySelectorAll('script, foreignObject');
@@ -462,6 +603,10 @@
     captionEl.hidden = !caption;
     lastTrigger = trigger;
     isOpen = true;
+    pointers.clear();
+    dragState = null;
+    pinchState = null;
+    resetView();
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
     } else {
@@ -476,6 +621,10 @@
   function finishClose() {
     if (!isOpen) return;
     isOpen = false;
+    pointers.clear();
+    dragState = null;
+    pinchState = null;
+    if (stage) stage.classList.remove('is-dragging');
     document.documentElement.classList.remove('image-lightbox-open');
     var trigger = lastTrigger;
     lastTrigger = null;
@@ -486,6 +635,7 @@
 
   function closeLightbox() {
     if (!isOpen) return;
+    window.clearTimeout(stageClickTimer);
     if (typeof dialog.close === 'function' && dialog.open) {
       dialog.close();
       finishClose();
@@ -506,16 +656,194 @@
       closeLightbox();
     });
   }
+  if (zoomInBtn) {
+    zoomInBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      setZoom(scale * ZOOM_STEP);
+    });
+  }
+  if (zoomOutBtn) {
+    zoomOutBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      setZoom(scale / ZOOM_STEP);
+    });
+  }
+  if (zoomResetBtn) {
+    zoomResetBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      resetView();
+    });
+  }
+  if (zoomFitBtn) {
+    zoomFitBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      resetView();
+    });
+  }
+  if (imgEl) {
+    imgEl.addEventListener('load', function () {
+      if (isOpen) resetView();
+    });
+  }
+
+  var stageClickTimer = null;
   function onBackdropClick(e) {
-    if (e.target === dialog || e.target === stage) closeLightbox();
+    if (Date.now() < suppressClickUntil) return;
+    if (e.target === dialog) {
+      closeLightbox();
+      return;
+    }
+    if (e.target === stage) {
+      if (e.detail > 1) {
+        window.clearTimeout(stageClickTimer);
+        return;
+      }
+      window.clearTimeout(stageClickTimer);
+      stageClickTimer = window.setTimeout(closeLightbox, 220);
+    }
   }
   dialog.addEventListener('click', onBackdropClick);
   if (stage) stage.addEventListener('click', onBackdropClick);
 
+  if (stage) {
+    stage.addEventListener('dblclick', function (e) {
+      if (!isOpen) return;
+      if (e.target && e.target.closest && e.target.closest('.image-lightbox-tools')) return;
+      window.clearTimeout(stageClickTimer);
+      e.preventDefault();
+      if (scale <= 1.05) {
+        setZoom(2, e.clientX, e.clientY);
+      } else {
+        resetView();
+      }
+    });
+
+    stage.addEventListener('wheel', function (e) {
+      if (!isOpen) return;
+      e.preventDefault();
+      var factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      setZoom(scale * factor, e.clientX, e.clientY);
+    }, { passive: false });
+
+    stage.addEventListener('pointerdown', function (e) {
+      if (!isOpen) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        dragState = {
+          id: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          panX: panX,
+          panY: panY,
+          moved: false,
+        };
+        pinchState = null;
+      } else if (pointers.size === 2) {
+        var pair = Array.from(pointers.values());
+        var dx = pair[0].x - pair[1].x;
+        var dy = pair[0].y - pair[1].y;
+        pinchState = {
+          distance: Math.max(1, Math.hypot(dx, dy)),
+          midX: (pair[0].x + pair[1].x) / 2,
+          midY: (pair[0].y + pair[1].y) / 2,
+          scale: scale,
+          panX: panX,
+          panY: panY,
+        };
+        dragState = null;
+        suppressClickUntil = Date.now() + 500;
+        e.preventDefault();
+      }
+      stage.classList.add('is-dragging');
+    });
+
+    stage.addEventListener('pointermove', function (e) {
+      if (!isOpen || !pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pointers.size >= 2 && pinchState) {
+        try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        var pair = Array.from(pointers.values()).slice(0, 2);
+        var dx = pair[0].x - pair[1].x;
+        var dy = pair[0].y - pair[1].y;
+        var distance = Math.max(1, Math.hypot(dx, dy));
+        var midX = (pair[0].x + pair[1].x) / 2;
+        var midY = (pair[0].y + pair[1].y) / 2;
+        var targetScale = clamp(pinchState.scale * (distance / pinchState.distance), MIN_SCALE, MAX_SCALE);
+        var rect = stage.getBoundingClientRect();
+        var centerX = rect.left + rect.width / 2;
+        var centerY = rect.top + rect.height / 2;
+        var ratio = targetScale / pinchState.scale;
+        scale = targetScale;
+        panX =
+          pinchState.panX +
+          (pinchState.midX - centerX - pinchState.panX) * (1 - ratio) +
+          (midX - pinchState.midX);
+        panY =
+          pinchState.panY +
+          (pinchState.midY - centerY - pinchState.panY) * (1 - ratio) +
+          (midY - pinchState.midY);
+        clampPan();
+        applyTransform();
+        suppressClickUntil = Date.now() + 300;
+        e.preventDefault();
+        return;
+      }
+
+      if (dragState && dragState.id === e.pointerId) {
+        var moveX = e.clientX - dragState.startX;
+        var moveY = e.clientY - dragState.startY;
+        if (Math.abs(moveX) > 3 || Math.abs(moveY) > 3) dragState.moved = true;
+        if (scale > 1.001) {
+          if (dragState.moved) {
+            try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+          }
+          panX = dragState.panX + moveX;
+          panY = dragState.panY + moveY;
+          clampPan();
+          applyTransform();
+          suppressClickUntil = Date.now() + 250;
+          e.preventDefault();
+        }
+      }
+    });
+
+    function endPointer(e) {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinchState = null;
+      if (pointers.size === 0) {
+        if (dragState && dragState.moved) suppressClickUntil = Date.now() + 250;
+        dragState = null;
+        stage.classList.remove('is-dragging');
+      }
+      try { stage.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
+    stage.addEventListener('pointerup', endPointer);
+    stage.addEventListener('pointercancel', endPointer);
+  }
+
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && isOpen) {
+    if (!isOpen) return;
+    if (e.key === 'Escape') {
       e.preventDefault();
       closeLightbox();
+      return;
+    }
+    if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      setZoom(scale * ZOOM_STEP);
+    } else if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      setZoom(scale / ZOOM_STEP);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      resetView();
     }
   });
 

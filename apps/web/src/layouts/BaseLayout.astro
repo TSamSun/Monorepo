@@ -36,9 +36,26 @@ const {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      (function () {
+        try {
+          var mode = localStorage.getItem('aicoglab-theme') || 'system';
+          if (mode !== 'light' && mode !== 'dark' && mode !== 'system') mode = 'system';
+          var resolved = mode === 'system'
+            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : mode;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themeMode = mode;
+          document.documentElement.style.colorScheme = resolved;
+        } catch (error) {
+          document.documentElement.dataset.theme = 'light';
+          document.documentElement.dataset.themeMode = 'system';
+        }
+      })();
+    </script>
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#e8f1eb" />
+    <meta name="theme-color" content="#e8f1eb" data-theme-color />
     <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
     {canonical && <link rel="canonical" href={canonical} />}
     <meta property="og:site_name" content="AICOGLAB" />
@@ -79,13 +96,35 @@ const {
       <div class="image-lightbox-inner">
         <div class="image-lightbox-bar">
           <span class="image-lightbox-label">IMAGE / 图片预览</span>
-          <button type="button" class="image-lightbox-close" data-image-close aria-label="关闭图片预览">
-            关闭 ×
-          </button>
+          <div class="image-lightbox-tools" role="toolbar" aria-label="图片缩放工具">
+            <button type="button" class="image-lightbox-tool" data-image-zoom-out aria-label="缩小" title="缩小（-）">
+              −
+            </button>
+            <button
+              type="button"
+              class="image-lightbox-tool is-zoom-label"
+              data-image-zoom-reset
+              aria-label="重置缩放与位置"
+              title="重置为适配屏幕（0）"
+            >
+              <span data-image-zoom-label>100%</span>
+            </button>
+            <button type="button" class="image-lightbox-tool" data-image-zoom-in aria-label="放大" title="放大（+）">
+              ＋
+            </button>
+            <button type="button" class="image-lightbox-tool is-reset" data-image-zoom-fit title="适配屏幕">
+              适配
+            </button>
+            <button type="button" class="image-lightbox-close" data-image-close aria-label="关闭图片预览">
+              关闭 ×
+            </button>
+          </div>
         </div>
         <div class="image-lightbox-stage" data-image-stage>
-          <img data-image-lightbox-img alt="" hidden />
-          <div class="image-lightbox-svg" data-image-lightbox-svg hidden></div>
+          <div class="image-lightbox-content" data-image-content>
+            <img data-image-lightbox-img alt="" hidden />
+            <div class="image-lightbox-svg" data-image-lightbox-svg hidden></div>
+          </div>
         </div>
         <p class="image-lightbox-caption" data-image-caption hidden></p>
       </div>

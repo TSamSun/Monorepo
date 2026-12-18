@@ -140,6 +140,7 @@ jobs:
           AI_TEXT_BASE_URL: ${{ secrets.AI_TEXT_BASE_URL }}
           AI_TEXT_API_KEY: ${{ secrets.AI_TEXT_API_KEY }}
           AI_TEXT_MODEL: ${{ secrets.AI_TEXT_MODEL }}
+          NAPKIN_API_KEY: ${{ secrets.NAPKIN_API_KEY }}
         run: |
           env_file="$DEPLOY_PATH/deploy/.env"
           # shellcheck disable=SC2029 # 变量有意在本地展开后传给远端
@@ -201,6 +202,7 @@ jobs:
             if [ -n "${AI_TEXT_BASE_URL:-}" ]; then printf 'AI_TEXT_BASE_URL=%s\n' "$AI_TEXT_BASE_URL"; fi
             if [ -n "${AI_TEXT_API_KEY:-}" ]; then printf 'AI_TEXT_API_KEY=%s\n' "$AI_TEXT_API_KEY"; fi
             if [ -n "${AI_TEXT_MODEL:-}" ]; then printf 'AI_TEXT_MODEL=%s\n' "$AI_TEXT_MODEL"; fi
+            if [ -n "${NAPKIN_API_KEY:-}" ]; then printf 'NAPKIN_API_KEY=%s\n' "$NAPKIN_API_KEY"; fi
           } | ssh deploy-target "umask 077 && cat > '$env_file' && chmod 600 '$env_file'"
           echo "已在服务器生成 $env_file（权限 600）；后续部署将保留该文件"
 

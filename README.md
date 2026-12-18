@@ -104,7 +104,8 @@ pnpm --filter @site/cms migrate
 - **全屏写作页**：
   - 顶部栏：返回、正文格式切换（Lexical / Markdown）、状态（草稿 / 已发布）、字数、保存状态、保存草稿、预览、发布、元数据抽屉开关。
   - 正文画布：居中约 840px 宽；Markdown 模式提供格式工具栏、插入图片、SVG 转 PNG、服务端清洗后的 Markdown 预览；Lexical 模式复用原有 Lexical 编辑器与固定工具栏（含媒体库图片按钮）。
-  - 自动保存：停止输入约 2.5 秒后自动保存草稿；支持 `Ctrl/Cmd + S` 保存草稿；新建文档需先有标题与合法 Slug 才触发自动保存。
+  - 自动保存：停止输入约 2.5 秒后自动保存草稿；支持 `Ctrl/Cmd + S` 保存草稿；新建文章可直接写标题或正文，缺失标题/Slug 时自动补默认值并创建草稿。
+  - 默认入口：`/admin/collections/posts/create` 与 `/admin/collections/posts/:id` 默认直接进入沉浸写作；顶部「更多 → 默认编辑」可回到旧版 Payload 编辑页（`?defaultEdit=1`）。
   - 右侧可折叠抽屉：标题、Slug、摘要、标签、封面（可手动填 URL 或从媒体库选择）、发布时间、正文格式、SEO（metaTitle / metaDescription / OG 图片 / noindex）；移动端自动变为底部面板。
   - 复用现有草稿预览令牌（`/api/preview-token`）、媒体库、SVG 转 PNG 与社交渠道，不改变 Lexical / Markdown 双格式与前台渲染逻辑。
 - **AI 生成元数据**：
@@ -119,7 +120,10 @@ pnpm --filter @site/cms migrate
   - 服务端接口 `GET /api/ai-figure/status`、`POST /api/ai-figure/generate`（仅管理员），复用 `AI_TEXT_BASE_URL` / `AI_TEXT_API_KEY` / `AI_TEXT_MODEL` 生成 SVG；Prompt 要求 16:9 或 4:3、带 `viewBox`、中文标签简洁、无脚本/外链/外部字体。
   - 生成后严格走现有 `svgToPng`（SVG 清洗 → 2x PNG）→ 上传 COS；前端先预览，可编辑 alt / caption / credit，确认后插入当前光标位置（保留选中原文）；失败不插入。
   - CMS 运行时镜像安装 `fonts-noto-cjk`，确保 SVG 中的中文标签转换 PNG 时正常渲染。
-  - Napkin AI 仅保留禁用入口，不读取任何 Napkin key，也不调用 Napkin API。
+  - Napkin AI：服务端异步 `POST /v1/visual`（`format=png`、`language=zh-CN`、`number_of_visuals=1`）→ 轮询状态 → 下载并校验 PNG → 上传 COS；接口 `POST /api/ai-figure/napkin`（仅管理员），90 秒超时，401/402/429 等错误明确提示；未配置时菜单禁用并显示「未配置」。
+- **图片灯箱与暗色模式**：
+  - 文章图片灯箱支持适配屏幕、按钮/滚轮/双击缩放（最大 300%）、拖动平移、重置，移动端支持双指缩放；内联 SVG 与 PNG 均可用，不影响公众号二维码灯箱。
+  - 页头与移动菜单提供亮色 / 暗色 / 跟随系统主题切换，`localStorage` 记忆并在首屏前应用，覆盖首页、产品、博客、文章、预览、404、搜索弹层、二维码、页脚、代码块、表格、表单与灯箱；文章内透明底 SVG/图片在暗色模式下加浅色衬底。
 
 ### Docker Compose（可选）
 

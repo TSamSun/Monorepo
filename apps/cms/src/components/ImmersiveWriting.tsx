@@ -21,11 +21,93 @@ import {
   extractMarkdownArticle,
   formatClockTime,
   isValidSlugValue,
+  normalizeSlug,
 } from '../lib/content-text'
 import { ImmersiveMarkdownEditor } from './ImmersiveMarkdownEditor'
 import { ImmersiveMetadataDrawer } from './ImmersiveMetadataDrawer'
 
 const REOPEN_FLAG = 'immersive-writing:reopen-after-create'
+const DEFAULT_EDIT_PARAM = 'defaultEdit'
+
+type FormFieldsLike = Record<string, { value?: unknown } | undefined> | undefined
+
+function buildRevisionFromFields(
+  fields: FormFieldsLike,
+  overrides?: { title?: string; slug?: string },
+): string {
+  const pick = (path: string) => fields?.[path]?.value ?? null
+  return JSON.stringify({
+    title: overrides?.title ?? pick('title'),
+    slug: overrides?.slug ?? pick('slug'),
+    excerpt: pick('excerpt'),
+    contentFormat: pick('contentFormat'),
+    contentMarkdown: pick('contentMarkdown'),
+    content: pick('content'),
+    coverUrl: pick('coverUrl'),
+    coverAlt: pick('coverAlt'),
+    tags: pick('tags'),
+    publishedAt: pick('publishedAt'),
+    metaTitle: pick('seo.metaTitle'),
+    metaDescription: pick('seo.metaDescription'),
+    ogImage: pick('seo.ogImage'),
+    noindex: pick('seo.noindex'),
+  })
+}
+
+function buildDraftDefaults(input: {
+  title: string
+  slug: string
+  bodyText: string
+}): { title?: string; slug?: string } {
+  const defaults: { title?: string; slug?: string } = {}
+  let title = input.title.trim()
+  if (!title) {
+    const firstLine =
+      input.bodyText
+        .split('\n')
+        .map((line) => line.trim())
+        .find((line) => line.length > 0) || ''
+    title = firstLine.slice(0, 40) || '未命名草稿'
+    defaults.title = title
+  }
+  const slug = input.slug.trim()
+  if (!slug || !isValidSlugValue(slug)) {
+    const words = `${title} ${input.bodyText.slice(0, 400)}`.match(/[A-Za-z][A-Za-z0-9]*/g) || []
+    let candidate = normalizeSlug(words.slice(0, 5).join('-'))
+    if (!candidate || candidate.length < 3) {
+      candidate = `draft-${Date.now().toString(36)}`
+    }
+    defaults.slug = candidate
+  }
+  return defaults
+}
+
+function isPostEditRoute(): boolean {
+  if (typeof window === 'undefined') return false
+  const pathname = window.location.pathname.replace(/\/+$/, '')
+  if (/\/versions(\/|$)/.test(pathname)) return false
+  return /\/collections\/posts\/(create|[^/]+)$/.test(pathname)
+}
+
+function hasDefaultEditParam(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return new URLSearchParams(window.location.search).get(DEFAULT_EDIT_PARAM) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markDefaultEditParam(): void {
+  if (typeof window === 'undefined') return
+  try {
+    const url = new URL(window.location.href)
+    url.searchParams.set(DEFAULT_EDIT_PARAM, '1')
+    window.history.replaceState(window.history.state, '', url.toString())
+  } catch {
+    // 忽略 history 不可用
+  }
+}
 
 /**
  * 按 Payload getFieldPaths 规则在客户端配置中定位字段 schemaPath。
@@ -86,14 +168,20 @@ export const ImmersiveWritingLauncher: React.FC = () => {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
+    let shouldOpen = false
     try {
       if (window.sessionStorage.getItem(REOPEN_FLAG) === '1') {
         window.sessionStorage.removeItem(REOPEN_FLAG)
-        setOpen(true)
+        shouldOpen = true
       }
     } catch {
       // 忽略 sessionStorage 不可用
     }
+    // 新建/编辑文章默认直接进入沉浸写作；通过「更多 → 默认编辑」写入 ?defaultEdit=1 后保留旧编辑页
+    if (!shouldOpen && isPostEditRoute() && !hasDefaultEditParam()) {
+      shouldOpen = true
+    }
+    if (shouldOpen) setOpen(true)
   }, [])
 
   useEffect(() => {
@@ -134,6 +222,8 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
   const { submit } = useForm()
   const [fields, dispatchFields] = useAllFormFields()
   const contentFormatField = useField<string>({ path: 'contentFormat' })
+  const titleField = useField<string>({ path: 'title' })
+  const slugField = useField<string>({ path: 'slug' })
   const modified = useFormModified()
   const processing = useFormProcessing()
   const initializing = useFormInitializing()
@@ -144,6 +234,7 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
   const postId = id
 
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
@@ -156,6 +247,10 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
   const revisionRef = useRef('')
   const postIdRef = useRef(postId)
   const lastSavedRevisionRef = useRef<string | null>(null)
+  const fieldsRef = useRef(fields)
+  const titleValueRef = useRef('')
+  const slugValueRef = useRef('')
+  const bodyTextRef = useRef('')
 
   const contentSchemaPath = useMemo(() => {
     const collections = Array.isArray(config?.collections) ? config.collections : []
@@ -187,32 +282,33 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
           ? 'published'
           : 'draft'
 
-  const revision = useMemo(() => {
-    const pick = (path: string) => fields?.[path]?.value ?? null
-    return JSON.stringify({
-      title: pick('title'),
-      slug: pick('slug'),
-      excerpt: pick('excerpt'),
-      contentFormat: pick('contentFormat'),
-      contentMarkdown: pick('contentMarkdown'),
-      content: pick('content'),
-      coverUrl: pick('coverUrl'),
-      coverAlt: pick('coverAlt'),
-      tags: pick('tags'),
-      publishedAt: pick('publishedAt'),
-      metaTitle: pick('seo.metaTitle'),
-      metaDescription: pick('seo.metaDescription'),
-      ogImage: pick('seo.ogImage'),
-      noindex: pick('seo.noindex'),
-    })
-  }, [fields])
+  const revision = useMemo(() => buildRevisionFromFields(fields), [fields])
 
-  const titleValue = typeof fields?.title?.value === 'string' ? fields.title.value.trim() : ''
+  const titleRaw = typeof fields?.title?.value === 'string' ? fields.title.value : ''
+  const titleValue = titleRaw.trim()
   const slugValue = typeof fields?.slug?.value === 'string' ? fields.slug.value.trim() : ''
 
   useEffect(() => {
     revisionRef.current = revision
   }, [revision])
+
+  useEffect(() => {
+    fieldsRef.current = fields
+    titleValueRef.current = titleValue
+    slugValueRef.current = slugValue
+    bodyTextRef.current = bodyText
+  }, [fields, titleValue, slugValue, bodyText])
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const close = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && target.closest && target.closest('.immersive-more')) return
+      setMoreOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [moreOpen])
 
   useEffect(() => {
     postIdRef.current = postId
@@ -251,10 +347,23 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
             // 忽略 sessionStorage 不可用
           }
         }
+        // 新建文章可直接写正文并自动保存草稿：缺少标题/Slug 时在提交数据中补默认值
+        const draftDefaults =
+          !currentId && isDraft
+            ? buildDraftDefaults({
+                title: titleValueRef.current,
+                slug: slugValueRef.current,
+                bodyText: bodyTextRef.current,
+              })
+            : {}
+        const overrides: Record<string, unknown> = {
+          _status: isDraft ? 'draft' : 'published',
+          ...draftDefaults,
+        }
         const result = await submit({
           action,
           method: currentId ? 'PATCH' : 'POST',
-          overrides: { _status: isDraft ? 'draft' : 'published' },
+          overrides,
           skipValidation: isDraft,
           disableSuccessStatus: true,
           disableFormWhileProcessing: !auto,
@@ -280,7 +389,13 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
           return false
         }
 
-        lastSavedRevisionRef.current = capturedRevision
+        if (Object.keys(draftDefaults).length > 0) {
+          lastSavedRevisionRef.current = buildRevisionFromFields(fieldsRef.current, draftDefaults)
+          if (draftDefaults.title) titleField.setValue(draftDefaults.title)
+          if (draftDefaults.slug) slugField.setValue(draftDefaults.slug)
+        } else {
+          lastSavedRevisionRef.current = capturedRevision
+        }
         setLastSavedAt(new Date())
         setLastSaveKind(auto ? 'auto' : 'manual')
         setSaveState('saved')
@@ -306,15 +421,21 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
         setSaving(false)
       }
     },
-    [apiRoute, slugCollection, localeCode, submit, initializing],
+    [apiRoute, slugCollection, localeCode, submit, initializing, titleField, slugField],
   )
 
-  // 自动保存：停止输入约 2.5 秒后保存草稿；新建文档需先有标题与合法 Slug。
+  // 自动保存：停止输入约 2.5 秒后保存草稿；新建文档只要标题或正文有内容即可自动建草稿。
   useEffect(() => {
     if (initializing || processing || saving) return
     if (!modified) return
     if (revision === lastSavedRevisionRef.current) return
-    if (!postIdRef.current && (!titleValue || !slugValue || !isValidSlugValue(slugValue))) return
+    if (
+      !postIdRef.current &&
+      titleValue.length === 0 &&
+      countVisibleCharacters(bodyText) === 0
+    ) {
+      return
+    }
     const timer = window.setTimeout(() => {
       void performSave('draft', { auto: true })
     }, 2500)
@@ -326,7 +447,7 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
     initializing,
     saving,
     titleValue,
-    slugValue,
+    bodyText,
     performSave,
   ])
 
@@ -434,6 +555,21 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
       const confirmed = window.confirm('有未保存的更改，确定返回默认编辑页吗？')
       if (!confirmed) return
     }
+    markDefaultEditParam()
+    closeOverlay()
+  }
+
+  const switchToDefaultEdit = () => {
+    if (savingRef.current) {
+      setNotice('正在保存，请稍候…')
+      return
+    }
+    if (modified) {
+      const confirmed = window.confirm('有未保存的更改，确定返回默认编辑页吗？')
+      if (!confirmed) return
+    }
+    setMoreOpen(false)
+    markDefaultEditParam()
     closeOverlay()
   }
 
@@ -462,6 +598,35 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
             ← 返回
           </button>
           <span className="immersive-topbar__title">沉浸写作</span>
+          <div className="immersive-more">
+            <button
+              type="button"
+              className="immersive-btn is-ghost"
+              onClick={() => setMoreOpen((value) => !value)}
+              aria-expanded={moreOpen}
+              aria-haspopup="menu"
+            >
+              更多 ▾
+            </button>
+            {moreOpen && (
+              <div className="immersive-more__menu" role="menu" aria-label="更多操作">
+                <button type="button" role="menuitem" onClick={switchToDefaultEdit}>
+                  默认编辑
+                  <small>返回旧版 Payload 编辑页</small>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    window.location.href = `/admin/collections/posts`
+                  }}
+                >
+                  返回文章列表
+                  <small>不保存并离开当前文章</small>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="immersive-topbar__center">
@@ -483,7 +648,9 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
             {statusValue === 'published' ? '已发布' : '草稿'}
           </span>
           <span className="immersive-word-count">{wordCount} 字</span>
-          <span className={`immersive-save-state ${modified ? 'is-modified' : ''}`}>
+          <span
+            className={`immersive-save-state ${modified ? 'is-modified' : saveState === 'saved' ? 'is-saved' : ''}`}
+          >
             {saveStateLabel}
           </span>
         </div>
@@ -559,6 +726,21 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
       <div className={`immersive-body ${drawerOpen ? 'is-drawer-open' : ''}`}>
         <main className="immersive-main">
           <div className="immersive-canvas">
+            <div className="immersive-canvas-head">
+              <input
+                type="text"
+                className="immersive-title-input"
+                value={titleRaw}
+                onChange={(event) => titleField.setValue(event.target.value)}
+                placeholder="输入文章标题…"
+                aria-label="文章标题"
+                spellCheck={false}
+              />
+              <div className="immersive-canvas-sub">
+                <span>{postId ? '编辑文章' : '新建文章'}</span>
+                <span>正文自动保存草稿 · 元数据在右侧抽屉</span>
+              </div>
+            </div>
             {format === 'markdown' ? (
               <ImmersiveMarkdownEditor />
             ) : (
