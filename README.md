@@ -98,6 +98,23 @@ pnpm --filter @site/cms migrate
 - **数据库迁移**：`apps/cms/src/migrations/20261218_025305_media_library.ts`（`cms` 容器启动时自动执行）。
 - **完整配置、COS 桶创建、密钥、图库 key、故障排查**：见 [deploy/media.md](./deploy/media.md)。
 
+## 沉浸写作与 AI 元数据
+
+- **入口**：保留默认文章编辑页，顶部文档控制区新增「沉浸写作」按钮；打开全屏写作页，关闭后回到默认编辑页。
+- **全屏写作页**：
+  - 顶部栏：返回、正文格式切换（Lexical / Markdown）、状态（草稿 / 已发布）、字数、保存状态、保存草稿、预览、发布、元数据抽屉开关。
+  - 正文画布：居中约 840px 宽；Markdown 模式提供格式工具栏、插入图片、SVG 转 PNG、服务端清洗后的 Markdown 预览；Lexical 模式复用原有 Lexical 编辑器与固定工具栏（含媒体库图片按钮）。
+  - 自动保存：停止输入约 2.5 秒后自动保存草稿；支持 `Ctrl/Cmd + S` 保存草稿；新建文档需先有标题与合法 Slug 才触发自动保存。
+  - 右侧可折叠抽屉：标题、Slug、摘要、标签、封面（可手动填 URL 或从媒体库选择）、发布时间、正文格式、SEO（metaTitle / metaDescription / OG 图片 / noindex）；移动端自动变为底部面板。
+  - 复用现有草稿预览令牌（`/api/preview-token`）、媒体库、SVG 转 PNG 与社交渠道，不改变 Lexical / Markdown 双格式与前台渲染逻辑。
+- **AI 生成元数据**：
+  - 抽屉内「AI 生成」按钮调用服务端接口，根据当前正文生成标题、英文短 Slug、摘要、标签、metaTitle、metaDescription；正文检测到图片时建议第一张作为封面，否则封面留空。
+  - 生成结果先进入预览区，逐项勾选并可在应用前手动修改（含 Slug），点击「应用所选」后才写入表单，不直接覆盖已有内容。
+  - 服务端 provider 抽象：`apps/cms/src/lib/ai-text.ts`（OpenAI-compatible `/chat/completions`），环境变量 `AI_TEXT_BASE_URL`、`AI_TEXT_API_KEY`、`AI_TEXT_MODEL`（可选 `AI_TEXT_TIMEOUT_MS`）；带超时、上游错误处理与严格 JSON 校验。密钥只在服务端读取，不下发浏览器。
+  - 未配置时按钮显示「未配置」并禁用，不会伪造生成结果；本地联调可设置 `AI_TEXT_PROVIDER=mock` 使用 mock provider（界面显示 Mock 标记，不调用外部 API）。
+  - 仅管理员可用接口：`GET /api/ai-metadata/status`、`POST /api/ai-metadata/generate`。
+  - 图片 AI 保持原状（仍为 Mock / 待接入），本次未改动。
+
 ### Docker Compose（可选）
 
 本地也可以用 Docker 只起 PostgreSQL：

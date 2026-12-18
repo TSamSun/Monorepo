@@ -21,6 +21,11 @@ export const Posts: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', 'slug', '_status', 'publishedAt', 'updatedAt'],
     description: '文章支持草稿与发布；发布后无需重建，前台 SSR 页面立即生效。',
+    components: {
+      edit: {
+        beforeDocumentControls: ['/components/ImmersiveWriting#ImmersiveWritingLauncher'],
+      },
+    },
     preview: async (doc, { req }) => {
       // 预览令牌只在已登录后台会话中签发，未登录时返回 null（不显示可用预览链接）
       if (!req.user) return null

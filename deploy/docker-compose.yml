@@ -41,6 +41,12 @@ services:
       # 免费图库（管理员专用搜索）
       PEXELS_API_KEY: ${PEXELS_API_KEY:-}
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
+      # AI 文本元数据（OpenAI-compatible；未配置时后台按钮显示「未配置」）
+      AI_TEXT_BASE_URL: ${AI_TEXT_BASE_URL:-}
+      AI_TEXT_API_KEY: ${AI_TEXT_API_KEY:-}
+      AI_TEXT_MODEL: ${AI_TEXT_MODEL:-}
+      AI_TEXT_TIMEOUT_MS: ${AI_TEXT_TIMEOUT_MS:-}
+      AI_TEXT_PROVIDER: ${AI_TEXT_PROVIDER:-}
       # 同源 /admin 部署时媒体 URL 由 COS 公网域名提供；本地开发可设置 CMS_PUBLIC_URL
       CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-}
     depends_on:
