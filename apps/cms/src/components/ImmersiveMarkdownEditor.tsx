@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useField } from '@payloadcms/ui'
 import { Editor, defaultValueCtx, editorViewCtx, rootCtx } from '@milkdown/kit/core'
@@ -40,6 +40,12 @@ import {
 
 import { buildMarkdownFigure } from '../lib/media-markdown'
 import { AiFigureAssistant, type AiFigureSelection } from './AiFigureAssistant'
+import {
+  EditorSelectionToolbar,
+  EditorToolbar,
+  type BlockStyle,
+  type EditorToolbarState,
+} from './EditorToolbar'
 import { MediaPicker } from './MediaPicker'
 import type { MediaTab } from './media-types'
 
@@ -47,8 +53,14 @@ interface EditorSelectionState {
   from: number
   to: number
   text: string
-  top: number
-  left: number
+  rect: {
+    top: number
+    bottom: number
+    left: number
+    right: number
+    width: number
+    height: number
+  }
 }
 
 function walkMdast(
@@ -228,6 +240,48 @@ const figureRemark = $remark('immersiveFigureTransform', () => () => (tree: unkn
   })
 })
 
+
+function readMarkdownToolbarState(editor: Editor | null): EditorToolbarState | null {
+  if (!editor) return null
+  try {
+    const view = editor.ctx.get(editorViewCtx)
+    const { $from } = view.state.selection
+    let blockStyle: BlockStyle = 'paragraph'
+    let quote = false
+    let bulletList = false
+    let orderedList = false
+    for (let depth = $from.depth; depth > 0; depth -= 1) {
+      const node = $from.node(depth)
+      if (node.type.name === 'heading') {
+        const level = Number(node.attrs.level)
+        if (level === 1) blockStyle = 'h1'
+        else if (level === 2) blockStyle = 'h2'
+        else if (level === 3) blockStyle = 'h3'
+      } else if (node.type.name === 'blockquote') {
+        quote = true
+      } else if (node.type.name === 'bullet_list') {
+        bulletList = true
+      } else if (node.type.name === 'ordered_list') {
+        orderedList = true
+      }
+    }
+    const marks = view.state.storedMarks || $from.marks()
+    const hasMark = (name: string) => marks.some((mark) => mark.type.name === name)
+    return {
+      blockStyle,
+      bold: hasMark('strong'),
+      italic: hasMark('emphasis'),
+      code: hasMark('inlineCode'),
+      link: hasMark('link'),
+      quote,
+      bulletList,
+      orderedList,
+    }
+  } catch {
+    return null
+  }
+}
+
 export const ImmersiveMarkdownEditor: React.FC = () => {
   const { value, setValue } = useField<string>({ path: 'contentMarkdown' })
   const titleField = useField<string>({ path: 'title' })
@@ -255,6 +309,9 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
   const [previewHtml, setPreviewHtml] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
+  const [toolbarState, setToolbarState] = useState<EditorToolbarState>({
+    blockStyle: 'paragraph',
+  })
 
   const refreshSelection = useCallback(() => {
     const editor = editorRef.current
@@ -262,6 +319,8 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
     try {
       const view = editor.ctx.get(editorViewCtx)
       if (view.composing) return
+      const nextToolbarState = readMarkdownToolbarState(editor)
+      if (nextToolbarState) setToolbarState(nextToolbarState)
       const selection = view.state.selection
       if (selection.empty) {
         setSelectionState(null)
@@ -272,15 +331,17 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
         setSelectionState(null)
         return
       }
-      const coords = view.coordsAtPos(selection.to)
-      const top = Math.min(Math.max(8, coords.bottom + 8), Math.max(8, window.innerHeight - 52))
-      const left = Math.min(Math.max(8, coords.left), Math.max(8, window.innerWidth - 116))
+      const start = view.coordsAtPos(selection.from)
+      const end = view.coordsAtPos(selection.to)
+      const left = Math.min(start.left, end.left)
+      const right = Math.max(start.right, end.right)
+      const top = Math.min(start.top, end.top)
+      const bottom = Math.max(start.bottom, end.bottom)
       setSelectionState({
         from: selection.from,
         to: selection.to,
         text,
-        top,
-        left,
+        rect: { top, bottom, left, right, width: Math.max(0, right - left), height: Math.max(0, bottom - top) },
       })
     } catch {
       setSelectionState(null)
@@ -539,77 +600,47 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
     }
   }
 
-  const toolbarButtons = useMemo<Array<{ label: string; title: string; run: () => void }>>(
-    () => [
-      { label: '正文', title: '转为正文段落', run: () => runCommand(turnIntoTextCommand.key) },
-      { label: 'H2', title: '二级标题', run: () => runCommand(wrapInHeadingCommand.key, 2) },
-      { label: 'H3', title: '三级标题', run: () => runCommand(wrapInHeadingCommand.key, 3) },
-      { label: 'B', title: '加粗', run: () => runCommand(toggleStrongCommand.key) },
-      { label: 'I', title: '斜体', run: () => runCommand(toggleEmphasisCommand.key) },
-      { label: '引用', title: '引用块', run: () => runCommand(toggleBlockquoteCommand.key) },
-      { label: '代码', title: '行内代码', run: () => runCommand(toggleInlineCodeCommand.key) },
-      { label: '代码块', title: '代码块', run: () => runCommand(createCodeBlockCommand.key) },
-      { label: '• 列表', title: '无序列表', run: () => runCommand(toggleBulletListCommand.key) },
-      { label: '1. 列表', title: '有序列表', run: () => runCommand(toggleOrderedListCommand.key) },
-      { label: '链接', title: '插入链接', run: handleLink },
-      { label: '表格', title: '插入 3×3 表格', run: () => runCommand(insertTableCommand.key, { row: 3, col: 3 }) },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
+  const handleBlockStyle = (style: BlockStyle) => {
+    if (style === 'paragraph') runCommand(turnIntoTextCommand.key)
+    else if (style === 'h1') runCommand(wrapInHeadingCommand.key, 1)
+    else if (style === 'h2') runCommand(wrapInHeadingCommand.key, 2)
+    else runCommand(wrapInHeadingCommand.key, 3)
+  }
+
+  const handleBold = () => runCommand(toggleStrongCommand.key)
+  const handleItalic = () => runCommand(toggleEmphasisCommand.key)
+  const handleQuote = () => runCommand(toggleBlockquoteCommand.key)
+  const handleInlineCode = () => runCommand(toggleInlineCodeCommand.key)
+  const handleBulletList = () => runCommand(toggleBulletListCommand.key)
+  const handleOrderedList = () => runCommand(toggleOrderedListCommand.key)
+  const handleCodeBlock = () => runCommand(createCodeBlockCommand.key)
+  const handleInsertTable = () => runCommand(insertTableCommand.key, { row: 3, col: 3 })
 
   return (
     <div className="immersive-markdown">
-      <div className="immersive-editor-toolbar" role="toolbar" aria-label="Markdown 工具栏">
-        <div className="immersive-editor-toolbar__group">
-          {toolbarButtons.map((button) => (
-            <button
-              key={button.label}
-              type="button"
-              title={button.title}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={button.run}
-            >
-              {button.label}
-            </button>
-          ))}
-        </div>
-        <div className="immersive-editor-toolbar__group">
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => openPicker('library')}
-          >
-            插入图片
-          </button>
-          <button
-            type="button"
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => openPicker('svg')}
-          >
-            SVG 转 PNG
-          </button>
-          <button
-            type="button"
-            className="ai-figure-toolbar-trigger"
-            disabled={!selectionState}
-            title={selectionState ? '为选中的文字生成 AI 配图' : '请先在正文中选中一段文字'}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={(event) => openAiFigure(event.currentTarget.getBoundingClientRect())}
-          >
-            AI 配图
-          </button>
-          <button
-            type="button"
-            className={previewOpen ? 'is-active' : undefined}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void handlePreview()}
-            disabled={previewLoading}
-          >
-            {previewLoading ? '预览中…' : previewOpen ? '收起预览' : '预览'}
-          </button>
-        </div>
-      </div>
+      <EditorToolbar
+        variant="markdown"
+        state={toolbarState}
+        onBlockStyle={handleBlockStyle}
+        onBold={handleBold}
+        onItalic={handleItalic}
+        onLink={handleLink}
+        onQuote={handleQuote}
+        onInlineCode={handleInlineCode}
+        onBulletList={handleBulletList}
+        onOrderedList={handleOrderedList}
+        onInsertImage={() => openPicker('library')}
+        onInsertSvg={() => openPicker('svg')}
+        onInsertTable={handleInsertTable}
+        onAiFigure={(rect) => openAiFigure(rect)}
+        aiFigureDisabled={!selectionState}
+        aiFigureTitle={selectionState ? '为选中的文字生成 AI 配图' : '请先在正文中选中一段文字'}
+        onCodeBlock={handleCodeBlock}
+        onPreview={() => void handlePreview()}
+        previewLabel={previewLoading ? '预览中…' : previewOpen ? '关闭预览' : '预览'}
+        previewActive={previewOpen}
+        previewLoading={previewLoading}
+      />
 
       <div
         className="immersive-markdown-editor"
@@ -625,15 +656,16 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
         !pickerTab &&
         typeof document !== 'undefined' &&
         createPortal(
-          <button
-            type="button"
-            className="ai-figure-floating-btn"
-            style={{ top: selectionState.top, left: selectionState.left }}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={(event) => openAiFigure(event.currentTarget.getBoundingClientRect())}
-          >
-            AI 配图
-          </button>,
+          <EditorSelectionToolbar
+            rect={selectionState.rect}
+            state={toolbarState}
+            onBold={handleBold}
+            onItalic={handleItalic}
+            onCode={handleInlineCode}
+            onLink={handleLink}
+            onAiFigure={(rect) => openAiFigure(rect)}
+            aiFigureTitle="AI 配图"
+          />,
           document.body,
         )}
 

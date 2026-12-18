@@ -513,6 +513,17 @@ const ImmersiveWritingOverlay: React.FC = () => {
     }
   }
 
+  const previewActionRef = useRef<() => void>(() => {})
+  previewActionRef.current = () => {
+    void handlePreview()
+  }
+
+  useEffect(() => {
+    const handler = () => previewActionRef.current()
+    window.addEventListener('immersive:preview', handler)
+    return () => window.removeEventListener('immersive:preview', handler)
+  }, [])
+
   const handleBackToList = async () => {
     if (savingRef.current) {
       setNotice('正在保存，请稍候…')

@@ -221,7 +221,8 @@ export default buildConfig({
   ],
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
-      ...defaultFeatures,
+      // 使用沉浸写作自定义紧凑工具栏与浮动工具条，移除 Payload 默认浮动工具栏
+      ...defaultFeatures.filter((feature) => (feature as { key?: string })?.key !== 'toolbarInline'),
       FixedToolbarFeature(),
       MediaPickerFeature(),
       BlocksFeature({
