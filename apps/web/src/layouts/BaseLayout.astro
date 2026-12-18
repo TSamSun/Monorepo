@@ -75,6 +75,21 @@ const {
         <p class="qr-lightbox-note">微信扫一扫，或在手机上长按识别二维码。</p>
       </div>
     </dialog>
+    <dialog class="image-lightbox" data-image-dialog aria-label="文章图片预览">
+      <div class="image-lightbox-inner">
+        <div class="image-lightbox-bar">
+          <span class="image-lightbox-label">IMAGE / 图片预览</span>
+          <button type="button" class="image-lightbox-close" data-image-close aria-label="关闭图片预览">
+            关闭 ×
+          </button>
+        </div>
+        <div class="image-lightbox-stage" data-image-stage>
+          <img data-image-lightbox-img alt="" hidden />
+          <div class="image-lightbox-svg" data-image-lightbox-svg hidden></div>
+        </div>
+        <p class="image-lightbox-caption" data-image-caption hidden></p>
+      </div>
+    </dialog>
     <script is:inline src="/assets/site.js" defer></script>
   </body>
 </html>
