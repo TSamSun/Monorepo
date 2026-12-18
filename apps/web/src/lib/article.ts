@@ -1,3 +1,5 @@
+import { cleanFigcaptionHtml } from '@site/shared'
+
 export interface TocItem {
   id: string
   label: string
@@ -34,7 +36,7 @@ function countWords(text: string): number {
  * - 首段添加 lead 样式
  */
 export function enhanceArticleHtml(rawHtml: string): EnhancedArticle {
-  let html = rawHtml || ''
+  let html = cleanFigcaptionHtml(rawHtml || '')
   const toc: TocItem[] = []
   let headingIndex = 0
 

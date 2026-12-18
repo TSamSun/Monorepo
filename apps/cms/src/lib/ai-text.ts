@@ -1,3 +1,5 @@
+import { cleanFigureText } from '@site/shared'
+
 import {
   countVisibleCharacters,
   extractLexicalArticle,
@@ -496,11 +498,10 @@ function buildFigureTextDefaults(
   text: string,
   title?: string,
 ): { alt: string; caption: string } {
-  const compact = text.replace(/\s+/g, ' ').trim()
-  const sentence = firstSentence(compact) || compact
-  const altSource = title?.trim() || sentence || '文章配图'
-  const alt = `AI 配图：${altSource}`.slice(0, 120)
-  const caption = sentence.slice(0, 120)
+  const caption = cleanFigureText(text, { fallback: 'AI 配图' })
+  const titleClean = cleanFigureText(title || '', { fallback: '', preferFirstSentence: false })
+  const altSource = titleClean || caption
+  const alt = cleanFigureText(altSource, { fallback: 'AI 配图', preferFirstSentence: false })
   return { alt, caption }
 }
 

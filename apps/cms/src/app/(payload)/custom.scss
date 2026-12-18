@@ -654,33 +654,262 @@ body.immersive-writing-open {
   opacity: 0.55;
   cursor: not-allowed;
 }
-.immersive-markdown-textarea {
+.immersive-markdown-editor {
   flex: 1;
-  width: 100%;
+  min-height: 0;
+  background: var(--theme-elevation-0, #fff);
+}
+.immersive-milkdown-root {
   min-height: calc(100vh - 300px);
-  padding: 28px 32px 60px;
-  border: 0;
-  outline: none;
-  resize: none;
+}
+.immersive-milkdown-root .milkdown {
+  display: block;
   background: transparent;
+}
+.immersive-milkdown-root .ProseMirror {
+  min-height: calc(100vh - 330px);
+  padding: 34px 44px 80px;
+  outline: none;
   color: var(--theme-elevation-800, #17171c);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 14.5px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  font-size: 16.5px;
   line-height: 1.85;
-  tab-size: 2;
+  word-break: break-word;
+  white-space: pre-wrap;
   box-sizing: border-box;
 }
-.immersive-md-preview-wrap {
-  border-top: 1px solid var(--theme-elevation-100, #e6e6ea);
-  padding: 18px 28px 36px;
+.immersive-milkdown-root .ProseMirror > *:first-child {
+  margin-top: 0;
 }
-.immersive-md-preview-label {
-  margin-bottom: 12px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+.immersive-milkdown-root .ProseMirror > * + * {
+  margin-top: 0.9em;
+}
+.immersive-milkdown-root .ProseMirror h1,
+.immersive-milkdown-root .ProseMirror h2,
+.immersive-milkdown-root .ProseMirror h3,
+.immersive-milkdown-root .ProseMirror h4,
+.immersive-milkdown-root .ProseMirror h5,
+.immersive-milkdown-root .ProseMirror h6 {
+  margin-top: 1.6em;
+  margin-bottom: 0.5em;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--theme-elevation-900, #0d0d12);
+}
+.immersive-milkdown-root .ProseMirror h1 {
+  font-size: 2rem;
+}
+.immersive-milkdown-root .ProseMirror h2 {
+  font-size: 1.55rem;
+}
+.immersive-milkdown-root .ProseMirror h3 {
+  font-size: 1.28rem;
+}
+.immersive-milkdown-root .ProseMirror h4 {
+  font-size: 1.1rem;
+}
+.immersive-milkdown-root .ProseMirror p {
+  margin: 0;
+  color: inherit;
+}
+.immersive-milkdown-root .ProseMirror a {
+  color: var(--theme-success-500, #2563eb);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.immersive-milkdown-root .ProseMirror strong {
+  font-weight: 650;
+}
+.immersive-milkdown-root .ProseMirror ul,
+.immersive-milkdown-root .ProseMirror ol {
+  margin: 0.6em 0;
+  padding-left: 1.5rem;
+}
+.immersive-milkdown-root .ProseMirror ul {
+  list-style: disc;
+}
+.immersive-milkdown-root .ProseMirror ol {
+  list-style: decimal;
+}
+.immersive-milkdown-root .ProseMirror li + li {
+  margin-top: 0.25em;
+}
+.immersive-milkdown-root .ProseMirror li > p {
+  margin: 0;
+}
+.immersive-milkdown-root .ProseMirror blockquote {
+  margin: 1em 0;
+  border-left: 3px solid var(--theme-elevation-300, #b8b8c0);
+  padding: 0.2rem 0 0.2rem 1rem;
+  color: var(--theme-elevation-600, #5f5f6a);
+}
+.immersive-milkdown-root .ProseMirror code {
+  border: 1px solid var(--theme-elevation-150, #d8d8de);
+  border-radius: 0.35rem;
+  background: rgba(127, 127, 127, 0.12);
+  padding: 0.1rem 0.35rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+.immersive-milkdown-root .ProseMirror pre {
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  background: #17171c;
+  padding: 0.95rem 1.1rem;
+  color: #f7f7f5;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  line-height: 1.65;
+}
+.immersive-milkdown-root .ProseMirror pre code {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.immersive-milkdown-root .ProseMirror img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+}
+.immersive-milkdown-root .ProseMirror figure.article-figure {
+  margin: 1.4em 0;
+  padding: 14px;
+  border: 1px solid var(--theme-elevation-150, #d8d8de);
+  border-radius: 10px;
+  background: var(--theme-elevation-50, #f6f6f8);
+  cursor: default;
+}
+.immersive-milkdown-root .ProseMirror figure.article-figure img {
+  display: block;
+  width: 100%;
+  border-radius: 0.5rem;
+}
+.immersive-milkdown-root .ProseMirror figure.article-figure figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--theme-elevation-600, #5f5f6a);
+}
+.immersive-milkdown-root .ProseMirror figure.article-figure .figure-credit {
   color: var(--theme-elevation-500, #7a7a86);
+}
+.immersive-milkdown-root .ProseMirror figure.article-figure.ProseMirror-selectednode {
+  outline: 2px solid var(--theme-success-500, #2563eb);
+  outline-offset: 2px;
+}
+.immersive-milkdown-root .ProseMirror .immersive-raw-svg {
+  margin: 1.2em 0;
+  padding: 14px;
+  border: 1px solid var(--theme-elevation-150, #d8d8de);
+  border-radius: 10px;
+  background: var(--theme-elevation-0, #fff);
+  overflow-x: auto;
+  cursor: default;
+}
+.immersive-milkdown-root .ProseMirror .immersive-raw-svg svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.immersive-milkdown-root .ProseMirror .immersive-raw-svg.ProseMirror-selectednode {
+  outline: 2px solid var(--theme-success-500, #2563eb);
+  outline-offset: 2px;
+}
+.immersive-milkdown-root .ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 0.94em;
+  table-layout: fixed;
+}
+.immersive-milkdown-root .ProseMirror th,
+.immersive-milkdown-root .ProseMirror td {
+  border: 1px solid var(--theme-elevation-150, #d8d8de);
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  vertical-align: top;
+}
+.immersive-milkdown-root .ProseMirror th {
+  background: var(--theme-elevation-50, #f6f6f8);
+  font-weight: 600;
+}
+.immersive-milkdown-root .ProseMirror th p,
+.immersive-milkdown-root .ProseMirror td p {
+  margin: 0;
+}
+.immersive-milkdown-root .ProseMirror hr {
+  border: 0;
+  border-top: 1px solid var(--theme-elevation-150, #d8d8de);
+  margin: 1.6rem 0;
+}
+.immersive-milkdown-root .ProseMirror ::selection {
+  background: rgba(47, 125, 109, 0.22);
+}
+.immersive-milkdown-root .ProseMirror > p:only-child:has(> br.ProseMirror-trailingBreak)::before {
+  content: '开始写作，支持标题、列表、引用、代码块、表格、链接、图片，输入 Markdown 语法会自动排版…';
+  color: var(--theme-elevation-400, #9a9aa6);
+  pointer-events: none;
+}
+.immersive-md-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 14, 18, 0.55);
+  backdrop-filter: blur(3px);
+}
+.immersive-md-preview-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  max-height: 100%;
+  border-radius: 14px;
+  border: 1px solid var(--theme-elevation-150, #d8d8de);
+  background: var(--theme-elevation-0, #fff);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+.immersive-md-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--theme-elevation-100, #e6e6ea);
+}
+.immersive-md-preview-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.immersive-md-preview-head strong {
+  font-size: 15px;
+  color: var(--theme-elevation-800, #17171c);
+}
+.immersive-md-preview-head span {
+  font-size: 12px;
+  color: var(--theme-elevation-500, #7a7a86);
+}
+.immersive-md-preview-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 28px 36px 48px;
+}
+.immersive-md-preview {
+  color: var(--theme-elevation-800, #17171c);
+  font-size: 15px;
+  line-height: 1.8;
+}
+.immersive-md-preview > * + * {
+  margin-top: 1rem;
 }
 .immersive-md-preview {
   color: var(--theme-elevation-800, #17171c);
@@ -1196,13 +1425,22 @@ body.immersive-writing-open {
     border-radius: 10px 10px 0 0;
     padding: 8px 10px;
   }
-  .immersive-markdown-textarea {
-    padding: 18px 16px 44px;
-    font-size: 14px;
-    min-height: calc(100vh - 320px);
+  .immersive-milkdown-root .ProseMirror {
+    padding: 20px 16px 48px;
+    font-size: 15.5px;
+    min-height: calc(100vh - 340px);
   }
-  .immersive-md-preview-wrap {
-    padding: 16px 16px 32px;
+  .immersive-md-preview-overlay {
+    padding: 0;
+  }
+  .immersive-md-preview-dialog {
+    width: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    border: 0;
+  }
+  .immersive-md-preview-body {
+    padding: 18px 16px 36px;
   }
   .immersive-lexical {
     padding: 14px 14px 36px;

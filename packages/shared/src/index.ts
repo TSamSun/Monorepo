@@ -27,6 +27,19 @@ export type ContentStatus = 'draft' | 'published'
 export type ContentFormat = 'lexical' | 'markdown'
 
 export { renderMarkdown } from './markdown'
+export {
+  buildFigureHtml,
+  cleanFigcaptionHtml,
+  cleanFigureCredit,
+  cleanFigureText,
+  decodeFigureEntities,
+  escapeFigureHtml,
+  formatFigureCredit,
+  parseFigureHtml,
+  stripFigureHtmlTags,
+  type CleanFigureTextOptions,
+  type FigureParts,
+} from './figure'
 
 export interface SeoFields {
   metaTitle?: string | null

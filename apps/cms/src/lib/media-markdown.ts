@@ -1,3 +1,5 @@
+import { buildFigureHtml } from '@site/shared'
+
 export function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
@@ -19,18 +21,5 @@ export function buildMarkdownFigure(input: {
   if (!caption && !credit) {
     return `![${alt.replace(/[\[\]]/g, '')}](${input.url})`
   }
-  const captionHtml = [
-    caption ? escapeHtml(caption) : '',
-    credit ? `<span class="figure-credit">图源：${escapeHtml(credit)}</span>` : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
-  return [
-    '<figure class="article-figure">',
-    `  <img src="${escapeHtml(input.url)}" alt="${escapeHtml(alt)}" loading="lazy" />`,
-    captionHtml ? `  <figcaption>${captionHtml}</figcaption>` : '',
-    '</figure>',
-  ]
-    .filter(Boolean)
-    .join('\n')
+  return buildFigureHtml({ url: input.url, alt, caption, credit })
 }

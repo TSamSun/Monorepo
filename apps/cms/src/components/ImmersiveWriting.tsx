@@ -742,7 +742,11 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
               </div>
             </div>
             {format === 'markdown' ? (
-              <ImmersiveMarkdownEditor />
+              initializing ? (
+                <div className="immersive-loading">正在加载 Markdown 编辑器…</div>
+              ) : (
+                <ImmersiveMarkdownEditor />
+              )
             ) : (
               <div className="immersive-lexical">
                 <RenderLexical

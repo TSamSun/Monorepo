@@ -1,6 +1,8 @@
 import { marked } from 'marked'
 import sanitizeHtml from 'sanitize-html'
 
+import { cleanFigcaptionHtml } from './figure'
+
 const SVG_TAGS = [
   'svg',
   'g',
@@ -230,5 +232,5 @@ export function renderMarkdown(markdown: string | null | undefined): string {
     gfm: true,
     breaks: false,
   }) as string
-  return sanitizeHtml(rawHtml, SANITIZE_OPTIONS)
+  return cleanFigcaptionHtml(sanitizeHtml(rawHtml, SANITIZE_OPTIONS))
 }
