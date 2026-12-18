@@ -12,6 +12,7 @@ import { Media } from './collections/Media'
 import { Posts } from './collections/Posts'
 import { Products } from './collections/Products'
 import { Users } from './collections/Users'
+import { aiMetadataEndpoints } from './endpoints/ai-metadata'
 import { mediaToolsEndpoints } from './endpoints/media-tools'
 import { SiteSettings } from './globals/SiteSettings'
 import { getCosStorageConfig } from './lib/media-config'
@@ -93,6 +94,7 @@ export default buildConfig({
     .filter(Boolean),
   endpoints: [
     ...mediaToolsEndpoints,
+    ...aiMetadataEndpoints,
     {
       path: '/health',
       method: 'get',
