@@ -1260,7 +1260,8 @@ body {
 }
 
 /* 文章图片 / 内联 SVG / 封面图灯箱 */
-html.image-lightbox-open {
+html.image-lightbox-open,
+html.image-lightbox-open body {
   overflow: hidden;
 }
 .article-body img[data-image-trigger],
