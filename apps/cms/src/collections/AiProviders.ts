@@ -54,7 +54,11 @@ const preserveKey: CollectionBeforeChangeHook = async ({
   if (inputKey) {
     apiKeyEncrypted = encryptSecret(inputKey)
     apiKeyLast4 = getSecretLast4(inputKey)
-  } else if (typeof next.apiKeyEncrypted === 'string' && next.apiKeyEncrypted && !original) {
+  } else if (
+    typeof next.apiKeyEncrypted === 'string' &&
+    next.apiKeyEncrypted &&
+    (!original || original.id === undefined)
+  ) {
     // 允许初始化脚本直接写入密文
     apiKeyEncrypted = next.apiKeyEncrypted
     apiKeyLast4 =

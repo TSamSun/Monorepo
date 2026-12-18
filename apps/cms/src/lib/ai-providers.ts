@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import type { Payload } from 'payload'
 
-import { decryptSecret, encryptSecret, getSecretLast4 } from './ai-provider-crypto'
+import { decryptSecret } from './ai-provider-crypto'
 
 export type AiProviderType = 'openai-compatible' | 'anthropic' | 'napkin'
 export type AiCapability = 'text' | 'figure'
@@ -439,14 +439,13 @@ export async function testProviderConnection(
     } catch {
       models = []
     }
-    const modelHint =
-      provider.model && models.length > 0
+    const modelHint = provider.model
+      ? models.length > 0
         ? models.includes(provider.model)
           ? `，模型 ${provider.model} 可用`
-          : `，已连接（返回 ${models.length} 个模型，未在列表中找到 ${provider.model}）`
-        : provider.model
-          ? `，已连接（模型 ${provider.model}）`
-          : ''
+          : `，模型 ${provider.model}（服务返回 ${models.length} 个模型）`
+        : `，模型 ${provider.model}`
+      : ''
     return {
       ok: true,
       status: modelsResponse.status,
@@ -541,6 +540,61 @@ export function providerFromInput(input: {
   }
 }
 
+
+/**
+ * 将 env 中的 DeepSeek / Napkin 配置同步为供应商记录（用于迁移或修复已有记录缺失密钥的情况）。
+ * 只填充缺失密钥/缺失记录，不覆盖用户已保存的默认开关与排序。
+ */
+export async function syncAiProvidersFromEnv(payload: Payload): Promise<void> {
+  const existing = await listProviderRecords(payload)
+  const envProviders = getEnvProviders().filter((provider) => provider.source !== 'mock')
+  for (const provider of envProviders) {
+    try {
+      const matched = existing.find(
+        (record) => record.name === provider.name && normalizeProviderType(record.type) === provider.type,
+      )
+      if (!matched) {
+        await payload.create({
+          collection: PROVIDER_COLLECTION as never,
+          data: {
+            name: provider.name,
+            type: provider.type,
+            baseUrl: provider.baseUrl,
+            model: provider.model,
+            apiKeyInput: provider.apiKey,
+            capabilities: provider.capabilities,
+            enabled: true,
+            defaultText: provider.defaultText,
+            defaultFigure: provider.defaultFigure,
+            sortOrder: provider.sortOrder,
+          } as never,
+          overrideAccess: true,
+          context: { skipProviderDefaultSync: true },
+        })
+        continue
+      }
+      const resolved = recordToResolvedProvider(matched)
+      if (!resolved.apiKey && provider.apiKey) {
+        await payload.update({
+          collection: PROVIDER_COLLECTION as never,
+          id: matched.id,
+          data: {
+            apiKeyInput: provider.apiKey,
+            baseUrl: resolved.baseUrl || provider.baseUrl,
+            model: resolved.model || provider.model,
+            capabilities:
+              resolved.capabilities.length > 0 ? resolved.capabilities : provider.capabilities,
+          } as never,
+          overrideAccess: true,
+          context: { skipProviderDefaultSync: true },
+        })
+      }
+    } catch (error) {
+      payload.logger?.error?.({ err: error, msg: '同步 AI 供应商 env 配置失败' })
+    }
+  }
+}
+
 /**
  * 首次启动时把 env 中已有 DeepSeek / Napkin 配置迁移为供应商记录；
  * 仅在集合为空时初始化，后续以数据库记录为准，env 仍作为兜底保留。
@@ -552,7 +606,7 @@ export async function ensureAiProvidersFromEnv(payload: Payload): Promise<void> 
   if (envProviders.length === 0) return
   for (const provider of envProviders) {
     try {
-      const encrypted = provider.apiKey ? encryptSecret(provider.apiKey) : ''
+      // 通过 apiKeyInput 明文入口写入，由 beforeChange 钩子统一加密并只保留后 4 位掩码
       await payload.create({
         collection: PROVIDER_COLLECTION as never,
         data: {
@@ -560,8 +614,7 @@ export async function ensureAiProvidersFromEnv(payload: Payload): Promise<void> 
           type: provider.type,
           baseUrl: provider.baseUrl,
           model: provider.model,
-          apiKeyEncrypted: encrypted,
-          apiKeyLast4: getSecretLast4(provider.apiKey),
+          apiKeyInput: provider.apiKey,
           capabilities: provider.capabilities,
           enabled: true,
           defaultText: provider.defaultText,
