@@ -27,7 +27,6 @@ import { ImmersiveMarkdownEditor } from './ImmersiveMarkdownEditor'
 import { ImmersiveMetadataDrawer } from './ImmersiveMetadataDrawer'
 
 const REOPEN_FLAG = 'immersive-writing:reopen-after-create'
-const DEFAULT_EDIT_PARAM = 'defaultEdit'
 
 type FormFieldsLike = Record<string, { value?: unknown } | undefined> | undefined
 
@@ -87,26 +86,6 @@ function isPostEditRoute(): boolean {
   const pathname = window.location.pathname.replace(/\/+$/, '')
   if (/\/versions(\/|$)/.test(pathname)) return false
   return /\/collections\/posts\/(create|[^/]+)$/.test(pathname)
-}
-
-function hasDefaultEditParam(): boolean {
-  if (typeof window === 'undefined') return false
-  try {
-    return new URLSearchParams(window.location.search).get(DEFAULT_EDIT_PARAM) === '1'
-  } catch {
-    return false
-  }
-}
-
-function markDefaultEditParam(): void {
-  if (typeof window === 'undefined') return
-  try {
-    const url = new URL(window.location.href)
-    url.searchParams.set(DEFAULT_EDIT_PARAM, '1')
-    window.history.replaceState(window.history.state, '', url.toString())
-  } catch {
-    // 忽略 history 不可用
-  }
 }
 
 /**
@@ -177,9 +156,22 @@ export const ImmersiveWritingLauncher: React.FC = () => {
     } catch {
       // 忽略 sessionStorage 不可用
     }
-    // 新建/编辑文章默认直接进入沉浸写作；通过「更多 → 默认编辑」写入 ?defaultEdit=1 后保留旧编辑页
-    if (!shouldOpen && isPostEditRoute() && !hasDefaultEditParam()) {
+    // 新建/编辑文章始终进入沉浸写作；旧 ?defaultEdit=1 URL 自动清理参数并进入沉浸写作，不再展示旧编辑页
+    if (isPostEditRoute()) {
       shouldOpen = true
+      try {
+        const url = new URL(window.location.href)
+        if (url.searchParams.has('defaultEdit')) {
+          url.searchParams.delete('defaultEdit')
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `${url.pathname}${url.search}${url.hash}`,
+          )
+        }
+      } catch {
+        // 忽略 history 不可用
+      }
     }
     if (shouldOpen) setOpen(true)
   }, [])
@@ -205,22 +197,18 @@ export const ImmersiveWritingLauncher: React.FC = () => {
       {open &&
         typeof document !== 'undefined' &&
         createPortal(
-          <ImmersiveWritingOverlay onClose={() => setOpen(false)} />,
+          <ImmersiveWritingOverlay />,
           document.body,
         )}
     </>
   )
 }
 
-interface ImmersiveWritingOverlayProps {
-  onClose: () => void
-}
-
-const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClose }) => {
+const ImmersiveWritingOverlay: React.FC = () => {
   const { id, collectionSlug, hasPublishedDoc } = useDocumentInfo()
   const { config } = useConfig()
   const { submit } = useForm()
-  const [fields, dispatchFields] = useAllFormFields()
+  const [fields] = useAllFormFields()
   const contentFormatField = useField<string>({ path: 'contentFormat' })
   const titleField = useField<string>({ path: 'title' })
   const slugField = useField<string>({ path: 'slug' })
@@ -234,7 +222,6 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
   const postId = id
 
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const [moreOpen, setMoreOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
@@ -298,17 +285,6 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
     slugValueRef.current = slugValue
     bodyTextRef.current = bodyText
   }, [fields, titleValue, slugValue, bodyText])
-
-  useEffect(() => {
-    if (!moreOpen) return
-    const close = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null
-      if (target && target.closest && target.closest('.immersive-more')) return
-      setMoreOpen(false)
-    }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [moreOpen])
 
   useEffect(() => {
     postIdRef.current = postId
@@ -537,40 +513,22 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
     }
   }
 
-  const closeOverlay = () => {
-    if (format === 'lexical') {
-      // 同步隐藏的默认 Lexical 编辑器初始值，避免关闭后仍显示旧内容
-      const currentContent = fields?.content?.value ?? null
-      dispatchFields({ type: 'UPDATE', path: 'content', initialValue: currentContent })
-    }
-    onClose()
-  }
-
-  const handleClose = () => {
+  const handleBackToList = async () => {
     if (savingRef.current) {
       setNotice('正在保存，请稍候…')
       return
     }
-    if (modified) {
-      const confirmed = window.confirm('有未保存的更改，确定返回默认编辑页吗？')
-      if (!confirmed) return
+    // 有未保存更改时先自动保存草稿，等待表单同步完成，避免浏览器离开确认弹窗，再直接回到文章列表
+    if (modified && !initializing) {
+      await performSave('draft', { auto: true })
+      const startedAt = Date.now()
+      while (Date.now() - startedAt < 1500) {
+        const label = document.querySelector('.immersive-save-state')?.textContent || ''
+        if (!label.includes('未保存') && !label.includes('保存中')) break
+        await new Promise((resolve) => window.setTimeout(resolve, 50))
+      }
     }
-    markDefaultEditParam()
-    closeOverlay()
-  }
-
-  const switchToDefaultEdit = () => {
-    if (savingRef.current) {
-      setNotice('正在保存，请稍候…')
-      return
-    }
-    if (modified) {
-      const confirmed = window.confirm('有未保存的更改，确定返回默认编辑页吗？')
-      if (!confirmed) return
-    }
-    setMoreOpen(false)
-    markDefaultEditParam()
-    closeOverlay()
+    window.location.href = '/admin/collections/posts'
   }
 
   const saveStateLabel = useMemo(() => {
@@ -592,41 +550,12 @@ const ImmersiveWritingOverlay: React.FC<ImmersiveWritingOverlayProps> = ({ onClo
           <button
             type="button"
             className="immersive-btn is-ghost"
-            onClick={handleClose}
-            title="返回默认编辑页"
+            onClick={handleBackToList}
+            title="返回文章列表"
           >
             ← 返回
           </button>
           <span className="immersive-topbar__title">沉浸写作</span>
-          <div className="immersive-more">
-            <button
-              type="button"
-              className="immersive-btn is-ghost"
-              onClick={() => setMoreOpen((value) => !value)}
-              aria-expanded={moreOpen}
-              aria-haspopup="menu"
-            >
-              更多 ▾
-            </button>
-            {moreOpen && (
-              <div className="immersive-more__menu" role="menu" aria-label="更多操作">
-                <button type="button" role="menuitem" onClick={switchToDefaultEdit}>
-                  默认编辑
-                  <small>返回旧版 Payload 编辑页</small>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    window.location.href = `/admin/collections/posts`
-                  }}
-                >
-                  返回文章列表
-                  <small>不保存并离开当前文章</small>
-                </button>
-              </div>
-            )}
-          </div>
         </div>
 
         <div className="immersive-topbar__center">

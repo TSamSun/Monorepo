@@ -100,12 +100,12 @@ pnpm --filter @site/cms migrate
 
 ## 沉浸写作与 AI 元数据
 
-- **入口**：保留默认文章编辑页，顶部文档控制区新增「沉浸写作」按钮；打开全屏写作页，关闭后回到默认编辑页。
+- **入口**：文章新建/编辑路由默认直接进入沉浸写作全屏页；顶部「返回」直接回到文章列表 `/admin/collections/posts`。
 - **全屏写作页**：
   - 顶部栏：返回、正文格式切换（Lexical / Markdown）、状态（草稿 / 已发布）、字数、保存状态、保存草稿、预览、发布、元数据抽屉开关。
   - 正文画布：居中约 840px 宽；Markdown 模式提供格式工具栏、插入图片、SVG 转 PNG、服务端清洗后的 Markdown 预览；Lexical 模式复用原有 Lexical 编辑器与固定工具栏（含媒体库图片按钮）。
   - 自动保存：停止输入约 2.5 秒后自动保存草稿；支持 `Ctrl/Cmd + S` 保存草稿；新建文章可直接写标题或正文，缺失标题/Slug 时自动补默认值并创建草稿。
-  - 默认入口：`/admin/collections/posts/create` 与 `/admin/collections/posts/:id` 默认直接进入沉浸写作；顶部「更多 → 默认编辑」可回到旧版 Payload 编辑页（`?defaultEdit=1`）。
+  - 默认入口：`/admin/collections/posts/create` 与 `/admin/collections/posts/:id` 默认直接进入沉浸写作；不提供旧版默认编辑页入口，旧 `?defaultEdit=1` 参数会自动清理并进入沉浸写作。
   - 右侧可折叠抽屉：标题、Slug、摘要、标签、封面（可手动填 URL 或从媒体库选择）、发布时间、正文格式、SEO（metaTitle / metaDescription / OG 图片 / noindex）；移动端自动变为底部面板。
   - 复用现有草稿预览令牌（`/api/preview-token`）、媒体库、SVG 转 PNG 与社交渠道，不改变 Lexical / Markdown 双格式与前台渲染逻辑。
 - **AI 生成元数据**：
