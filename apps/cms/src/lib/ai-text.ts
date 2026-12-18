@@ -28,6 +28,17 @@ export interface GenerateAiMetadataResult {
   }
 }
 
+export interface GenerateAiFigureSvgResult {
+  svg: string
+  alt: string
+  caption: string
+  provider: {
+    id: string
+    model: string
+    mock: boolean
+  }
+}
+
 export interface AiTextStatus {
   configured: boolean
   provider: 'openai-compatible' | 'mock' | 'none'
@@ -52,6 +63,8 @@ export class AiTextError extends Error {
 const DEFAULT_TIMEOUT_MS = 30_000
 const MAX_PROMPT_TEXT = 16_000
 const MAX_CONTENT_JSON = 600_000
+const MAX_SELECTION_TEXT = 4_000
+const MAX_FIGURE_CONTEXT = 6_000
 
 function parseTimeoutMs(): number {
   const raw = Number(process.env.AI_TEXT_TIMEOUT_MS)
@@ -300,12 +313,101 @@ function extractJsonObject(content: string): unknown {
   }
 }
 
-function createOpenAiCompatibleProvider(config: {
+interface OpenAiCompatibleConfig {
   baseUrl: string
   apiKey: string
   model: string
   timeoutMs: number
-}): AiTextProvider {
+}
+
+function getOpenAiCompatibleConfig(status: AiTextStatus): OpenAiCompatibleConfig {
+  return {
+    baseUrl: (process.env.AI_TEXT_BASE_URL || '').trim(),
+    apiKey: (process.env.AI_TEXT_API_KEY || '').trim(),
+    model: status.model || '',
+    timeoutMs: status.timeoutMs,
+  }
+}
+
+async function requestChatCompletion(
+  config: OpenAiCompatibleConfig,
+  input: {
+    systemPrompt: string
+    userPrompt: string
+    temperature: number
+    maxTokens?: number
+  },
+): Promise<string> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), config.timeoutMs)
+  let response: Response
+  try {
+    const body: Record<string, unknown> = {
+      model: config.model,
+      temperature: input.temperature,
+      stream: false,
+      messages: [
+        { role: 'system', content: input.systemPrompt },
+        { role: 'user', content: input.userPrompt },
+      ],
+    }
+    if (typeof input.maxTokens === 'number' && input.maxTokens > 0) {
+      body.max_tokens = input.maxTokens
+    }
+    response = await fetch(buildChatEndpoint(config.baseUrl), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.apiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    })
+  } catch (error) {
+    if (
+      controller.signal.aborted ||
+      (error instanceof Error && error.name === 'AbortError')
+    ) {
+      throw new AiTextError('AI 文本服务请求超时，请稍后重试', 504, 'AI_TEXT_TIMEOUT')
+    }
+    throw new AiTextError(
+      '无法连接 AI 文本服务，请检查 AI_TEXT_BASE_URL 或网络配置',
+      502,
+      'AI_TEXT_UPSTREAM_ERROR',
+    )
+  } finally {
+    clearTimeout(timer)
+  }
+
+  if (!response.ok) {
+    let detail = ''
+    try {
+      detail = (await response.text()).slice(0, 500)
+    } catch {
+      // 忽略响应体读取错误
+    }
+    console.error('[ai-text] upstream error', response.status, detail)
+    throw new AiTextError(
+      `AI 文本服务返回错误（HTTP ${response.status}）`,
+      502,
+      'AI_TEXT_UPSTREAM_ERROR',
+    )
+  }
+
+  let payload: unknown
+  try {
+    payload = (await response.json()) as unknown
+  } catch {
+    throw new AiTextError('AI 文本服务返回了无法解析的响应', 502, 'AI_TEXT_INVALID_RESPONSE')
+  }
+  const messageContent = extractMessageContent(payload)
+  if (!messageContent.trim()) {
+    throw new AiTextError('AI 文本服务未返回有效内容', 502, 'AI_TEXT_INVALID_RESPONSE')
+  }
+  return messageContent
+}
+
+function createOpenAiCompatibleProvider(config: OpenAiCompatibleConfig): AiTextProvider {
   return {
     id: 'openai-compatible',
     model: config.model,
@@ -333,68 +435,11 @@ function createOpenAiCompatibleProvider(config: {
         text.slice(0, MAX_PROMPT_TEXT),
       ].join('\n')
 
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), config.timeoutMs)
-      let response: Response
-      try {
-        response = await fetch(buildChatEndpoint(config.baseUrl), {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${config.apiKey}`,
-          },
-          body: JSON.stringify({
-            model: config.model,
-            temperature: 0.4,
-            stream: false,
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: userPrompt },
-            ],
-          }),
-          signal: controller.signal,
-        })
-      } catch (error) {
-        if (
-          controller.signal.aborted ||
-          (error instanceof Error && error.name === 'AbortError')
-        ) {
-          throw new AiTextError('AI 文本服务请求超时，请稍后重试', 504, 'AI_TEXT_TIMEOUT')
-        }
-        throw new AiTextError(
-          '无法连接 AI 文本服务，请检查 AI_TEXT_BASE_URL 或网络配置',
-          502,
-          'AI_TEXT_UPSTREAM_ERROR',
-        )
-      } finally {
-        clearTimeout(timer)
-      }
-
-      if (!response.ok) {
-        let detail = ''
-        try {
-          detail = (await response.text()).slice(0, 500)
-        } catch {
-          // 忽略响应体读取错误
-        }
-        console.error('[ai-text] upstream error', response.status, detail)
-        throw new AiTextError(
-          `AI 文本服务返回错误（HTTP ${response.status}）`,
-          502,
-          'AI_TEXT_UPSTREAM_ERROR',
-        )
-      }
-
-      let payload: unknown
-      try {
-        payload = (await response.json()) as unknown
-      } catch {
-        throw new AiTextError('AI 文本服务返回了无法解析的响应', 502, 'AI_TEXT_INVALID_RESPONSE')
-      }
-      const messageContent = extractMessageContent(payload)
-      if (!messageContent.trim()) {
-        throw new AiTextError('AI 文本服务未返回有效内容', 502, 'AI_TEXT_INVALID_RESPONSE')
-      }
+      const messageContent = await requestChatCompletion(config, {
+        systemPrompt,
+        userPrompt,
+        temperature: 0.4,
+      })
       return normalizeAiMetadataPayload(extractJsonObject(messageContent))
     },
   }
@@ -413,13 +458,147 @@ function getProvider(): { provider: AiTextProvider; status: AiTextStatus } {
     return { provider: mockProvider, status }
   }
   return {
-    provider: createOpenAiCompatibleProvider({
-      baseUrl: (process.env.AI_TEXT_BASE_URL || '').trim(),
-      apiKey: (process.env.AI_TEXT_API_KEY || '').trim(),
-      model: status.model || '',
-      timeoutMs: status.timeoutMs,
-    }),
+    provider: createOpenAiCompatibleProvider(getOpenAiCompatibleConfig(status)),
     status,
+  }
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;')
+}
+
+function extractSvgDocument(content: string): string {
+  let text = content.trim()
+  const fenced = text.match(/```(?:svg|xml)?\s*([\s\S]*?)```/i)
+  if (fenced?.[1]) text = fenced[1].trim()
+  const startMatch = /<svg\b/i.exec(text)
+  const end = text.toLowerCase().lastIndexOf('</svg>')
+  if (!startMatch || end === -1 || end < startMatch.index) {
+    throw new AiTextError('AI 返回内容不是有效的 SVG 文档', 502, 'AI_TEXT_INVALID_SVG')
+  }
+  const svg = text.slice(startMatch.index, end + '</svg>'.length).trim()
+  const openTag = /^<svg\b[^>]*>/i.exec(svg)
+  if (!openTag) {
+    throw new AiTextError('AI 返回的 SVG 根标签格式不正确', 502, 'AI_TEXT_INVALID_SVG')
+  }
+  if (!/\bviewBox\s*=/i.test(openTag[0])) {
+    throw new AiTextError('AI 返回的 SVG 缺少 viewBox', 502, 'AI_TEXT_INVALID_SVG')
+  }
+  return svg
+}
+
+function buildFigureTextDefaults(
+  text: string,
+  title?: string,
+): { alt: string; caption: string } {
+  const compact = text.replace(/\s+/g, ' ').trim()
+  const sentence = firstSentence(compact) || compact
+  const altSource = title?.trim() || sentence || '文章配图'
+  const alt = `AI 配图：${altSource}`.slice(0, 120)
+  const caption = sentence.slice(0, 120)
+  return { alt, caption }
+}
+
+function buildMockFigureSvg(text: string, title?: string): string {
+  const compact = text.replace(/\s+/g, ' ').trim()
+  const label = (title?.trim() || firstSentence(compact) || 'AI 配图').slice(0, 18)
+  const subtitle = (firstSentence(compact) || compact || 'Mock 演示配图').slice(0, 36)
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">',
+    '  <defs>',
+    '    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">',
+    '      <stop offset="0%" stop-color="#0f2e2a" />',
+    '      <stop offset="100%" stop-color="#1f5b50" />',
+    '    </linearGradient>',
+    '  </defs>',
+    '  <rect width="1200" height="675" fill="url(#bg)" />',
+    '  <circle cx="1010" cy="140" r="190" fill="#2f7d6d" opacity="0.35" />',
+    '  <circle cx="160" cy="600" r="220" fill="#d98b4f" opacity="0.16" />',
+    '  <rect x="80" y="80" width="1040" height="515" rx="28" fill="#f5f2ea" opacity="0.08" stroke="#8fd3c2" stroke-width="2" />',
+    `  <text x="130" y="250" fill="#f5f2ea" font-family="sans-serif" font-size="48" font-weight="700">${escapeXml(label)}</text>`,
+    `  <text x="130" y="330" fill="#bfe5da" font-family="sans-serif" font-size="28">${escapeXml(subtitle)}</text>`,
+    '  <rect x="130" y="430" width="220" height="14" rx="7" fill="#8fd3c2" />',
+    '  <rect x="130" y="468" width="150" height="14" rx="7" fill="#8fd3c2" opacity="0.6" />',
+    '  <text x="130" y="545" fill="#f5f2ea" opacity="0.7" font-family="sans-serif" font-size="20">AICOGLAB · Mock 演示</text>',
+    '</svg>',
+  ].join('\n')
+}
+
+const FIGURE_SYSTEM_PROMPT = [
+  '你是 AICOGLAB 个人站的文章配图设计师。请根据用户选中的文章文字，设计一张适合直接嵌入文章正文的 SVG 概念图/信息图。',
+  '只输出一个完整、严格合法的 SVG 文档，从 <svg ...> 开始到 </svg> 结束；不要输出 Markdown 代码块、XML 声明、注释或任何解释文字。',
+  '',
+  '必须遵守：',
+  '1. 画布优先使用 16:9，根元素必须带 viewBox，推荐 viewBox="0 0 1200 675"；也可以使用 4:3 的 viewBox="0 0 1200 900"。',
+  '2. 中文标签简洁清晰，每个标签尽量不超过 8 个汉字；文字不要重叠或被裁切，字号不小于 22。',
+  '3. 视觉风格现代、克制、有编辑感，配色与 AICOGLAB 一致（深墨绿 #0f2e2a、青绿 #2f7d6d、米白 #f5f2ea、暖橙点缀 #d98b4f 等），保证文字与背景对比度。',
+  '4. 只使用以下安全元素：svg、g、defs、title、desc、path、rect、circle、ellipse、line、polyline、polygon、text、tspan、linearGradient、radialGradient、stop、clipPath、mask、pattern。',
+  '5. 严禁：script、style 标签、foreignObject、image、a、iframe、事件属性（on*）、DOCTYPE/ENTITY、外部链接、外部字体、@import、data: URL、http(s):// 或 // 引用；不要使用 style 属性，改用 fill/stroke/font-size/font-weight 等表现属性。',
+  '6. 文字使用 font-family="sans-serif"，只使用中文与必要数字/英文；所有图形和文字必须位于 viewBox 内并留出边距。',
+  '7. SVG 代码尽量精简（建议 15-50 个元素），确保 XML 合法、标签闭合、属性使用双引号。',
+].join('\n')
+
+export async function generateAiFigureSvg(input: {
+  text: string
+  title?: string
+  context?: string
+}): Promise<GenerateAiFigureSvgResult> {
+  const rawText = typeof input.text === 'string' ? input.text.replace(/\r\n/g, '\n').trim() : ''
+  if (countVisibleCharacters(rawText) === 0) {
+    throw new AiTextError('请先选中要生成配图的文字', 400, 'EMPTY_SELECTION')
+  }
+  const text = rawText.slice(0, MAX_SELECTION_TEXT)
+  const title = typeof input.title === 'string' ? input.title.trim().slice(0, 200) : ''
+  const context =
+    typeof input.context === 'string' ? input.context.trim().slice(0, MAX_FIGURE_CONTEXT) : ''
+  const defaults = buildFigureTextDefaults(text, title || undefined)
+
+  const status = getAiTextStatus()
+  if (!status.configured) {
+    throw new AiTextError(
+      `AI 文本服务未配置，请设置 ${status.missingEnv.join(' / ')}`,
+      503,
+      'AI_TEXT_NOT_CONFIGURED',
+    )
+  }
+
+  if (status.provider === 'mock') {
+    return {
+      svg: buildMockFigureSvg(text, title || undefined),
+      ...defaults,
+      provider: { id: 'mock', model: 'mock-text-v1', mock: true },
+    }
+  }
+
+  const userPrompt = [
+    title ? `文章标题：${title}` : '文章标题：未填写',
+    '选中文字：',
+    text,
+    context && context !== text ? `\n上下文（仅用于理解，不要逐字照搬）：\n${context}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+
+  const messageContent = await requestChatCompletion(getOpenAiCompatibleConfig(status), {
+    systemPrompt: FIGURE_SYSTEM_PROMPT,
+    userPrompt,
+    temperature: 0.3,
+    maxTokens: 4096,
+  })
+  const svg = extractSvgDocument(messageContent)
+  return {
+    svg,
+    ...defaults,
+    provider: {
+      id: 'openai-compatible',
+      model: status.model || '',
+      mock: false,
+    },
   }
 }
 

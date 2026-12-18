@@ -1,22 +1,37 @@
 'use client'
 
 import React, { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useField } from '@payloadcms/ui'
 
 import { buildMarkdownFigure } from '../lib/media-markdown'
+import { AiFigureAssistant, type AiFigureSelection } from './AiFigureAssistant'
 import { MediaPicker } from './MediaPicker'
 import type { MediaTab } from './media-types'
 
+interface MarkdownSelectionState {
+  start: number
+  end: number
+  text: string
+  top: number
+  left: number
+}
+
 export const ImmersiveMarkdownEditor: React.FC = () => {
   const { value, setValue } = useField<string>({ path: 'contentMarkdown' })
+  const titleField = useField<string>({ path: 'title' })
   const markdown = typeof value === 'string' ? value : ''
+  const title = typeof titleField.value === 'string' ? titleField.value.trim() : ''
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const selectionRef = useRef<{ start: number; end: number } | null>(null)
+  const figureSelectionRef = useRef<{ start: number; end: number } | null>(null)
   const [pickerTab, setPickerTab] = useState<MediaTab | null>(null)
   const [previewHtml, setPreviewHtml] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [previewLoading, setPreviewLoading] = useState(false)
+  const [selectionState, setSelectionState] = useState<MarkdownSelectionState | null>(null)
+  const [aiFigureSelection, setAiFigureSelection] = useState<AiFigureSelection | null>(null)
 
   const focusSelection = (start: number, end: number) => {
     requestAnimationFrame(() => {
@@ -39,6 +54,69 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
     setValue(`${before}${inserted}${after}`)
     setPickerTab(null)
     focusSelection(before.length + inserted.length, before.length + inserted.length)
+  }
+
+  // AI 配图插入到选区末尾，保留用户选中的原文
+  const insertFigureAfterSelection = (snippet: string) => {
+    const el = textareaRef.current
+    const end = Math.min(
+      figureSelectionRef.current?.end ?? el?.selectionEnd ?? markdown.length,
+      markdown.length,
+    )
+    const before = markdown.slice(0, end)
+    const after = markdown.slice(end)
+    const leading = before && !before.endsWith('\n') ? '\n\n' : ''
+    const trailing = after && !after.startsWith('\n') ? '\n\n' : ''
+    const inserted = `${leading}${snippet}${trailing}`
+    setValue(`${before}${inserted}${after}`)
+    setAiFigureSelection(null)
+    setSelectionState(null)
+    focusSelection(before.length + inserted.length, before.length + inserted.length)
+  }
+
+  const updateSelectionState = (point?: { top: number; left: number }) => {
+    const el = textareaRef.current
+    if (!el) return
+    const start = el.selectionStart ?? 0
+    const end = el.selectionEnd ?? start
+    const text = markdown.slice(start, end).trim()
+    if (!text) {
+      setSelectionState(null)
+      return
+    }
+    const rect = el.getBoundingClientRect()
+    const top = point ? Math.min(Math.max(8, point.top + 12), window.innerHeight - 52) : rect.top + 54
+    const left = point
+      ? Math.min(Math.max(8, point.left), window.innerWidth - 116)
+      : rect.left + 24
+    setSelectionState({ start, end, text, top, left })
+  }
+
+  const openAiFigure = (anchorRect: DOMRect) => {
+    const el = textareaRef.current
+    if (!el) return
+    const start = el.selectionStart ?? 0
+    const end = el.selectionEnd ?? start
+    const selected = markdown.slice(start, end).trim()
+    if (!selected) {
+      setSelectionState(null)
+      return
+    }
+    figureSelectionRef.current = { start, end }
+    const contextStart = Math.max(0, start - 1200)
+    const contextEnd = Math.min(markdown.length, end + 1200)
+    setAiFigureSelection({
+      text: selected,
+      title,
+      context: markdown.slice(contextStart, contextEnd),
+      anchorRect: {
+        top: anchorRect.top,
+        left: anchorRect.left,
+        bottom: anchorRect.bottom,
+        right: anchorRect.right,
+      },
+    })
+    setSelectionState(null)
   }
 
   const openPicker = (tab: MediaTab) => {
@@ -144,6 +222,20 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
           </button>
           <button
             type="button"
+            className="ai-figure-toolbar-trigger"
+            disabled={!selectionState}
+            title={
+              selectionState
+                ? '为选中的文字生成 AI 配图'
+                : '请先在正文中选中一段文字'
+            }
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => openAiFigure(event.currentTarget.getBoundingClientRect())}
+          >
+            AI 配图
+          </button>
+          <button
+            type="button"
             className={previewHtml !== null ? 'is-active' : undefined}
             onClick={handlePreview}
             disabled={previewLoading}
@@ -158,9 +250,58 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
         className="immersive-markdown-textarea"
         value={markdown}
         onChange={(event) => setValue(event.target.value)}
+        onSelect={(event) => {
+          const native = event.nativeEvent as MouseEvent | KeyboardEvent
+          if ('clientX' in native && typeof native.clientX === 'number' && native.clientX > 0) {
+            updateSelectionState({ top: native.clientY, left: native.clientX })
+          } else {
+            updateSelectionState()
+          }
+        }}
+        onMouseUp={(event) =>
+          updateSelectionState({ top: event.clientY, left: event.clientX })
+        }
+        onKeyUp={() => updateSelectionState()}
         spellCheck={false}
         placeholder={'# 标题\n\n开始写作，支持 Markdown 语法。可通过上方工具栏插入图片、SVG 转 PNG 或预览渲染效果。'}
       />
+
+      {selectionState &&
+        !aiFigureSelection &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <button
+            type="button"
+            className="ai-figure-floating-btn"
+            style={{ top: selectionState.top, left: selectionState.left }}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => openAiFigure(event.currentTarget.getBoundingClientRect())}
+          >
+            AI 配图
+          </button>,
+          document.body,
+        )}
+
+      {aiFigureSelection && (
+        <AiFigureAssistant
+          selection={aiFigureSelection}
+          onClose={() => {
+            setAiFigureSelection(null)
+            const range = figureSelectionRef.current
+            if (range) focusSelection(range.start, range.end)
+          }}
+          onInsert={(media, fields) => {
+            insertFigureAfterSelection(
+              buildMarkdownFigure({
+                url: media.url,
+                alt: fields.alt,
+                caption: fields.caption,
+                credit: fields.credit,
+              }),
+            )
+          }}
+        />
+      )}
 
       {previewError && (
         <div className="immersive-alert is-error" role="alert">

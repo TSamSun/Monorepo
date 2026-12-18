@@ -114,6 +114,12 @@ pnpm --filter @site/cms migrate
   - 未配置时按钮显示「未配置」并禁用，不会伪造生成结果；本地联调可设置 `AI_TEXT_PROVIDER=mock` 使用 mock provider（界面显示 Mock 标记，不调用外部 API）。
   - 仅管理员可用接口：`GET /api/ai-metadata/status`、`POST /api/ai-metadata/generate`。
   - 图片 AI 保持原状（仍为 Mock / 待接入），本次未改动。
+- **选中文字 AI 配图**：
+  - 沉浸写作的 Markdown 与 Lexical 编辑器中，选中文字后出现浮动「AI 配图」动作（Lexical 固定工具栏同时提供按钮）；菜单包含可用的「DeepSeek 生成 SVG」和禁用的「Napkin AI（待接入）」。
+  - 服务端接口 `GET /api/ai-figure/status`、`POST /api/ai-figure/generate`（仅管理员），复用 `AI_TEXT_BASE_URL` / `AI_TEXT_API_KEY` / `AI_TEXT_MODEL` 生成 SVG；Prompt 要求 16:9 或 4:3、带 `viewBox`、中文标签简洁、无脚本/外链/外部字体。
+  - 生成后严格走现有 `svgToPng`（SVG 清洗 → 2x PNG）→ 上传 COS；前端先预览，可编辑 alt / caption / credit，确认后插入当前光标位置（保留选中原文）；失败不插入。
+  - CMS 运行时镜像安装 `fonts-noto-cjk`，确保 SVG 中的中文标签转换 PNG 时正常渲染。
+  - Napkin AI 仅保留禁用入口，不读取任何 Napkin key，也不调用 Napkin API。
 
 ### Docker Compose（可选）
 

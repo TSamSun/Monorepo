@@ -23,6 +23,11 @@ ENV DATABASE_URL=$DATABASE_URL
 RUN pnpm --filter @site/cms build
 
 FROM base AS runtime
+# SVG 转 PNG 需要中文字体，否则 AI 生成的 SVG 中文标签会渲染成方块或空白
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends fontconfig fonts-noto-cjk \
+  && fc-cache -f \
+  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
