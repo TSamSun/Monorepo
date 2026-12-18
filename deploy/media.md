@@ -9,13 +9,13 @@
 - 本地开发：未配置 COS 时回退 `apps/cms/media/`（已加入 `.gitignore`）。
 - 生产环境若缺少 COS 凭据：上传会在 `beforeOperation` 阶段明确报错「媒体存储未配置」，不会回退本地磁盘。
 - 媒体 URL 由 `COS_PUBLIC_BASE_URL` 拼接，例如：
-  `https://aicoglab-media-132485453.cos.ap-nanjing.myqcloud.com/media/<random>.jpg`
+  `https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com/media/<random>.jpg`
 - 数据库迁移：`apps/cms/src/migrations/20261218_025305_media_library.ts`，`cms` 容器启动时自动执行 `payload migrate`。
 
 ## 2. 创建腾讯云 COS 桶
 
 1. 登录腾讯云控制台 → **对象存储 COS** → 创建存储桶：
-   - 桶名：`aicoglab-media-132485453`（含 APPID）
+   - 桶名：`aicoglab-cos-media-1324854453`（含 APPID）
    - 地域：`ap-nanjing`（南京）
    - 访问权限：**公有读私有写**
    - 不需要开启静态网站、CDN 或跨域 CORS（图片由服务端上传，浏览器只通过 `<img>` GET 读取；不需要浏览器直传）。
@@ -24,10 +24,10 @@
    - 权限示例：`QcloudCOSDataFullControl` 仅绑定该桶资源，或自定义策略允许 `cos:PutObject`、`cos:GetObject`、`cos:DeleteObject`、`cos:HeadObject`、`cos:ListParts`、`cos:AbortMultipartUpload` 等。
 4. 记录：
    - SecretId / SecretKey
-   - Bucket：`aicoglab-media-132485453`
+   - Bucket：`aicoglab-cos-media-1324854453`
    - Region：`ap-nanjing`
    - Endpoint：`https://cos.ap-nanjing.myqcloud.com`
-   - Public Base URL：`https://aicoglab-media-132485453.cos.ap-nanjing.myqcloud.com`
+   - Public Base URL：`https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com`
 
 > 腾讯云 COS 默认使用虚拟主机风格（`<bucket>.cos.<region>.myqcloud.com`）。仅在使用 MinIO / 本地 S3 mock 等需要路径风格的场景设置 `COS_FORCE_PATH_STYLE=true`。
 
@@ -39,10 +39,10 @@
 # 腾讯云 COS（生产必填）
 COS_SECRET_ID=你的SecretId
 COS_SECRET_KEY=你的SecretKey
-COS_BUCKET=aicoglab-media-132485453
+COS_BUCKET=aicoglab-cos-media-1324854453
 COS_REGION=ap-nanjing
 COS_ENDPOINT=https://cos.ap-nanjing.myqcloud.com
-COS_PUBLIC_BASE_URL=https://aicoglab-media-132485453.cos.ap-nanjing.myqcloud.com
+COS_PUBLIC_BASE_URL=https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com
 # COS_FORCE_PATH_STYLE=false
 
 # 免费图库（可选）
@@ -69,10 +69,10 @@ UNSPLASH_ACCESS_KEY=你的UnsplashAccessKey
 |---|---|
 | `COS_SECRET_ID` | 腾讯云 SecretId |
 | `COS_SECRET_KEY` | 腾讯云 SecretKey |
-| `COS_BUCKET` | `aicoglab-media-132485453` |
+| `COS_BUCKET` | `aicoglab-cos-media-1324854453` |
 | `COS_REGION` | `ap-nanjing` |
 | `COS_ENDPOINT` | `https://cos.ap-nanjing.myqcloud.com` |
-| `COS_PUBLIC_BASE_URL` | `https://aicoglab-media-132485453.cos.ap-nanjing.myqcloud.com` |
+| `COS_PUBLIC_BASE_URL` | `https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com` |
 | `PEXELS_API_KEY` | Pexels API Key（可选） |
 | `UNSPLASH_ACCESS_KEY` | Unsplash Access Key（可选） |
 

@@ -223,8 +223,8 @@ sudo ufw status verbose
 | `POSTGRES_DB` | `site`（可选） |
 | `POSTGRES_USER` | `site`（可选） |
 | `COS_SECRET_ID` / `COS_SECRET_KEY` | 腾讯云 COS 密钥（可选；仅首次生成服务器 `.env` 时写入，详见 [media.md](./media.md)） |
-| `COS_BUCKET` / `COS_REGION` | `aicoglab-media-132485453` / `ap-nanjing`（可选） |
-| `COS_ENDPOINT` / `COS_PUBLIC_BASE_URL` | `https://cos.ap-nanjing.myqcloud.com` / `https://aicoglab-media-132485453.cos.ap-nanjing.myqcloud.com`（可选） |
+| `COS_BUCKET` / `COS_REGION` | `aicoglab-cos-media-1324854453` / `ap-nanjing`（可选） |
+| `COS_ENDPOINT` / `COS_PUBLIC_BASE_URL` | `https://cos.ap-nanjing.myqcloud.com` / `https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com`（可选） |
 | `PEXELS_API_KEY` / `UNSPLASH_ACCESS_KEY` | 免费图库 API Key（可选） |
 
 `GITHUB_TOKEN` 由 GitHub 自动提供，无需配置。
