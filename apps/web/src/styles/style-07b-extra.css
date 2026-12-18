@@ -1603,6 +1603,42 @@ body {
   font-family: var(--font-sans);
 }
 
+/* 文章配图：Markdown figure 与 Lexical upload 节点共用 */
+.article-body .article-figure {
+  margin: 34px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.article-body .article-figure img {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+}
+.article-body .article-figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  margin-top: 10px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.article-body .article-figure .figure-credit {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .02em;
+  color: var(--green);
+}
+
 /* 响应式：按移动端断点调整大标题 */
 @media (max-width: 1120px) {
   .hero h1 {

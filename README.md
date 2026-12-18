@@ -83,8 +83,21 @@ pnpm --filter @site/cms migrate
 - 文章列表 `/blog` 与详情 `/blog/[slug]` 使用 Astro SSR（`prerender = false`），发布后刷新即见，无需重新构建。
 - 草稿预览：后台登录用户在文章编辑页点击预览会获得带签名令牌的 `/blog/preview/<slug>?token=...` 链接；也可调用 `GET /api/preview-token?slug=<slug>`（需后台登录态）。预览页 SSR 且 `noindex`，无令牌返回 401、无效/过期令牌返回 403，不泄露草稿内容。令牌默认 1 小时有效，使用 `PAYLOAD_SECRET` 做 HMAC-SHA256 签名。
 - 产品页 `/products`、`/products/[slug]` 为构建时静态生成（SSG）；构建环境无法访问 CMS 时回退为空列表占位。
-- 媒体/COS 尚未接入：封面、截图、OG 图目前使用 URL 字段，不落本地磁盘。
+- 媒体库与素材工具已接入：Payload `media` 集合、腾讯云 COS（S3 兼容）存储、Pexels/Unsplash 图库、AI 生图 provider 抽象（当前 Mock）、SVG 清洗转 2x PNG，以及 Markdown / Lexical 共用的媒体选择抽屉。详见下文「媒体库与素材工具」与 [deploy/media.md](./deploy/media.md)。封面、截图仍可使用 URL 字段，历史内容不受影响。
 - **Markdown 双格式**：`posts.contentFormat` 支持 `lexical`（默认）/ `markdown`；`contentMarkdown` 仅在 Markdown 格式下生效，已有内容不自动转换。后台提供等宽编辑区与服务端清洗后的预览（`POST /api/markdown-preview`，需登录）；Astro 端 `renderMarkdown` 使用 marked + sanitize-html 白名单清洗（禁用脚本、事件属性与 `javascript:`/`data:` 等危险协议），预览页与详情页共用同一套渲染分支。
+## 媒体库与素材工具
+
+- **存储**：新增 Payload `Media` 集合（`media`，媒体库）。生产环境通过 `@payloadcms/storage-s3` 写入腾讯云 COS（S3 兼容），**不写服务器本地磁盘**；本地开发未配置 COS 时回退到 `apps/cms/media/`（已 gitignore）。生产环境未配置 COS 时上传接口会明确报错，不会静默落盘。
+- **环境变量**：`COS_SECRET_ID`、`COS_SECRET_KEY`、`COS_BUCKET`、`COS_REGION`、`COS_ENDPOINT`、`COS_PUBLIC_BASE_URL`（可选 `COS_FORCE_PATH_STYLE`）；图库 `PEXELS_API_KEY`、`UNSPLASH_ACCESS_KEY`；AI 生图真实厂商尚未接入，当前仅 Mock，无需密钥。密钥只走环境变量，不写入仓库。
+- **管理员素材抽屉**：Markdown 编辑器工具栏新增「插入图片」「SVG 转 PNG」；Lexical 固定工具栏新增「图片」按钮。两者复用同一个 `MediaPicker` 抽屉，标签为 **媒体库 / 图库 / AI 生图 / SVG 转 PNG**，插入后保留 `alt`、`caption`、`credit`。
+- **图库**：Pexels + Unsplash 搜索仅在服务端调用，选中后由服务端按 provider ID 重新获取原图信息并下载原图，保存作者、作者主页、来源页面链接、许可信息到 Media；下载地址严格限制为 Pexels / Unsplash 官方 CDN 域名，禁止客户端传入任意 URL（防 SSRF）。
+- **AI 生图**：`src/lib/ai-image.ts` 定义 provider 抽象，当前提供 Mock 演示与「真实厂商（待接入）」占位；后续接入真实厂商时在服务端实现 `generate()` 并读取服务端密钥。
+- **SVG 转 PNG**：后台支持粘贴 SVG 或上传 `.svg`，服务端使用 `@xmldom/xmldom` 白名单清洗（移除 `script`、`foreignObject`、`on*` 事件、`style`、外部引用等），限制 200KB / 2000 节点 / 64 层 / 50k 文本 / 尺寸，再用 `sharp` 转为 2x PNG 上传媒体库，返回 URL 与 Markdown。
+- **接口（全部需管理员登录）**：`GET /api/media-tools/media`、`POST /api/media-tools/upload`、`DELETE /api/media-tools/media`、`GET /api/media-tools/stock/status`、`GET /api/media-tools/stock/search`、`POST /api/media-tools/stock/import`、`GET /api/media-tools/ai/status`、`POST /api/media-tools/ai/generate`、`POST /api/media-tools/svg-to-png`。Payload `media` 集合写操作仅管理员，读取作为文章公开资源开放。
+- **文章渲染**：Markdown 的 `<figure class="article-figure">` 与 Lexical 的 `upload` 节点均渲染为带说明与署名的图片；`packages/shared` Markdown 清洗白名单已补充 `figure` / `figcaption` / `span`。
+- **数据库迁移**：`apps/cms/src/migrations/20261218_025305_media_library.ts`（`cms` 容器启动时自动执行）。
+- **完整配置、COS 桶创建、密钥、图库 key、故障排查**：见 [deploy/media.md](./deploy/media.md)。
+
 ### Docker Compose（可选）
 
 本地也可以用 Docker 只起 PostgreSQL：
@@ -122,7 +135,7 @@ Nginx 统一入口按路径分流：
 
 - 仅使用 TypeScript；文章类页面后续必须保持 `prerender = false`（SSR），不得改为构建时生成。
 - 密钥只通过环境变量注入；`.env`、`.pgdata/` 已加入 `.gitignore`。
-- 媒体后续统一走腾讯 COS，不落本地磁盘。
+- 媒体统一走腾讯 COS（生产不落本地磁盘）；素材接口仅管理员可用，上传文件名随机化，图库下载做 CDN 白名单校验，SVG 严格清洗。
 - 后台管理员与前台会员分离；会员与 License 两套权益在 M4 分开实现。
 
 ## 品牌规范

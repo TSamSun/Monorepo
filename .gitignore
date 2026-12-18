@@ -16,6 +16,9 @@ coverage/
 # 本地嵌入式 PostgreSQL 数据目录
 .pgdata/
 
+# 本地开发媒体文件（未配置 COS 时的回退目录；生产使用 COS，不写本地磁盘）
+apps/cms/media/
+
 # 部署构建前生成的 CMS 内容快照（产品 SSG / 静态首页使用）
 apps/web/src/data/content.snapshot.json
 

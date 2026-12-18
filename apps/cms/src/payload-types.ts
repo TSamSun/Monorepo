@@ -69,6 +69,7 @@ export interface Config {
   collections: {
     posts: Post;
     products: Product;
+    media: Media;
     users: User;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -79,6 +80,7 @@ export interface Config {
   collectionsSelect: {
     posts: PostsSelect<false> | PostsSelect<true>;
     products: ProductsSelect<false> | ProductsSelect<true>;
+    media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -277,6 +279,51 @@ export interface Product {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * 文章配图与素材。生产环境文件保存在腾讯云 COS；支持后台上传、图库导入、AI 生图（Mock）与 SVG 转 PNG。
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  /**
+   * 用于无障碍与 SEO；插入文章时会一并保留。
+   */
+  alt?: string | null;
+  /**
+   * 显示在图片下方；可留空。
+   */
+  caption?: string | null;
+  /**
+   * 例如摄影师 / 平台名称或「图源：...」，插入文章时会保留。
+   */
+  credit?: string | null;
+  source: 'upload' | 'pexels' | 'unsplash' | 'ai' | 'svg';
+  /**
+   * 图库原图页面或素材来源链接。
+   */
+  sourceUrl?: string | null;
+  author?: string | null;
+  authorUrl?: string | null;
+  /**
+   * 例如 Pexels License / Unsplash License / Mock 演示用途。
+   */
+  license?: string | null;
+  providerId?: string | null;
+  originalName?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
@@ -333,6 +380,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'products';
         value: number | Product;
+      } | null)
+    | ({
+        relationTo: 'media';
+        value: number | Media;
       } | null)
     | ({
         relationTo: 'users';
@@ -448,6 +499,33 @@ export interface ProductsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media_select".
+ */
+export interface MediaSelect<T extends boolean = true> {
+  alt?: T;
+  caption?: T;
+  credit?: T;
+  source?: T;
+  sourceUrl?: T;
+  author?: T;
+  authorUrl?: T;
+  license?: T;
+  providerId?: T;
+  originalName?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
