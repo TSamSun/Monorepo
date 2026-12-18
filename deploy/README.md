@@ -118,6 +118,10 @@ ls -la
 | `POSTGRES_DB` | `site` | 数据库名 |
 | `POSTGRES_USER` | `site` | 数据库用户 |
 | `CMS_IMAGE` / `WEB_IMAGE` | 本地构建 | 指定后使用预构建/远程镜像 |
+| `COS_SECRET_ID` / `COS_SECRET_KEY` | 无 | 腾讯云 COS 密钥（生产媒体库必填，详见 [media.md](./media.md)） |
+| `COS_BUCKET` / `COS_REGION` | 无 | `aicoglab-media-132485453` / `ap-nanjing` |
+| `COS_ENDPOINT` / `COS_PUBLIC_BASE_URL` | 按桶名/地域推导 | COS S3 Endpoint 与公有读访问域名 |
+| `PEXELS_API_KEY` / `UNSPLASH_ACCESS_KEY` | 无 | 免费图库 API Key（可选，仅管理员使用） |
 
 > 非交互环境（如 `ssh host '...'`、CI）不会弹出输入提示，请先手动写好 `deploy/.env` 再执行脚本。
 

@@ -222,6 +222,10 @@ sudo ufw status verbose
 | `HTTP_PORT` | `80`（可选） |
 | `POSTGRES_DB` | `site`（可选） |
 | `POSTGRES_USER` | `site`（可选） |
+| `COS_SECRET_ID` / `COS_SECRET_KEY` | 腾讯云 COS 密钥（可选；仅首次生成服务器 `.env` 时写入，详见 [media.md](./media.md)） |
+| `COS_BUCKET` / `COS_REGION` | `aicoglab-media-132485453` / `ap-nanjing`（可选） |
+| `COS_ENDPOINT` / `COS_PUBLIC_BASE_URL` | `https://cos.ap-nanjing.myqcloud.com` / `https://aicoglab-media-132485453.cos.ap-nanjing.myqcloud.com`（可选） |
+| `PEXELS_API_KEY` / `UNSPLASH_ACCESS_KEY` | 免费图库 API Key（可选） |
 
 `GITHUB_TOKEN` 由 GitHub 自动提供，无需配置。
 
@@ -248,7 +252,7 @@ openssl rand -hex 16   # POSTGRES_PASSWORD
 openssl rand -hex 32   # PAYLOAD_SECRET
 ```
 
-> 生成的密码只保存在终端变量/密码管理器中，不要写入仓库、脚本或文档。首次部署后 `.env` 会保留在服务器，后续流水线不会覆盖；请妥善保存，若之后仅修改 GitHub Secret 不会同步到已有 `.env`。
+> 生成的密码只保存在终端变量/密码管理器中，不要写入仓库、脚本或文档。首次部署后 `.env` 会保留在服务器，后续流水线不会覆盖；请妥善保存，若之后仅修改 GitHub Secret 不会同步到已有 `.env`。媒体库 `COS_*`、图库 key 等变量同理：已有服务器请直接编辑 `/opt/personal-site/deploy/.env` 后重启 `cms` 容器。
 
 ### 5.2 配置方式
 

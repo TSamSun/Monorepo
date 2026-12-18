@@ -72,6 +72,42 @@ function renderNode(node: LexicalNode): string {
     }
     case 'horizontalrule':
       return '<hr />'
+    case 'upload': {
+      const fields = (node.fields ?? {}) as Record<string, unknown>
+      const populated = (node.value && typeof node.value === 'object' ? node.value : {}) as Record<
+        string,
+        unknown
+      >
+      const pick = (key: string): string => {
+        const fromFields = fields[key]
+        if (typeof fromFields === 'string' && fromFields.trim()) return fromFields
+        const fromMedia = populated[key]
+        return typeof fromMedia === 'string' ? fromMedia : ''
+      }
+      const url = pick('url')
+      if (!url) return ''
+      const alt = pick('alt')
+      const caption = pick('caption')
+      const credit = pick('credit') || pick('author')
+      const width = typeof fields.width === 'number' ? fields.width : null
+      const height = typeof fields.height === 'number' ? fields.height : null
+      const dimensionAttrs =
+        width && height ? ` width="${width}" height="${height}"` : ''
+      const captionHtml = [
+        caption ? escapeHtml(caption) : '',
+        credit ? `<span class="figure-credit">图源：${escapeHtml(credit)}</span>` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+      return [
+        '<figure class="article-figure">',
+        `<img src="${escapeAttr(url)}" alt="${escapeAttr(alt)}"${dimensionAttrs} loading="lazy" />`,
+        captionHtml ? `<figcaption>${captionHtml}</figcaption>` : '',
+        '</figure>',
+      ]
+        .filter(Boolean)
+        .join('')
+    }
     case 'code':
       return `<pre><code>${escapeHtml(node.children?.map((child) => child.text ?? '').join('') ?? '')}</code></pre>`
     case 'block': {

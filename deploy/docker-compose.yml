@@ -30,6 +30,19 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-site}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-site}
       CORS_ORIGINS: ${SITE_URL:-http://localhost}
       SITE_URL: ${SITE_URL:-http://localhost:4321}
+      # 媒体库：生产环境必须配置 COS；不挂载本地 media 卷，避免写入服务器本地磁盘
+      COS_SECRET_ID: ${COS_SECRET_ID:-}
+      COS_SECRET_KEY: ${COS_SECRET_KEY:-}
+      COS_BUCKET: ${COS_BUCKET:-}
+      COS_REGION: ${COS_REGION:-}
+      COS_ENDPOINT: ${COS_ENDPOINT:-}
+      COS_PUBLIC_BASE_URL: ${COS_PUBLIC_BASE_URL:-}
+      COS_FORCE_PATH_STYLE: ${COS_FORCE_PATH_STYLE:-false}
+      # 免费图库（管理员专用搜索）
+      PEXELS_API_KEY: ${PEXELS_API_KEY:-}
+      UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
+      # 同源 /admin 部署时媒体 URL 由 COS 公网域名提供；本地开发可设置 CMS_PUBLIC_URL
+      CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:-}
     depends_on:
       postgres:
         condition: service_healthy

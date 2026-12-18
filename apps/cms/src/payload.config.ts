@@ -1,5 +1,6 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { BlocksFeature, CodeBlock, lexicalEditor } from '@payloadcms/richtext-lexical'
+import { BlocksFeature, CodeBlock, FixedToolbarFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
+import { s3Storage } from '@payloadcms/storage-s3'
 import { renderMarkdown, SITE_NAME } from '@site/shared'
 import { config as loadEnv } from 'dotenv'
 import path from 'path'
@@ -7,10 +8,14 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
+import { Media } from './collections/Media'
 import { Posts } from './collections/Posts'
 import { Products } from './collections/Products'
 import { Users } from './collections/Users'
+import { mediaToolsEndpoints } from './endpoints/media-tools'
 import { SiteSettings } from './globals/SiteSettings'
+import { getCosStorageConfig } from './lib/media-config'
+import { MediaPickerFeature } from './lib/media-picker-feature'
 import { signPreviewToken, verifyPreviewToken } from './lib/preview-token'
 
 const filename = fileURLToPath(import.meta.url)
@@ -20,6 +25,45 @@ const dirname = path.dirname(filename)
 loadEnv({ path: path.resolve(dirname, '../../..', '.env') })
 
 const siteUrl = (process.env.SITE_URL || 'http://localhost:4321').replace(/\/$/, '')
+
+const cosConfig = getCosStorageConfig()
+
+const mediaStoragePlugin = cosConfig
+  ? s3Storage({
+      enabled: true,
+      alwaysInsertFields: true,
+      disableLocalStorage: true,
+      collections: {
+        media: {
+          prefix: 'media',
+          generateFileURL: ({ filename, prefix }) => {
+            const segments = [prefix, filename]
+              .filter((part): part is string => Boolean(part))
+              .flatMap((part) => part.split('/'))
+              .filter(Boolean)
+              .map((part) => encodeURIComponent(part))
+            return `${cosConfig.publicBaseUrl}/${segments.join('/')}`
+          },
+        },
+      },
+      bucket: cosConfig.bucket,
+      config: {
+        endpoint: cosConfig.endpoint,
+        region: cosConfig.region,
+        credentials: cosConfig.credentials,
+        forcePathStyle: cosConfig.forcePathStyle,
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
+      },
+    })
+  : s3Storage({
+      // 本地开发未配置 COS 时关闭 S3 适配器，但仍保留统一字段，避免本地/生产 schema 漂移。
+      enabled: false,
+      alwaysInsertFields: true,
+      collections: { media: true },
+      bucket: process.env.COS_BUCKET?.trim() || 'local-media',
+      config: {},
+    })
 
 export default buildConfig({
   admin: {
@@ -31,8 +75,9 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Posts, Products, Users],
+  collections: [Posts, Products, Media, Users],
   globals: [SiteSettings],
+  plugins: [mediaStoragePlugin],
   // 为 M3 多语言预留：内容字段已标记 localized，本轮前端仅使用默认语言 zh
   localization: {
     locales: [
@@ -47,6 +92,7 @@ export default buildConfig({
     .map((origin) => origin.trim())
     .filter(Boolean),
   endpoints: [
+    ...mediaToolsEndpoints,
     {
       path: '/health',
       method: 'get',
@@ -165,6 +211,8 @@ export default buildConfig({
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures,
+      FixedToolbarFeature(),
+      MediaPickerFeature(),
       BlocksFeature({
         blocks: [CodeBlock()],
       }),

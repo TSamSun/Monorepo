@@ -1,8 +1,12 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useField, useFormFields } from '@payloadcms/ui'
 import type { TextareaFieldClientProps } from 'payload'
+
+import { buildMarkdownFigure } from '../lib/media-markdown'
+import { MediaPicker } from './MediaPicker'
+import type { MediaTab } from './media-types'
 
 const PREVIEW_STYLES = `
 .md-preview { color: var(--theme-elevation-800, #17171c); font-size: 15px; line-height: 1.8; }
@@ -59,6 +63,38 @@ export const MarkdownEditor: React.FC<TextareaFieldClientProps> = ({ field, path
   const [previewHtml, setPreviewHtml] = useState<string | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [pickerTab, setPickerTab] = useState<MediaTab | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const selectionRef = useRef<{ start: number; end: number } | null>(null)
+
+  const openPicker = (tab: MediaTab) => {
+    const el = textareaRef.current
+    const start = el?.selectionStart ?? markdown.length
+    const end = el?.selectionEnd ?? start
+    selectionRef.current = { start, end }
+    setPickerTab(tab)
+  }
+
+  const insertAtCursor = (snippet: string) => {
+    const el = textareaRef.current
+    const start = Math.min(selectionRef.current?.start ?? markdown.length, markdown.length)
+    const end = Math.min(selectionRef.current?.end ?? start, markdown.length)
+    const before = markdown.slice(0, start)
+    const after = markdown.slice(end)
+    const leading = before && !before.endsWith('\n') ? '\n\n' : ''
+    const trailing = after && !after.startsWith('\n') ? '\n\n' : ''
+    const inserted = `${leading}${snippet}${trailing}`
+    const next = `${before}${inserted}${after}`
+    setValue(next)
+    setPickerTab(null)
+    const nextPos = before.length + inserted.length
+    requestAnimationFrame(() => {
+      const target = textareaRef.current
+      if (!target) return
+      target.focus()
+      target.setSelectionRange(nextPos, nextPos)
+    })
+  }
 
   const label =
     typeof field?.label === 'string'
@@ -149,7 +185,55 @@ export const MarkdownEditor: React.FC<TextareaFieldClientProps> = ({ field, path
           当前正文格式为 Lexical，此处内容会保存，但不会在预览页或前台渲染；如需生效请将“正文格式”切换为 Markdown。
         </div>
       )}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          marginBottom: 8,
+          flexWrap: 'wrap',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => openPicker('library')}
+          disabled={disabled || Boolean(readOnly)}
+          style={{
+            padding: '6px 12px',
+            borderRadius: 6,
+            border: '1px solid var(--theme-elevation-200, #c8c8d0)',
+            background: 'var(--theme-elevation-50, #f4f4f6)',
+            color: 'var(--theme-elevation-800, #17171c)',
+            cursor: 'pointer',
+            fontSize: 13,
+            fontWeight: 500,
+          }}
+        >
+          插入图片
+        </button>
+        <button
+          type="button"
+          onClick={() => openPicker('svg')}
+          disabled={disabled || Boolean(readOnly)}
+          style={{
+            padding: '6px 12px',
+            borderRadius: 6,
+            border: '1px solid var(--theme-elevation-200, #c8c8d0)',
+            background: 'var(--theme-elevation-50, #f4f4f6)',
+            color: 'var(--theme-elevation-800, #17171c)',
+            cursor: 'pointer',
+            fontSize: 13,
+            fontWeight: 500,
+          }}
+        >
+          SVG 转 PNG
+        </button>
+        <span style={{ fontSize: 12, color: 'var(--theme-elevation-500, #7a7a86)' }}>
+          从媒体库、免费图库、AI 生图或 SVG 转 PNG 选择素材，插入到当前光标位置。
+        </span>
+      </div>
       <textarea
+        ref={textareaRef}
         id={`markdown-${path}`}
         name={path}
         value={markdown}
@@ -265,6 +349,22 @@ export const MarkdownEditor: React.FC<TextareaFieldClientProps> = ({ field, path
             </div>
           )}
         </div>
+      )}
+      {pickerTab && (
+        <MediaPicker
+          initialTab={pickerTab}
+          onClose={() => setPickerTab(null)}
+          onInsert={(media, fields) => {
+            insertAtCursor(
+              buildMarkdownFigure({
+                url: media.url,
+                alt: fields.alt,
+                caption: fields.caption,
+                credit: fields.credit,
+              }),
+            )
+          }}
+        />
       )}
     </div>
   )
