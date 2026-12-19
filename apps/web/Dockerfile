@@ -11,7 +11,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/package.json
 COPY apps/cms/package.json apps/cms/package.json
 COPY packages/shared/package.json packages/shared/package.json
-RUN pnpm install --frozen-lockfile --filter @site/web...
+# 服务器位于国内，使用 npmmirror 镜像加速构建并避免官方源慢速/超时
+RUN npm_config_registry=https://registry.npmmirror.com pnpm install --frozen-lockfile --filter @site/web...
 COPY packages/shared packages/shared
 COPY apps/web apps/web
 RUN pnpm --filter @site/web build
