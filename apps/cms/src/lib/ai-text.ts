@@ -34,10 +34,29 @@ export interface AiProviderSummary {
   mock: boolean
 }
 
+export interface AiMetadataProgress {
+  stage: 'done'
+  completed: number
+  total: number
+  segments: number
+  chunked: boolean
+}
+
 export interface GenerateAiMetadataResult {
   fields: AiMetadataFields
   firstImage: ContentImageCandidate | null
   provider: AiProviderSummary
+  segments: number
+  progress: AiMetadataProgress
+  meta: {
+    extractedChars: number
+    units: number
+    budgetUnits: number
+    chunked: boolean
+    segments: number
+    summaryRounds: number
+    summaryCalls: number
+  }
 }
 
 export interface GenerateAiFigureSvgResult {
@@ -72,10 +91,152 @@ export class AiTextError extends Error {
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000
-const MAX_PROMPT_TEXT = 16_000
-const MAX_CONTENT_JSON = 600_000
+const DEFAULT_MODEL_BUDGET_UNITS = 16_000
+const DEFAULT_CHUNK_UNITS = 6_000
+const MAX_SUMMARY_CHARS = 1_200
+const MAX_REDUCE_ROUNDS = 4
 const MAX_SELECTION_TEXT = 4_000
 const MAX_FIGURE_CONTEXT = 6_000
+
+function charUnits(char: string): number {
+  const code = char.codePointAt(0) ?? 0
+  if (
+    (code >= 0x2e80 && code <= 0x9fff) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xff00 && code <= 0xffef)
+  ) {
+    return 1
+  }
+  if (/\s/.test(char)) return 0
+  return 0.35
+}
+
+/** 按中文字符当量估算文本长度，用于判断模型输入预算。 */
+export function estimateChineseUnits(text: string): number {
+  let units = 0
+  for (const char of text) {
+    units += charUnits(char)
+  }
+  return Math.ceil(units)
+}
+
+export function getModelBudgetUnits(provider: Pick<ResolvedAiProvider, 'model'>): number {
+  const raw = Number(
+    process.env.AI_TEXT_MODEL_BUDGET_UNITS || process.env.AI_TEXT_INPUT_BUDGET_UNITS,
+  )
+  if (Number.isFinite(raw) && raw > 0) {
+    return Math.min(200_000, Math.max(1_000, Math.round(raw)))
+  }
+  const model = (provider.model || '').toLowerCase()
+  if (
+    model.includes('deepseek') ||
+    model.includes('gpt-4') ||
+    model.includes('gpt-5') ||
+    model.includes('claude') ||
+    model.includes('qwen') ||
+    model.includes('glm') ||
+    model.includes('kimi') ||
+    model.includes('moonshot')
+  ) {
+    return DEFAULT_MODEL_BUDGET_UNITS
+  }
+  return Math.min(DEFAULT_MODEL_BUDGET_UNITS, 12_000)
+}
+
+function hardSliceByUnits(text: string, maxUnits: number): string[] {
+  const parts: string[] = []
+  let current = ''
+  let units = 0
+  for (const char of text) {
+    const weight = charUnits(char)
+    if (current && units + weight > maxUnits) {
+      parts.push(current)
+      current = ''
+      units = 0
+    }
+    current += char
+    units += weight
+  }
+  if (current) parts.push(current)
+  return parts
+}
+
+function splitOversizedBlock(block: string, maxUnits: number): string[] {
+  if (estimateChineseUnits(block) <= maxUnits) return [block]
+  const sentences = block.split(/(?<=[。！？!?；;.\n])\s*/).filter((item) => item.trim())
+  const parts: string[] = []
+  let buffer = ''
+  for (const sentence of sentences) {
+    if (estimateChineseUnits(sentence) > maxUnits) {
+      if (buffer.trim()) {
+        parts.push(buffer.trim())
+        buffer = ''
+      }
+      parts.push(...hardSliceByUnits(sentence, maxUnits))
+      continue
+    }
+    const candidate = buffer ? `${buffer} ${sentence}` : sentence
+    if (estimateChineseUnits(candidate) > maxUnits) {
+      if (buffer.trim()) parts.push(buffer.trim())
+      buffer = sentence
+    } else {
+      buffer = candidate
+    }
+  }
+  if (buffer.trim()) parts.push(buffer.trim())
+  return parts
+}
+
+export function splitTextIntoChunks(text: string, maxUnits: number): string[] {
+  const normalized = text.replace(/\r\n?/g, '\n').trim()
+  if (!normalized) return []
+  if (estimateChineseUnits(normalized) <= maxUnits) return [normalized]
+
+  const pieces: string[] = []
+  for (const paragraph of normalized.split(/\n{2,}/)) {
+    const trimmed = paragraph.trim()
+    if (!trimmed) continue
+    if (estimateChineseUnits(trimmed) <= maxUnits) {
+      pieces.push(trimmed)
+      continue
+    }
+    for (const line of trimmed.split(/\n+/)) {
+      const lineTrimmed = line.trim()
+      if (!lineTrimmed) continue
+      pieces.push(...splitOversizedBlock(lineTrimmed, maxUnits))
+    }
+  }
+
+  const chunks: string[] = []
+  let current = ''
+  let currentUnits = 0
+  for (const piece of pieces) {
+    const pieceUnits = estimateChineseUnits(piece)
+    if (current && currentUnits + pieceUnits > maxUnits) {
+      chunks.push(current)
+      current = piece
+      currentUnits = pieceUnits
+    } else {
+      current = current ? `${current}\n\n${piece}` : piece
+      currentUnits = currentUnits ? currentUnits + pieceUnits : pieceUnits
+    }
+  }
+  if (current) chunks.push(current)
+  return chunks
+}
+
+function truncateToUnits(text: string, maxUnits: number): string {
+  if (estimateChineseUnits(text) <= maxUnits) return text
+  let result = ''
+  let units = 0
+  for (const char of text) {
+    const weight = charUnits(char)
+    if (units + weight > maxUnits) break
+    result += char
+    units += weight
+  }
+  return result.trim()
+}
 
 function parseTimeoutMs(): number {
   const raw = Number(process.env.AI_TEXT_TIMEOUT_MS)
@@ -132,20 +293,13 @@ export function extractArticleContent(input: {
     if (typeof input.content !== 'string') {
       throw new AiTextError('Markdown 正文必须是字符串', 400, 'INVALID_CONTENT')
     }
-    if (input.content.length > 200_000) {
-      throw new AiTextError('正文内容过大（最多 200,000 字符）', 413, 'CONTENT_TOO_LARGE')
-    }
     return extractMarkdownArticle(input.content)
   }
   if (input.format === 'lexical') {
-    let serialized = ''
     try {
-      serialized = JSON.stringify(input.content ?? null)
+      JSON.stringify(input.content ?? null)
     } catch {
       throw new AiTextError('Lexical 正文无法序列化', 400, 'INVALID_CONTENT')
-    }
-    if (serialized.length > MAX_CONTENT_JSON) {
-      throw new AiTextError('正文内容过大，无法生成元数据', 413, 'CONTENT_TOO_LARGE')
     }
     return extractLexicalArticle(input.content)
   }
@@ -238,6 +392,12 @@ interface AiTextProvider {
   type: string
   model: string
   mock: boolean
+  summarize(input: {
+    text: string
+    index: number
+    total: number
+    title?: string
+  }): Promise<string>
   generate(input: {
     text: string
     title?: string
@@ -252,6 +412,11 @@ function createMockProvider(provider: ResolvedAiProvider): AiTextProvider {
     type: provider.type,
     model: provider.model || 'mock-text-v1',
     mock: true,
+    async summarize({ text }) {
+      const plain = text.replace(/\s+/g, ' ').trim()
+      const sentence = firstSentence(plain)
+      return (sentence || plain).slice(0, 300)
+    },
     async generate({ text, title }) {
       const plain = text.replace(/\s+/g, ' ').trim()
       const sentence = firstSentence(plain)
@@ -396,16 +561,41 @@ async function requestChatCompletion(
   if (!response.ok) {
     let detail = ''
     try {
-      detail = (await response.text()).slice(0, 500)
+      detail = await response.text()
     } catch {
       // 忽略响应体读取错误
     }
-    console.error('[ai-text] upstream error', config.name, response.status, detail)
+    const safeDetail = config.apiKey ? detail.split(config.apiKey).join('***') : detail
+    console.error(
+      '[ai-text] upstream error',
+      config.name,
+      response.status,
+      safeDetail.slice(0, 500),
+    )
     if (response.status === 401 || response.status === 403) {
       throw new AiTextError(
         `AI 服务「${config.name}」鉴权失败（HTTP ${response.status}），请检查 API Key`,
         502,
         'AI_TEXT_AUTH_FAILED',
+      )
+    }
+    if (response.status === 429) {
+      throw new AiTextError(
+        `AI 服务「${config.name}」请求限流（HTTP 429），请稍后重试`,
+        429,
+        'AI_TEXT_RATE_LIMITED',
+      )
+    }
+    if (
+      response.status === 413 ||
+      /context[_\s-]*(length|limit|window)|maximum context|max(imum)?[_\s-]*tokens|too many tokens|token limit|input length|prompt is too long|content too large/i.test(
+        detail,
+      )
+    ) {
+      throw new AiTextError(
+        `AI 服务「${config.name}」上下文超限，请缩短正文或更换更大上下文的模型`,
+        413,
+        'AI_TEXT_CONTEXT_LIMIT',
       )
     }
     throw new AiTextError(
@@ -428,6 +618,12 @@ async function requestChatCompletion(
   return messageContent
 }
 
+const SUMMARY_SYSTEM_PROMPT = [
+  '你是 AICOGLAB 个人站的文章编辑助手。请把用户给出的文章片段压缩为简洁的中文摘要。',
+  '要求：保留关键事实、观点、步骤、数据和术语；不要编造；不要输出 Markdown 标题、列表标记或任何解释文字。',
+  '只输出摘要正文，不超过 300 字。',
+].join('\n')
+
 function createOpenAiCompatibleProvider(
   config: OpenAiCompatibleConfig,
   provider: ResolvedAiProvider,
@@ -438,6 +634,27 @@ function createOpenAiCompatibleProvider(
     type: provider.type,
     model: config.model,
     mock: false,
+    async summarize({ text, index, total, title }) {
+      const userPrompt = [
+        title?.trim() ? `文章标题：${title.trim().slice(0, 200)}` : '',
+        `片段：${index}/${total}`,
+        '片段内容：',
+        text,
+      ]
+        .filter(Boolean)
+        .join('\n')
+      const content = await requestChatCompletion(config, {
+        systemPrompt: SUMMARY_SYSTEM_PROMPT,
+        userPrompt,
+        temperature: 0.2,
+        maxTokens: 800,
+      })
+      const summary = content.trim().slice(0, MAX_SUMMARY_CHARS)
+      if (!summary) {
+        throw new AiTextError('AI 文本服务未返回有效摘要', 502, 'AI_TEXT_INVALID_RESPONSE')
+      }
+      return summary
+    },
     async generate({ text, title, format }) {
       const systemPrompt = [
         '你是 AICOGLAB 个人站的文章编辑助手。请根据用户提供的文章正文生成发布元数据。',
@@ -458,7 +675,7 @@ function createOpenAiCompatibleProvider(
         title?.trim() ? `现有标题：${title.trim().slice(0, 200)}` : '现有标题：未填写',
         `正文格式：${format === 'markdown' ? 'Markdown' : 'Lexical 富文本（已转为纯文本）'}`,
         '正文内容：',
-        text.slice(0, MAX_PROMPT_TEXT),
+        text,
       ].join('\n')
 
       const messageContent = await requestChatCompletion(config, {
@@ -646,15 +863,82 @@ export async function generateAiMetadata(input: {
 }): Promise<GenerateAiMetadataResult> {
   const extracted = extractArticleContent(input)
   if (countVisibleCharacters(extracted.text) === 0) {
-    throw new AiTextError('正文为空，无法生成元数据', 400, 'EMPTY_CONTENT')
+    throw new AiTextError(
+      '正文为空，未提取到可用于生成元数据的文字（图片、代码块、HTML 等不会计入）',
+      400,
+      'EMPTY_CONTENT',
+    )
   }
+  const title = typeof input.title === 'string' ? input.title : undefined
   const provider = await getTextProvider(input.payload, input.providerId)
+  const budgetUnits = getModelBudgetUnits(provider)
+  const extractedUnits = estimateChineseUnits(extracted.text)
+  const chunked = extractedUnits > budgetUnits
+  let promptText = extracted.text
+  let segments = 1
+  let summaryRounds = 0
+  let summaryCalls = 0
+
+  if (chunked) {
+    const chunkUnits = Math.max(
+      200,
+      Math.min(DEFAULT_CHUNK_UNITS, Math.floor(budgetUnits * 0.45)),
+    )
+    const chunks = splitTextIntoChunks(extracted.text, chunkUnits)
+    segments = chunks.length
+    const summaries: string[] = []
+    for (let index = 0; index < chunks.length; index += 1) {
+      const summary = await provider.summarize({
+        text: chunks[index],
+        index: index + 1,
+        total: chunks.length,
+        title,
+      })
+      summaryCalls += 1
+      summaries.push(summary)
+      input.payload.logger?.info?.(
+        `[ai-metadata] 分段摘要 ${index + 1}/${chunks.length}（共 ${segments} 段）`,
+      )
+    }
+    summaryRounds = 1
+    let combined = summaries.join('\n\n').trim()
+    while (estimateChineseUnits(combined) > budgetUnits && summaryRounds < MAX_REDUCE_ROUNDS) {
+      const nextChunks = splitTextIntoChunks(combined, chunkUnits)
+      if (nextChunks.length <= 1) {
+        combined = await provider.summarize({
+          text: nextChunks[0] || combined,
+          index: 1,
+          total: 1,
+          title,
+        })
+        summaryCalls += 1
+        summaryRounds += 1
+        break
+      }
+      const nextSummaries: string[] = []
+      for (let index = 0; index < nextChunks.length; index += 1) {
+        const summary = await provider.summarize({
+          text: nextChunks[index],
+          index: index + 1,
+          total: nextChunks.length,
+          title,
+        })
+        summaryCalls += 1
+        nextSummaries.push(summary)
+      }
+      combined = nextSummaries.join('\n\n').trim()
+      summaryRounds += 1
+    }
+    promptText = truncateToUnits(combined, budgetUnits)
+  }
+
   const fields = await provider.generate({
-    text: extracted.text,
-    title: typeof input.title === 'string' ? input.title : undefined,
+    text: promptText,
+    title,
     format: input.format,
   })
   const normalized = normalizeAiMetadataPayload(fields)
+  const totalSteps = summaryCalls + 1
   return {
     fields: normalized,
     firstImage: extracted.firstImage,
@@ -664,6 +948,23 @@ export async function generateAiMetadata(input: {
       type: provider.type,
       model: provider.model,
       mock: provider.mock,
+    },
+    segments,
+    progress: {
+      stage: 'done',
+      completed: totalSteps,
+      total: totalSteps,
+      segments,
+      chunked,
+    },
+    meta: {
+      extractedChars: countVisibleCharacters(extracted.text),
+      units: extractedUnits,
+      budgetUnits,
+      chunked,
+      segments,
+      summaryRounds,
+      summaryCalls,
     },
   }
 }

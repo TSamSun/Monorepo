@@ -173,6 +173,9 @@ const aiMetadataGenerate: Endpoint = {
           coverAlt: cover.coverAlt,
         },
         provider: result.provider,
+        segments: result.segments,
+        progress: result.progress,
+        meta: result.meta,
       })
     } catch (error) {
       return errorResponse(error, req)

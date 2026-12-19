@@ -53,6 +53,23 @@ interface AiSuggestionResponse {
 interface AiGenerateResponse {
   suggestion: AiSuggestionResponse
   provider: { id: string; name?: string; type?: string; model: string; mock: boolean }
+  segments?: number
+  progress?: {
+    stage: string
+    completed: number
+    total: number
+    segments: number
+    chunked: boolean
+  }
+  meta?: {
+    extractedChars: number
+    units: number
+    budgetUnits: number
+    chunked: boolean
+    segments: number
+    summaryRounds: number
+    summaryCalls: number
+  }
 }
 
 type AiFieldKey = 'title' | 'slug' | 'excerpt' | 'tags' | 'metaTitle' | 'metaDescription' | 'cover'
@@ -275,6 +292,12 @@ export const ImmersiveMetadataDrawer: React.FC<ImmersiveMetadataDrawerProps> = (
       }
       setAiDraft(draft)
       setAiProvider(parsed.provider ?? null)
+      const segments = parsed.meta?.segments ?? parsed.segments ?? 1
+      if (parsed.meta?.chunked || segments > 1) {
+        setAiNotice(
+          `正文较长，已按 ${segments} 段摘要（${parsed.meta?.summaryCalls ?? segments} 次分段调用）后生成元数据。`,
+        )
+      }
       setAiSelected({
         title: !asText(titleField.value).trim() && Boolean(draft.title),
         slug: !asText(slugField.value).trim() && Boolean(draft.slug),

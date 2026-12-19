@@ -67,22 +67,102 @@ function decodeHtmlEntities(value: string): string {
     .replaceAll('&gt;', '>')
 }
 
+const MAX_CODE_FENCE_CHARS = 500
+const MAX_URL_LENGTH = 200
+
+function stripLargeCodeFences(source: string): string {
+  const lines = source.split('\n')
+  const output: string[] = []
+  let fence: { marker: string; length: number; buffer: string[] } | null = null
+  for (const line of lines) {
+    if (!fence) {
+      const open = line.match(/^\s{0,3}(`{3,}|~{3,})(.*)$/)
+      if (open) {
+        fence = { marker: open[1][0], length: open[1].length, buffer: [line] }
+      } else {
+        output.push(line)
+      }
+      continue
+    }
+    fence.buffer.push(line)
+    const close = line.match(/^\s{0,3}(`{3,}|~{3,})\s*$/)
+    if (close && close[1][0] === fence.marker && close[1].length >= fence.length) {
+      const inner = fence.buffer.slice(1, -1).join('\n')
+      if (inner.length <= MAX_CODE_FENCE_CHARS) output.push(inner)
+      else output.push('')
+      fence = null
+    }
+  }
+  if (fence) {
+    const inner = fence.buffer.slice(1).join('\n')
+    if (inner.length <= MAX_CODE_FENCE_CHARS) output.push(inner)
+  }
+  return output.join('\n')
+}
+
+function removeDataImageUris(source: string): string {
+  return source
+    .replace(/data:image\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+/gi, ' ')
+    .replace(/data:image\/[^\s)"'<>]+/gi, ' ')
+}
+
+function stripHtmlNoise(source: string): string {
+  return source
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<img\b[^>]*>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+}
+
+function stripLongUrls(source: string): string {
+  return source.replace(/https?:\/\/[^\s<>"')）】]+/gi, (match) =>
+    match.length > MAX_URL_LENGTH ? ' ' : match,
+  )
+}
+
+function collapsePlainText(source: string): string {
+  return source
+    .replace(/\u00a0/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+/** 提取适合送进 AI 的纯文本，清理图片数据、HTML、超长 URL 与超大代码块。 */
+export function sanitizePlainText(source: string): string {
+  let text = source.replace(/\r\n?/g, '\n')
+  text = removeDataImageUris(text)
+  text = stripHtmlNoise(text)
+  text = stripLongUrls(text)
+  text = decodeHtmlEntities(text)
+  return collapsePlainText(text)
+}
+
 function markdownToPlainText(markdown: string): string {
-  return markdown
-    .replace(/```[\w-]*\n?/g, '\n')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/`([^`]*)`/g, '$1')
+  let text = markdown.replace(/\r\n?/g, '\n')
+  text = stripLargeCodeFences(text)
+  text = removeDataImageUris(text)
+  text = stripHtmlNoise(text)
+  text = text
+    .replace(/!\[([^\]]*)\]\((?:[^()\\]|\\.|\([^)]*\))*\)/g, '$1')
+    .replace(/!\[([^\]]*)\]\[[^\]]*\]/g, '$1')
+    .replace(/^\s*\[[^\]]+\]:\s*\S+.*$/gm, '')
+    .replace(/\[([^\]]*)\]\((?:[^()\\]|\\.|\([^)]*\))*\)/g, '$1')
+    .replace(/\[([^\]]*)\]\[[^\]]*\]/g, '$1')
+  text = stripLongUrls(text)
+  text = text
+    .replace(/`([^`\n]*)`/g, '$1')
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
     .replace(/^\s{0,3}>\s?/gm, '')
     .replace(/^\s{0,3}[-*+]\s+/gm, '')
-    .replace(/^\s{0,3}\d+\.\s+/gm, '')
+    .replace(/^\s{0,3}\d+[.)]\s+/gm, '')
+    .replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, ' ')
+    .replace(/\|/g, ' ')
     .replace(/[*_~]{1,3}/g, '')
     .replace(/^\s*([-*_]\s*){3,}$/gm, '')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
+  text = decodeHtmlEntities(text)
+  return collapsePlainText(text)
 }
 
 export function extractMarkdownArticle(markdown: string): ExtractedArticleContent {
@@ -211,12 +291,7 @@ export function extractLexicalArticle(value: unknown): ExtractedArticleContent {
       : record
   const state = { parts: [] as string[], images: [] as ContentImageCandidate[] }
   walkLexicalNode(root, state)
-  const text = state.parts
-    .join('')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
+  const text = sanitizePlainText(state.parts.join(''))
   return {
     text,
     firstImage: state.images.find((item) => Boolean(item.url)) ?? state.images[0] ?? null,
