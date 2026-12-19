@@ -407,7 +407,7 @@ async function fetchAllowedImage(urlString: string, provider: StockProviderId): 
         redirect: 'manual',
         cache: 'no-store',
         headers: { Accept: 'image/*' },
-        signal: AbortSignal.timeout(25_000),
+        signal: AbortSignal.timeout(90_000),
       })
     } catch {
       throw new StockProviderError('下载原图失败，请稍后重试', 502, 'DOWNLOAD_FAILED')
@@ -565,7 +565,18 @@ export async function importStockImage(args: {
     )
     meta = normalizeUnsplashPhoto(data)
     const record = asRecord(data)
-    originalUrl = asString(asRecord(record.urls).raw) || asString(asRecord(record.urls).full)
+    const rawUrl = asString(asRecord(record.urls).raw) || asString(asRecord(record.urls).full)
+    // Unsplash 原图 raw 可达数 MB，按博客展示需求请求 1280px JPEG，避免跨境下载超时
+    try {
+      const sized = new URL(rawUrl)
+      if (!sized.searchParams.has('w')) sized.searchParams.set('w', '1280')
+      if (!sized.searchParams.has('q')) sized.searchParams.set('q', '80')
+      if (!sized.searchParams.has('fm')) sized.searchParams.set('fm', 'jpg')
+      if (!sized.searchParams.has('fit')) sized.searchParams.set('fit', 'max')
+      originalUrl = sized.toString()
+    } catch {
+      originalUrl = rawUrl
+    }
     unsplashDownloadLocation = asString(asRecord(record.links).download_location)
   }
 

@@ -83,7 +83,7 @@ PIXABAY_API_KEY=你的PixabayKey
 ## 5. 图库 API Key
 
 - **Pexels**：在 <https://www.pexels.com/api/> 注册应用获取 API Key，配置 `PEXELS_API_KEY`。搜索接口服务端调用 `https://api.pexels.com/v1/search`，导入时按图片 ID 重新获取原图地址。
-- **Unsplash**：在 <https://unsplash.com/developers> 创建应用获取 Access Key，配置 `UNSPLASH_ACCESS_KEY`（兼容 `UNSPLASH_API_KEY`）。搜索接口服务端调用 `https://api.unsplash.com/search/photos`，导入时调用 `https://api.unsplash.com/photos/:id` 获取原图信息，并按 API 规范触发 `links.download_location` 标记下载；保存 `author`、`authorUsername`、`authorUrl`（profile）、`sourceUrl`、`license`（Unsplash License）与 `providerId`。
+- **Unsplash**：在 <https://unsplash.com/developers> 创建应用获取 Access Key，配置 `UNSPLASH_ACCESS_KEY`（兼容 `UNSPLASH_API_KEY`）。搜索接口服务端调用 `https://api.unsplash.com/search/photos`，导入时调用 `https://api.unsplash.com/photos/:id` 获取原图信息，并按 API 规范触发 `links.download_location` 标记下载；下载原图时按博客展示需求请求 `w=1280&q=80&fm=jpg&fit=max` 的 JPEG（避免跨境下载数 MB 原图超时），仍受 15MB 上限与图片类型/尺寸校验约束；保存 `author`、`authorUsername`、`authorUrl`（profile）、`sourceUrl`、`license`（Unsplash License）与 `providerId`。
 - **Pixabay**：在 <https://pixabay.com/api/docs/> 获取 API Key，配置 `PIXABAY_API_KEY`。搜索接口服务端调用 `https://pixabay.com/api/?key=...&q=...&image_type=photo&per_page=12&safesearch=true&lang=zh`；导入时按图片 ID 获取 `largeImageURL` 或 `fullHDURL`，下载后上传 COS；保存 `author`（user）、`authorUrl`、`sourceUrl`（pageURL）、`license`（Pixabay Content License）与 `providerId`。
 - 未配置时，后台「图库」标签状态行分别显示 Pexels / Unsplash / Pixabay「已配置 / 待配置」，搜索返回 503 和明确的缺失环境变量名；不会影响其他标签使用。
 - 导入原图时服务端只允许下载 Pexels / Unsplash / Pixabay 官方域名（`images.pexels.com`、`images.unsplash.com`、`plus.unsplash.com`、`cdn.pixabay.com`、`pixabay.com/get/`）的 HTTPS 地址，拒绝任意 URL 与不安全重定向（防 SSRF），并限制单图 15MB、图片类型与尺寸。
