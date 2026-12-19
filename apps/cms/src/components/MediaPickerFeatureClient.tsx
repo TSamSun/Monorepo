@@ -474,6 +474,9 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
         onBulletList={() => toggleList('bullet')}
         onOrderedList={() => toggleList('number')}
         onInsertImage={() => setPickerTab('library')}
+        onImportMarkdown={() => {
+          window.dispatchEvent(new Event('immersive:open-import-markdown'))
+        }}
         onInsertSvg={() => setPickerTab('svg')}
         tableDisabledHint="Lexical 暂不支持表格"
         onAiFigure={(rect) => openAssistant(rect)}

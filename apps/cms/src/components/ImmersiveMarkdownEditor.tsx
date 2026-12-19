@@ -630,6 +630,9 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
         onBulletList={handleBulletList}
         onOrderedList={handleOrderedList}
         onInsertImage={() => openPicker('library')}
+        onImportMarkdown={() => {
+          window.dispatchEvent(new Event('immersive:open-import-markdown'))
+        }}
         onInsertSvg={() => openPicker('svg')}
         onInsertTable={handleInsertTable}
         onAiFigure={(rect) => openAiFigure(rect)}

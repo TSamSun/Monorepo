@@ -23,6 +23,8 @@ import {
   isValidSlugValue,
   normalizeSlug,
 } from '../lib/content-text'
+import { lexicalToMarkdown } from '../lib/lexical-to-markdown'
+import { ImportMarkdownDialog } from './ImportMarkdownDialog'
 import { ImmersiveMarkdownEditor } from './ImmersiveMarkdownEditor'
 import { ImmersiveMetadataDrawer } from './ImmersiveMetadataDrawer'
 
@@ -210,6 +212,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
   const { submit } = useForm()
   const [fields] = useAllFormFields()
   const contentFormatField = useField<string>({ path: 'contentFormat' })
+  const contentMarkdownField = useField<string>({ path: 'contentMarkdown' })
   const titleField = useField<string>({ path: 'title' })
   const slugField = useField<string>({ path: 'slug' })
   const modified = useFormModified()
@@ -222,6 +225,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
   const postId = id
 
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
@@ -259,6 +263,45 @@ const ImmersiveWritingOverlay: React.FC = () => {
   }, [format, markdownValue, lexicalValue])
 
   const wordCount = useMemo(() => countVisibleCharacters(bodyText), [bodyText])
+
+  const contentMarkdownValue = useMemo(() => {
+    if (typeof fields?.contentMarkdown?.value === 'string') return fields.contentMarkdown.value
+    return typeof contentMarkdownField.value === 'string' ? contentMarkdownField.value : ''
+  }, [fields, contentMarkdownField.value])
+
+  const importExistingMarkdown = useMemo(() => {
+    if (format === 'markdown') return contentMarkdownValue
+    if (contentMarkdownValue.trim()) return contentMarkdownValue
+    return lexicalToMarkdown(lexicalValue)
+  }, [format, contentMarkdownValue, lexicalValue])
+
+  const importHasExisting = useMemo(() => {
+    if (format === 'markdown') return contentMarkdownValue.trim().length > 0
+    return (
+      countVisibleCharacters(extractLexicalArticle(lexicalValue).text) > 0 ||
+      importExistingMarkdown.trim().length > 0
+    )
+  }, [format, contentMarkdownValue, lexicalValue, importExistingMarkdown])
+
+  const handleImportMarkdown = useCallback(
+    (imported: string, mode: 'replace' | 'append') => {
+      const existing = importExistingMarkdown
+      const next =
+        mode === 'append' && existing.trim()
+          ? `${existing.replace(/\s+$/, '')}\n\n${imported.trim()}`
+          : imported
+      contentMarkdownField.setValue(next)
+      contentFormatField.setValue('markdown')
+      setNotice('Markdown 已导入，正在自动保存草稿…')
+    },
+    [importExistingMarkdown, contentMarkdownField, contentFormatField],
+  )
+
+  useEffect(() => {
+    const handler = () => setImportOpen(true)
+    window.addEventListener('immersive:open-import-markdown', handler)
+    return () => window.removeEventListener('immersive:open-import-markdown', handler)
+  }, [])
 
   const statusValue =
     fields?._status?.value === 'published'
@@ -708,6 +751,13 @@ const ImmersiveWritingOverlay: React.FC = () => {
           postId={postId}
         />
       </div>
+      {importOpen && (
+        <ImportMarkdownDialog
+          hasExistingContent={importHasExisting}
+          onClose={() => setImportOpen(false)}
+          onImport={handleImportMarkdown}
+        />
+      )}
     </div>
   )
 }

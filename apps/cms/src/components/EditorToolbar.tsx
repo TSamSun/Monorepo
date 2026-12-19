@@ -123,6 +123,12 @@ export const SvgIcon: React.FC<IconProps> = ({ size }) => (
     <path d="m8 8-2 2 2 2M12 8l2 2-2 2" />
   </svg>
 )
+export const ImportIcon: React.FC<IconProps> = ({ size }) => (
+  <svg {...svgProps(size)}>
+    <path d="M10 3.5v8.5M6.8 8.8 10 12l3.2-3.2" />
+    <path d="M4 13.5v2a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-2" />
+  </svg>
+)
 export const TableIcon: React.FC<IconProps> = ({ size }) => (
   <svg {...svgProps(size)}>
     <rect x="3" y="4" width="14" height="12" rx="2" />
@@ -284,6 +290,7 @@ export interface EditorToolbarProps {
   onBulletList: () => void
   onOrderedList: () => void
   onInsertImage: () => void
+  onImportMarkdown?: () => void
   onInsertSvg: () => void
   onInsertTable?: () => void
   tableDisabledHint?: string
@@ -310,6 +317,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onBulletList,
   onOrderedList,
   onInsertImage,
+  onImportMarkdown,
   onInsertSvg,
   onInsertTable,
   tableDisabledHint,
@@ -523,6 +531,14 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
               hint="媒体库 / 图库"
               onSelect={() => run(onInsertImage)}
             />
+            {onImportMarkdown && (
+              <MenuItem
+                icon={<ImportIcon />}
+                label="导入 Markdown"
+                hint=".md / 文件夹 / ZIP"
+                onSelect={() => run(onImportMarkdown)}
+              />
+            )}
             <MenuItem
               icon={<SvgIcon />}
               label="SVG 转 PNG"

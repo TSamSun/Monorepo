@@ -16,6 +16,7 @@ import { Users } from './collections/Users'
 import { aiFigureEndpoints } from './endpoints/ai-figure'
 import { aiMetadataEndpoints } from './endpoints/ai-metadata'
 import { aiProviderEndpoints } from './endpoints/ai-providers'
+import { importMarkdownEndpoint } from './endpoints/import-markdown'
 import { mediaToolsEndpoints } from './endpoints/media-tools'
 import { SiteSettings } from './globals/SiteSettings'
 import { ensureAiProvidersFromEnv } from './lib/ai-providers'
@@ -101,6 +102,7 @@ export default buildConfig({
     .filter(Boolean),
   endpoints: [
     ...mediaToolsEndpoints,
+    importMarkdownEndpoint,
     ...aiMetadataEndpoints,
     ...aiFigureEndpoints,
     ...aiProviderEndpoints,
