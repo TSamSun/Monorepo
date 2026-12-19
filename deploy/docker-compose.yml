@@ -41,6 +41,7 @@ services:
       # 免费图库（管理员专用搜索）
       PEXELS_API_KEY: ${PEXELS_API_KEY:-}
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
+      PIXABAY_API_KEY: ${PIXABAY_API_KEY:-}
       # AI 文本元数据（OpenAI-compatible；未配置时后台按钮显示「未配置」）
       AI_TEXT_BASE_URL: ${AI_TEXT_BASE_URL:-}
       AI_TEXT_API_KEY: ${AI_TEXT_API_KEY:-}

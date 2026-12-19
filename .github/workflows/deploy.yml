@@ -137,6 +137,7 @@ jobs:
           COS_PUBLIC_BASE_URL: ${{ secrets.COS_PUBLIC_BASE_URL }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           AI_TEXT_BASE_URL: ${{ secrets.AI_TEXT_BASE_URL }}
           AI_TEXT_API_KEY: ${{ secrets.AI_TEXT_API_KEY }}
           AI_TEXT_MODEL: ${{ secrets.AI_TEXT_MODEL }}
@@ -199,6 +200,7 @@ jobs:
             if [ -n "${COS_PUBLIC_BASE_URL:-}" ]; then printf 'COS_PUBLIC_BASE_URL=%s\n' "$COS_PUBLIC_BASE_URL"; fi
             if [ -n "${PEXELS_API_KEY:-}" ]; then printf 'PEXELS_API_KEY=%s\n' "$PEXELS_API_KEY"; fi
             if [ -n "${UNSPLASH_ACCESS_KEY:-}" ]; then printf 'UNSPLASH_ACCESS_KEY=%s\n' "$UNSPLASH_ACCESS_KEY"; fi
+            if [ -n "${PIXABAY_API_KEY:-}" ]; then printf 'PIXABAY_API_KEY=%s\n' "$PIXABAY_API_KEY"; fi
             if [ -n "${AI_TEXT_BASE_URL:-}" ]; then printf 'AI_TEXT_BASE_URL=%s\n' "$AI_TEXT_BASE_URL"; fi
             if [ -n "${AI_TEXT_API_KEY:-}" ]; then printf 'AI_TEXT_API_KEY=%s\n' "$AI_TEXT_API_KEY"; fi
             if [ -n "${AI_TEXT_MODEL:-}" ]; then printf 'AI_TEXT_MODEL=%s\n' "$AI_TEXT_MODEL"; fi

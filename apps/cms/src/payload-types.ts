@@ -300,12 +300,16 @@ export interface Media {
    * 例如摄影师 / 平台名称或「图源：...」，插入文章时会保留。
    */
   credit?: string | null;
-  source: 'upload' | 'pexels' | 'unsplash' | 'ai' | 'svg';
+  source: 'upload' | 'pexels' | 'unsplash' | 'pixabay' | 'ai' | 'svg';
   /**
    * 图库原图页面或素材来源链接。
    */
   sourceUrl?: string | null;
   author?: string | null;
+  /**
+   * 图库作者用户名（例如 Unsplash username），用于署名与溯源。
+   */
+  authorUsername?: string | null;
   authorUrl?: string | null;
   /**
    * 例如 Pexels License / Unsplash License / Mock 演示用途。
@@ -561,6 +565,7 @@ export interface MediaSelect<T extends boolean = true> {
   source?: T;
   sourceUrl?: T;
   author?: T;
+  authorUsername?: T;
   authorUrl?: T;
   license?: T;
   providerId?: T;

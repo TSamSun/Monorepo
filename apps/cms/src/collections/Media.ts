@@ -129,6 +129,7 @@ export const Media: CollectionConfig = {
         { label: '本地上传', value: 'upload' },
         { label: 'Pexels 图库', value: 'pexels' },
         { label: 'Unsplash 图库', value: 'unsplash' },
+        { label: 'Pixabay 图库', value: 'pixabay' },
         { label: 'AI 生图', value: 'ai' },
         { label: 'SVG 转 PNG', value: 'svg' },
       ],
@@ -145,6 +146,14 @@ export const Media: CollectionConfig = {
       name: 'author',
       label: '作者',
       type: 'text',
+    },
+    {
+      name: 'authorUsername',
+      label: '作者用户名',
+      type: 'text',
+      admin: {
+        description: '图库作者用户名（例如 Unsplash username），用于署名与溯源。',
+      },
     },
     {
       name: 'authorUrl',

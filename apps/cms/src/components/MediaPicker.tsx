@@ -49,7 +49,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // 图库
-  const [stockProvider, setStockProvider] = useState<'pexels' | 'unsplash'>('pexels')
+  const [stockProvider, setStockProvider] = useState<'pexels' | 'unsplash' | 'pixabay'>('pexels')
   const [stockStatuses, setStockStatuses] = useState<StockProviderStatus[]>([])
   const [stockQuery, setStockQuery] = useState('')
   const [stockItems, setStockItems] = useState<StockItem[]>([])
@@ -107,7 +107,16 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
       ])
       if (stockRes.ok) {
         const data = (await stockRes.json()) as { providers?: StockProviderStatus[] }
-        setStockStatuses(data.providers ?? [])
+        const providers = data.providers ?? []
+        setStockStatuses(providers)
+        setStockProvider((current) => {
+          const currentStatus = providers.find((provider) => provider.id === current)
+          if (currentStatus?.configured) return current
+          const firstConfigured = providers.find((provider) => provider.configured)
+          return firstConfigured
+            ? (firstConfigured.id as 'pexels' | 'unsplash' | 'pixabay')
+            : current
+        })
       }
       if (aiRes.ok) {
         const data = (await aiRes.json()) as { providers?: AiProviderStatus[] }
@@ -492,10 +501,13 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
               <div className="media-picker-toolbar">
                 <select
                   value={stockProvider}
-                  onChange={(event) => setStockProvider(event.target.value as 'pexels' | 'unsplash')}
+                  onChange={(event) =>
+                    setStockProvider(event.target.value as 'pexels' | 'unsplash' | 'pixabay')
+                  }
                 >
                   <option value="pexels">Pexels</option>
                   <option value="unsplash">Unsplash</option>
+                  <option value="pixabay">Pixabay</option>
                 </select>
                 <input
                   type="search"
@@ -715,6 +727,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
                 <span>
                   {selected.media.width}×{selected.media.height} · {selected.media.source}
                   {selected.media.author ? ` · ${selected.media.author}` : ''}
+                  {selected.media.authorUsername ? ` (@${selected.media.authorUsername})` : ''}
                   {selected.media.license ? ` · ${selected.media.license}` : ''}
                 </span>
               </div>

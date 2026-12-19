@@ -17,7 +17,7 @@ export const MAX_SVG_TEXT_LENGTH = 50_000
 export const MAX_SVG_BASE_DIMENSION = 2000
 export const MAX_SVG_BASE_PIXELS = 4_000_000
 
-export const MAX_STOCK_DOWNLOAD_BYTES = 20 * 1024 * 1024
+export const MAX_STOCK_DOWNLOAD_BYTES = 15 * 1024 * 1024
 
 export interface CosStorageConfig {
   bucket: string

@@ -48,6 +48,7 @@ COS_PUBLIC_BASE_URL=https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqclou
 # 免费图库（可选）
 PEXELS_API_KEY=你的PexelsKey
 UNSPLASH_ACCESS_KEY=你的UnsplashAccessKey
+PIXABAY_API_KEY=你的PixabayKey
 ```
 
 说明：
@@ -75,16 +76,19 @@ UNSPLASH_ACCESS_KEY=你的UnsplashAccessKey
 | `COS_PUBLIC_BASE_URL` | `https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com` |
 | `PEXELS_API_KEY` | Pexels API Key（可选） |
 | `UNSPLASH_ACCESS_KEY` | Unsplash Access Key（可选） |
+| `PIXABAY_API_KEY` | Pixabay API Key（可选） |
 
 工作流只在服务器**尚无** `deploy/.env` 时用这些 Secrets 生成文件；服务器已存在 `.env` 时不会覆盖。因此已有环境请直接按第 3 节编辑服务器 `.env`。
 
 ## 5. 图库 API Key
 
 - **Pexels**：在 <https://www.pexels.com/api/> 注册应用获取 API Key，配置 `PEXELS_API_KEY`。搜索接口服务端调用 `https://api.pexels.com/v1/search`，导入时按图片 ID 重新获取原图地址。
-- **Unsplash**：在 <https://unsplash.com/developers> 创建应用获取 Access Key，配置 `UNSPLASH_ACCESS_KEY`（兼容 `UNSPLASH_API_KEY`）。搜索接口服务端调用 `https://api.unsplash.com/search/photos`。
-- 未配置时，后台「图库」标签会显示「待配置」，搜索返回 503 和明确的缺失环境变量名；不会影响其他标签使用。
-- 导入原图时服务端只允许下载 Pexels / Unsplash 官方 CDN 域名（`images.pexels.com`、`images.unsplash.com`、`plus.unsplash.com`）的 HTTPS 地址，拒绝任意 URL 与不安全重定向（防 SSRF），并限制大小与尺寸。
-- 导入后会保存 `author`、`authorUrl`、`sourceUrl`、`license`、`providerId`、`alt`、`caption`、`credit`。
+- **Unsplash**：在 <https://unsplash.com/developers> 创建应用获取 Access Key，配置 `UNSPLASH_ACCESS_KEY`（兼容 `UNSPLASH_API_KEY`）。搜索接口服务端调用 `https://api.unsplash.com/search/photos`，导入时调用 `https://api.unsplash.com/photos/:id` 获取原图信息，并按 API 规范触发 `links.download_location` 标记下载；保存 `author`、`authorUsername`、`authorUrl`（profile）、`sourceUrl`、`license`（Unsplash License）与 `providerId`。
+- **Pixabay**：在 <https://pixabay.com/api/docs/> 获取 API Key，配置 `PIXABAY_API_KEY`。搜索接口服务端调用 `https://pixabay.com/api/?key=...&q=...&image_type=photo&per_page=12&safesearch=true&lang=zh`；导入时按图片 ID 获取 `largeImageURL` 或 `fullHDURL`，下载后上传 COS；保存 `author`（user）、`authorUrl`、`sourceUrl`（pageURL）、`license`（Pixabay Content License）与 `providerId`。
+- 未配置时，后台「图库」标签状态行分别显示 Pexels / Unsplash / Pixabay「已配置 / 待配置」，搜索返回 503 和明确的缺失环境变量名；不会影响其他标签使用。
+- 导入原图时服务端只允许下载 Pexels / Unsplash / Pixabay 官方域名（`images.pexels.com`、`images.unsplash.com`、`plus.unsplash.com`、`cdn.pixabay.com`、`pixabay.com/get/`）的 HTTPS 地址，拒绝任意 URL 与不安全重定向（防 SSRF），并限制单图 15MB、图片类型与尺寸。
+- 上游 401/403（或 Pixabay 无效 key 的 400）、429 会返回明确的鉴权失败/限流提示，错误信息与日志均不包含 API Key。
+- 导入后会保存 `author`、`authorUsername`、`authorUrl`、`sourceUrl`、`license`、`providerId`、`alt`、`caption`、`credit`。
 
 ## 6. AI 生图
 
@@ -146,8 +150,9 @@ COS_FORCE_PATH_STYLE=true
 | 上传成功但图片 URL 404 | 检查 `COS_PUBLIC_BASE_URL` 是否为公有读域名；确认桶权限为「公有读私有写」；确认对象前缀 `media/` 已上传 |
 | 上传返回 413 | 图片超过 15MB、单边超过 8000px 或像素超过 4000 万；SVG 超过 200KB |
 | 上传返回 400「无法解析图片文件」 | 文件损坏或并非真实 JPEG/PNG/WebP/GIF/AVIF；SVG 请使用「SVG 转 PNG」工具 |
-| 图库显示待配置 / 503 | 设置 `PEXELS_API_KEY` 或 `UNSPLASH_ACCESS_KEY` 后重启 CMS；确认 key 未过期、额度未耗尽 |
-| 图库导入返回「不在白名单」 | 只允许 Pexels/Unsplash 官方 CDN 地址；如厂商调整 CDN 域名，需要更新 `stock-providers.ts` 白名单 |
+| 图库显示待配置 / 503 | 设置 `PEXELS_API_KEY`、`UNSPLASH_ACCESS_KEY` 或 `PIXABAY_API_KEY` 后重启 CMS；确认 key 未过期、额度未耗尽 |
+| 图库鉴权失败 / 限流 | 检查对应 API Key 是否有效（Unsplash demo 配额约 50 次/小时）；稍后重试，服务端不会回显 key |
+| 图库导入返回「不在白名单」 | 只允许 Pexels/Unsplash/Pixabay 官方 CDN 地址（含 `pixabay.com/get/`）；如厂商调整 CDN 域名，需要更新 `stock-providers.ts` 白名单 |
 | SVG 转换返回 400 | 检查是否为有效 XML、根节点 `<svg>`、是否含 DOCTYPE/ENTITY、尺寸/节点数是否超限 |
 | 后台看不到「图片」按钮 | 确认已运行 `pnpm --filter @site/cms generate:importmap`（已提交 importMap.js）；生产需重新构建镜像 |
 | 图片插入后预览不显示 | 生产检查 COS 公网 URL；本地检查 `CMS_PUBLIC_URL` 或直接访问 `http://localhost:3000/api/media/file/...` 并确认已登录后台 |

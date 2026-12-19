@@ -251,7 +251,7 @@ const stockSearch: Endpoint = {
     try {
       const provider = req.searchParams?.get('provider') || ''
       if (!isStockProvider(provider)) {
-        return json({ error: 'provider 必须是 pexels 或 unsplash' }, { status: 400 })
+        return json({ error: 'provider 必须是 pexels、unsplash 或 pixabay' }, { status: 400 })
       }
       const query = req.searchParams?.get('query') || ''
       const result = await searchStockImages({
@@ -277,7 +277,7 @@ const stockImport: Endpoint = {
       if (!body) return json({ error: 'Invalid JSON body' }, { status: 400 })
       const provider = body.provider
       if (!isStockProvider(provider)) {
-        return json({ error: 'provider 必须是 pexels 或 unsplash' }, { status: 400 })
+        return json({ error: 'provider 必须是 pexels、unsplash 或 pixabay' }, { status: 400 })
       }
       const id = textField(body.id, 100)
       const imported = await importStockImage({ provider, id })
@@ -291,6 +291,7 @@ const stockImport: Endpoint = {
         source: provider,
         sourceUrl: imported.sourceUrl,
         author: imported.author,
+        authorUsername: imported.authorUsername,
         authorUrl: imported.authorUrl,
         license: imported.license,
         providerId: imported.providerId,

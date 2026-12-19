@@ -4,7 +4,7 @@ import { buildMarkdownFigure, escapeHtml } from './media-markdown'
 
 export { buildMarkdownFigure, escapeHtml }
 
-export type MediaSource = 'upload' | 'pexels' | 'unsplash' | 'ai' | 'svg'
+export type MediaSource = 'upload' | 'pexels' | 'unsplash' | 'pixabay' | 'ai' | 'svg'
 
 export interface MediaRecord {
   id: number | string
@@ -15,6 +15,7 @@ export interface MediaRecord {
   source: MediaSource
   sourceUrl: string
   author: string
+  authorUsername: string
   authorUrl: string
   license: string
   providerId: string
@@ -37,6 +38,7 @@ export interface MediaCreateInput {
   source: MediaSource
   sourceUrl?: string
   author?: string
+  authorUsername?: string
   authorUrl?: string
   license?: string
   providerId?: string
@@ -59,7 +61,7 @@ export function serializeMedia(doc: Record<string, unknown>): MediaRecord {
   const text = (key: string): string => (typeof doc[key] === 'string' ? (doc[key] as string) : '')
   const num = (key: string): number => (typeof doc[key] === 'number' ? (doc[key] as number) : 0)
   const source = text('source')
-  const validSources: MediaSource[] = ['upload', 'pexels', 'unsplash', 'ai', 'svg']
+  const validSources: MediaSource[] = ['upload', 'pexels', 'unsplash', 'pixabay', 'ai', 'svg']
   return {
     id: typeof doc.id === 'number' || typeof doc.id === 'string' ? doc.id : '',
     url: resolveMediaUrl(text('url')),
@@ -69,6 +71,7 @@ export function serializeMedia(doc: Record<string, unknown>): MediaRecord {
     source: (validSources.includes(source as MediaSource) ? source : 'upload') as MediaSource,
     sourceUrl: text('sourceUrl'),
     author: text('author'),
+    authorUsername: text('authorUsername'),
     authorUrl: text('authorUrl'),
     license: text('license'),
     providerId: text('providerId'),
@@ -95,6 +98,7 @@ export async function createMediaFromBuffer(
       source: input.source,
       sourceUrl: input.sourceUrl ?? '',
       author: input.author ?? '',
+      authorUsername: input.authorUsername ?? '',
       authorUrl: input.authorUrl ?? '',
       license: input.license ?? '',
       providerId: input.providerId ?? '',

@@ -1,4 +1,4 @@
-export type MediaSource = 'upload' | 'pexels' | 'unsplash' | 'ai' | 'svg'
+export type MediaSource = 'upload' | 'pexels' | 'unsplash' | 'pixabay' | 'ai' | 'svg'
 
 export interface MediaItem {
   id: number | string
@@ -9,6 +9,7 @@ export interface MediaItem {
   source: MediaSource
   sourceUrl: string
   author: string
+  authorUsername: string
   authorUrl: string
   license: string
   providerId: string
@@ -28,7 +29,7 @@ export interface MediaInsertFields {
 }
 
 export interface StockItem {
-  provider: 'pexels' | 'unsplash'
+  provider: 'pexels' | 'unsplash' | 'pixabay'
   id: string
   title: string
   description: string
@@ -37,6 +38,7 @@ export interface StockItem {
   width: number
   height: number
   author: string
+  authorUsername: string
   authorUrl: string
   sourceUrl: string
   license: string
@@ -44,7 +46,7 @@ export interface StockItem {
 }
 
 export interface StockProviderStatus {
-  id: 'pexels' | 'unsplash'
+  id: 'pexels' | 'unsplash' | 'pixabay'
   name: string
   configured: boolean
   requiredEnv: string
