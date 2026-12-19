@@ -202,6 +202,8 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
     setStockLoading(true)
     setError(null)
     setNotice(null)
+    setStockItems([])
+    setStockTotal(0)
     try {
       const params = new URLSearchParams({
         provider: stockProvider,
@@ -501,9 +503,13 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
               <div className="media-picker-toolbar">
                 <select
                   value={stockProvider}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     setStockProvider(event.target.value as 'pexels' | 'unsplash' | 'pixabay')
-                  }
+                    setStockItems([])
+                    setStockTotal(0)
+                    setNotice(null)
+                    setError(null)
+                  }}
                 >
                   <option value="pexels">Pexels</option>
                   <option value="unsplash">Unsplash</option>
