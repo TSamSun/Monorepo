@@ -100,6 +100,16 @@ export default buildConfig({
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
+  // 后台文章保存默认用 multipart/form-data 提交 `_payload` 字段；
+  // Payload/busboy 默认 fieldSize 仅 1MB，长 Markdown 或内嵌图片会被 413 拒绝。
+  bodyParser: {
+    limits: {
+      fieldSize: 20 * 1024 * 1024,
+      fields: 50,
+      fileSize: 20 * 1024 * 1024,
+      files: 10,
+    },
+  },
   endpoints: [
     ...mediaToolsEndpoints,
     importMarkdownEndpoint,

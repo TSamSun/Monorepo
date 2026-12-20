@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
+import { hasLexicalContent, normalizePostFormat, validatePostContent } from '../lib/post-save'
 import { signPreviewToken } from '../lib/preview-token'
 
 const siteUrl = (process.env.SITE_URL || 'http://localhost:4321').replace(/\/$/, '')
@@ -145,6 +146,15 @@ export const Posts: CollectionConfig = {
               label: '正文（Lexical，仅 lexical 生效）',
               type: 'richText',
               localized: true,
+              validate: (value, { siblingData }) => {
+                const sibling = siblingData as { contentFormat?: unknown } | undefined
+                if (normalizePostFormat(sibling?.contentFormat) !== 'lexical') return true
+                if (hasLexicalContent(value)) return true
+                return (
+                  validatePostContent({ contentFormat: 'lexical', content: value })[0] ||
+                  'Lexical 正文（content）不能为空'
+                )
+              },
               admin: {
                 description: '仅当正文格式为 Lexical 富文本时生效；切换为 Markdown 后此字段保留但不渲染。',
               },
@@ -154,6 +164,15 @@ export const Posts: CollectionConfig = {
               label: 'Markdown 正文（仅 markdown 生效）',
               type: 'textarea',
               localized: true,
+              validate: (value, { siblingData }) => {
+                const sibling = siblingData as { contentFormat?: unknown } | undefined
+                if (normalizePostFormat(sibling?.contentFormat) !== 'markdown') return true
+                if (typeof value === 'string' && value.trim().length > 0) return true
+                return (
+                  validatePostContent({ contentFormat: 'markdown', contentMarkdown: value })[0] ||
+                  'Markdown 正文（contentMarkdown）不能为空'
+                )
+              },
               admin: {
                 rows: 24,
                 description:

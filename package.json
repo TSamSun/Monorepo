@@ -17,6 +17,7 @@
     "start:web": "pnpm --filter @site/web start",
     "start:cms": "pnpm --filter @site/cms start",
     "typecheck": "pnpm -r typecheck",
+    "test:regression:save": "node scripts/regression-immersive-save.mjs",
     "generate:types": "pnpm --filter @site/cms generate:types",
     "generate:importmap": "pnpm --filter @site/cms generate:importmap"
   },

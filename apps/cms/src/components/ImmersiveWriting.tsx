@@ -10,7 +10,6 @@ import {
   useForm,
   useFormInitializing,
   useFormModified,
-  useFormProcessing,
   useLocale,
 } from '@payloadcms/ui'
 import { RenderLexical } from '@payloadcms/richtext-lexical/client'
@@ -24,11 +23,18 @@ import {
   normalizeSlug,
 } from '../lib/content-text'
 import { lexicalToMarkdown } from '../lib/lexical-to-markdown'
+import {
+  formatPostSaveError,
+  formatUnknownSaveError,
+  validatePostContent,
+} from '../lib/post-save'
 import { ImportMarkdownDialog } from './ImportMarkdownDialog'
 import { ImmersiveMarkdownEditor } from './ImmersiveMarkdownEditor'
 import { ImmersiveMetadataDrawer } from './ImmersiveMetadataDrawer'
 
 const REOPEN_FLAG = 'immersive-writing:reopen-after-create'
+const SAVE_TIMEOUT_MS = 60_000
+const MAX_SAVE_BODY_BYTES = 20 * 1024 * 1024
 
 type FormFieldsLike = Record<string, { value?: unknown } | undefined> | undefined
 
@@ -209,20 +215,21 @@ export const ImmersiveWritingLauncher: React.FC = () => {
 const ImmersiveWritingOverlay: React.FC = () => {
   const { id, collectionSlug, hasPublishedDoc } = useDocumentInfo()
   const { config } = useConfig()
-  const { submit } = useForm()
+  const { getData, dispatchFields, setModified } = useForm()
   const [fields] = useAllFormFields()
   const contentFormatField = useField<string>({ path: 'contentFormat' })
   const contentMarkdownField = useField<string>({ path: 'contentMarkdown' })
   const titleField = useField<string>({ path: 'title' })
   const slugField = useField<string>({ path: 'slug' })
   const modified = useFormModified()
-  const processing = useFormProcessing()
   const initializing = useFormInitializing()
   const locale = useLocale()
   const localeCode = locale && typeof locale.code === 'string' ? locale.code : 'zh'
   const apiRoute = (config?.routes?.api || '/api').replace(/\/+$/, '')
+  const adminRoute = (config?.routes?.admin || '/admin').replace(/\/+$/, '')
   const slugCollection = collectionSlug || 'posts'
   const postId = id
+  const [resolvedPostId, setResolvedPostId] = useState<number | string | undefined>(postId)
 
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
@@ -238,6 +245,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
   const revisionRef = useRef('')
   const postIdRef = useRef(postId)
   const lastSavedRevisionRef = useRef<string | null>(null)
+  const lastFailedRevisionRef = useRef<string | null>(null)
   const fieldsRef = useRef(fields)
   const titleValueRef = useRef('')
   const slugValueRef = useRef('')
@@ -330,8 +338,12 @@ const ImmersiveWritingOverlay: React.FC = () => {
   }, [fields, titleValue, slugValue, bodyText])
 
   useEffect(() => {
-    postIdRef.current = postId
+    setResolvedPostId(postId)
   }, [postId])
+
+  useEffect(() => {
+    postIdRef.current = resolvedPostId
+  }, [resolvedPostId])
 
   useEffect(() => {
     if (!notice) return
@@ -349,23 +361,14 @@ const ImmersiveWritingOverlay: React.FC = () => {
       const auto = Boolean(options?.auto)
       const currentId = postIdRef.current
       const capturedRevision = revisionRef.current
+      const isDraft = mode === 'draft'
       savingRef.current = true
       setSaving(true)
       setSaveState('saving')
       setErrorMessage(null)
+      if (!auto) lastFailedRevisionRef.current = null
       try {
-        const isDraft = mode === 'draft'
-        const search = isDraft
-          ? `?locale=${encodeURIComponent(localeCode)}&depth=0&fallback-locale=null&draft=true`
-          : `?locale=${encodeURIComponent(localeCode)}&depth=0`
-        const action = `${apiRoute}/${slugCollection}${currentId ? `/${currentId}` : ''}${search}`
-        if (!currentId) {
-          try {
-            window.sessionStorage.setItem(REOPEN_FLAG, '1')
-          } catch {
-            // 忽略 sessionStorage 不可用
-          }
-        }
+        const formData = ((getData() || {}) as Record<string, unknown>) || {}
         // 新建文章可直接写正文并自动保存草稿：缺少标题/Slug 时在提交数据中补默认值
         const draftDefaults =
           !currentId && isDraft
@@ -375,46 +378,168 @@ const ImmersiveWritingOverlay: React.FC = () => {
                 bodyText: bodyTextRef.current,
               })
             : {}
-        const overrides: Record<string, unknown> = {
+        const title =
+          draftDefaults.title ??
+          (typeof formData.title === 'string' ? formData.title : titleValueRef.current)
+        const slug =
+          draftDefaults.slug ??
+          (typeof formData.slug === 'string' ? formData.slug : slugValueRef.current)
+        const contentFormat = formData.contentFormat === 'markdown' ? 'markdown' : 'lexical'
+        const contentMarkdown =
+          typeof formData.contentMarkdown === 'string' ? formData.contentMarkdown : ''
+        const payload: Record<string, unknown> = {
+          title,
+          slug,
+          excerpt: formData.excerpt ?? null,
+          contentFormat,
+          contentMarkdown,
+          coverUrl: formData.coverUrl ?? null,
+          coverAlt: formData.coverAlt ?? null,
+          tags: Array.isArray(formData.tags) ? formData.tags : [],
+          publishedAt: formData.publishedAt ?? null,
           _status: isDraft ? 'draft' : 'published',
-          ...draftDefaults,
         }
-        const result = await submit({
-          action,
-          method: currentId ? 'PATCH' : 'POST',
-          overrides,
-          skipValidation: isDraft,
-          disableSuccessStatus: true,
-          disableFormWhileProcessing: !auto,
-        })
+        if (formData.seo && typeof formData.seo === 'object') {
+          payload.seo = formData.seo
+        }
+        if ('content' in formData) {
+          payload.content = formData.content ?? null
+        }
 
-        const response = result && 'res' in result ? result.res : undefined
-        if (!result || !response || !response.ok) {
-          if (!currentId) {
-            try {
-              window.sessionStorage.removeItem(REOPEN_FLAG)
-            } catch {
-              // 忽略 sessionStorage 不可用
-            }
+        if (!isDraft) {
+          if (!String(title ?? '').trim()) {
+            setSaveState('error')
+            setErrorMessage('发布失败：请填写标题（title）')
+            setDrawerOpen(true)
+            return false
           }
+          if (!isValidSlugValue(String(slug ?? '').trim())) {
+            setSaveState('error')
+            setErrorMessage('发布失败：Slug 只能包含小写字母、数字和连字符')
+            setDrawerOpen(true)
+            return false
+          }
+          const contentIssues = validatePostContent({
+            contentFormat,
+            content: payload.content,
+            contentMarkdown,
+          })
+          if (contentIssues.length > 0) {
+            setSaveState('error')
+            setErrorMessage(`发布失败：${contentIssues.join('；')}`)
+            setDrawerOpen(true)
+            return false
+          }
+        }
+
+        const serialized = JSON.stringify(payload)
+        const bodyBytes = new TextEncoder().encode(serialized).length
+        if (bodyBytes > MAX_SAVE_BODY_BYTES) {
           setSaveState('error')
-          if (!auto) {
-            setErrorMessage(
-              !result
-                ? '请先检查必填字段（标题、Slug 等）后再保存'
-                : `保存失败（HTTP ${response?.status ?? '未知'}），请稍后重试`,
-            )
-          }
+          setErrorMessage(
+            `保存失败：正文数据约 ${(bodyBytes / 1024 / 1024).toFixed(1)}MB，超过 ${MAX_SAVE_BODY_BYTES / 1024 / 1024}MB 上限，请移除内嵌 base64 图片后重试`,
+          )
+          lastFailedRevisionRef.current = capturedRevision
           return false
         }
 
-        if (Object.keys(draftDefaults).length > 0) {
-          lastSavedRevisionRef.current = buildRevisionFromFields(fieldsRef.current, draftDefaults)
-          if (draftDefaults.title) titleField.setValue(draftDefaults.title)
-          if (draftDefaults.slug) slugField.setValue(draftDefaults.slug)
-        } else {
-          lastSavedRevisionRef.current = capturedRevision
+        const search = isDraft
+          ? `?locale=${encodeURIComponent(localeCode)}&depth=0&fallback-locale=null&draft=true`
+          : `?locale=${encodeURIComponent(localeCode)}&depth=0`
+        const action = `${apiRoute}/${slugCollection}${currentId ? `/${currentId}` : ''}${search}`
+        const controller = new AbortController()
+        const timeout = window.setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS)
+        let response: Response
+        try {
+          response = await fetch(action, {
+            method: currentId ? 'PATCH' : 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            credentials: 'same-origin',
+            body: serialized,
+            signal: controller.signal,
+          })
+        } finally {
+          window.clearTimeout(timeout)
         }
+
+        let data: unknown = null
+        let parseFailed = false
+        try {
+          data = await response.json()
+        } catch {
+          parseFailed = true
+          data = null
+        }
+        if (!response.ok) {
+          const fallback = parseFailed
+            ? `保存失败（HTTP ${response.status}）：服务端返回了非 JSON 响应`
+            : undefined
+          const detail = formatPostSaveError(response.status, data, fallback)
+          setSaveState('error')
+          lastFailedRevisionRef.current = capturedRevision
+          setErrorMessage(auto ? `自动保存失败：${detail}` : detail)
+          return false
+        }
+
+        const doc = (data as { doc?: Record<string, unknown> } | null)?.doc
+        if (!doc || typeof doc !== 'object') {
+          setSaveState('error')
+          lastFailedRevisionRef.current = capturedRevision
+          setErrorMessage('保存失败：服务端响应格式无效（缺少 doc）')
+          return false
+        }
+
+        let savedId = currentId
+        if (!savedId && (typeof doc.id === 'number' || typeof doc.id === 'string')) {
+          savedId = doc.id
+          postIdRef.current = savedId
+          setResolvedPostId(savedId)
+          try {
+            const nextUrl = new URL(window.location.href)
+            nextUrl.pathname = `${adminRoute}/collections/${slugCollection}/${savedId}`
+            window.history.replaceState(
+              window.history.state,
+              '',
+              `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
+            )
+          } catch {
+            // 忽略 history 不可用
+          }
+        }
+
+        lastFailedRevisionRef.current = null
+        const syncedOverrides: { title?: string; slug?: string } = {}
+        if (draftDefaults.title) {
+          titleField.setValue(draftDefaults.title)
+          syncedOverrides.title = draftDefaults.title
+        }
+        if (draftDefaults.slug) {
+          slugField.setValue(draftDefaults.slug)
+          syncedOverrides.slug = draftDefaults.slug
+        }
+        const serverSlug = typeof doc.slug === 'string' ? doc.slug : undefined
+        if (serverSlug && serverSlug !== slug) {
+          slugField.setValue(serverSlug)
+          syncedOverrides.slug = serverSlug
+        }
+        if (doc.publishedAt !== undefined) {
+          dispatchFields({ type: 'UPDATE', path: 'publishedAt', value: doc.publishedAt })
+        }
+        if (typeof doc._status === 'string') {
+          dispatchFields({ type: 'UPDATE', path: '_status', value: doc._status })
+        }
+        if (typeof doc.updatedAt === 'string') {
+          dispatchFields({ type: 'UPDATE', path: 'updatedAt', value: doc.updatedAt })
+        }
+        lastSavedRevisionRef.current = buildRevisionFromFields(
+          fieldsRef.current,
+          syncedOverrides,
+        )
+        const userEditedDuringSave = revisionRef.current !== capturedRevision
+        if (!userEditedDuringSave) setModified(false)
         setLastSavedAt(new Date())
         setLastSaveKind(auto ? 'auto' : 'manual')
         setSaveState('saved')
@@ -423,31 +548,37 @@ const ImmersiveWritingOverlay: React.FC = () => {
         }
         return true
       } catch (error) {
-        if (!currentId) {
-          try {
-            window.sessionStorage.removeItem(REOPEN_FLAG)
-          } catch {
-            // 忽略 sessionStorage 不可用
-          }
-        }
         setSaveState('error')
-        if (!auto) {
-          setErrorMessage(error instanceof Error ? error.message : '保存失败，请稍后重试')
-        }
+        lastFailedRevisionRef.current = capturedRevision
+        const detail = formatUnknownSaveError(error)
+        setErrorMessage(auto ? `自动保存失败：${detail}` : detail)
         return false
       } finally {
         savingRef.current = false
         setSaving(false)
       }
     },
-    [apiRoute, slugCollection, localeCode, submit, initializing, titleField, slugField],
+    [
+      apiRoute,
+      adminRoute,
+      slugCollection,
+      localeCode,
+      getData,
+      dispatchFields,
+      setModified,
+      initializing,
+      titleField,
+      slugField,
+    ],
   )
 
   // 自动保存：停止输入约 2.5 秒后保存草稿；新建文档只要标题或正文有内容即可自动建草稿。
+  // 保存失败后不自动重试同一版本，避免 413/校验错误导致「保存中…」死循环；用户修改或手动重试即可。
   useEffect(() => {
-    if (initializing || processing || saving) return
+    if (initializing || saving) return
     if (!modified) return
     if (revision === lastSavedRevisionRef.current) return
+    if (revision === lastFailedRevisionRef.current) return
     if (
       !postIdRef.current &&
       titleValue.length === 0 &&
@@ -462,7 +593,6 @@ const ImmersiveWritingOverlay: React.FC = () => {
   }, [
     revision,
     modified,
-    processing,
     initializing,
     saving,
     titleValue,
@@ -587,15 +717,15 @@ const ImmersiveWritingOverlay: React.FC = () => {
 
   const saveStateLabel = useMemo(() => {
     if (initializing) return '加载中…'
-    if (processing || saveState === 'saving' || saving) return '保存中…'
+    if (saving || saveState === 'saving') return '保存中…'
     if (saveState === 'error') return '保存失败'
     if (modified) return '未保存更改'
     if (saveState === 'saved' && lastSavedAt) {
       const prefix = lastSaveKind === 'auto' ? '已自动保存' : '已保存'
       return `${prefix} ${formatClockTime(lastSavedAt)}`
     }
-    return postId ? '已保存' : '尚未保存'
-  }, [initializing, processing, saveState, saving, modified, lastSavedAt, lastSaveKind, postId])
+    return resolvedPostId ? '已保存' : '尚未保存'
+  }, [initializing, saveState, saving, modified, lastSavedAt, lastSaveKind, resolvedPostId])
 
   return (
     <div className="immersive-overlay" role="dialog" aria-modal="true" aria-label="沉浸写作">
@@ -643,7 +773,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
             type="button"
             className="immersive-btn"
             onClick={() => void performSave('draft')}
-            disabled={processing || initializing || saving}
+            disabled={initializing || saving}
           >
             {saving ? '保存中…' : '保存草稿'}
           </button>
@@ -651,7 +781,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
             type="button"
             className="immersive-btn"
             onClick={() => void handlePreview()}
-            disabled={processing || initializing || saving}
+            disabled={initializing || saving}
           >
             预览
           </button>
@@ -659,7 +789,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
             type="button"
             className="immersive-btn is-primary"
             onClick={() => void handlePublish()}
-            disabled={processing || initializing || saving}
+            disabled={initializing || saving}
           >
             发布
           </button>
@@ -720,7 +850,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
                 spellCheck={false}
               />
               <div className="immersive-canvas-sub">
-                <span>{postId ? '编辑文章' : '新建文章'}</span>
+                <span>{resolvedPostId ? '编辑文章' : '新建文章'}</span>
                 <span>正文自动保存草稿 · 元数据在右侧抽屉</span>
               </div>
             </div>
@@ -748,7 +878,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
         <ImmersiveMetadataDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          postId={postId}
+          postId={resolvedPostId}
         />
       </div>
       {importOpen && (
