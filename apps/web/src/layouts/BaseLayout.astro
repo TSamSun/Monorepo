@@ -95,7 +95,10 @@ const {
     <dialog class="image-lightbox" data-image-dialog aria-label="文章图片预览">
       <div class="image-lightbox-inner">
         <div class="image-lightbox-bar">
-          <span class="image-lightbox-label">IMAGE / 图片预览</span>
+          <div class="image-lightbox-meta">
+            <span class="image-lightbox-label">IMAGE / 图片预览</span>
+            <span class="image-lightbox-counter" data-image-counter aria-hidden="true">1 / 1</span>
+          </div>
           <div class="image-lightbox-tools" role="toolbar" aria-label="图片缩放工具">
             <button type="button" class="image-lightbox-tool" data-image-zoom-out aria-label="缩小" title="缩小（-）">
               −
@@ -121,12 +124,35 @@ const {
           </div>
         </div>
         <div class="image-lightbox-stage" data-image-stage>
+          <button
+            type="button"
+            class="image-lightbox-nav is-prev"
+            data-image-prev
+            aria-label="上一张图片"
+            title="上一张（←）"
+          >
+            <span aria-hidden="true">‹</span>
+          </button>
           <div class="image-lightbox-content" data-image-content>
             <img data-image-lightbox-img alt="" hidden />
             <div class="image-lightbox-svg" data-image-lightbox-svg hidden></div>
+            <div class="image-lightbox-error" data-image-error hidden role="status">
+              <span class="image-lightbox-error-title">图片加载失败</span>
+              <span class="image-lightbox-error-detail" data-image-error-detail></span>
+            </div>
           </div>
+          <button
+            type="button"
+            class="image-lightbox-nav is-next"
+            data-image-next
+            aria-label="下一张图片"
+            title="下一张（→）"
+          >
+            <span aria-hidden="true">›</span>
+          </button>
         </div>
         <p class="image-lightbox-caption" data-image-caption hidden></p>
+        <p class="sr-only" data-image-live aria-live="polite" aria-atomic="true"></p>
       </div>
     </dialog>
     <script is:inline src="/assets/site.js" defer></script>
