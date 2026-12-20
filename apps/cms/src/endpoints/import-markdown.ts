@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Endpoint, PayloadRequest } from 'payload'
 
 import { ImageValidationError } from '../lib/image-validation'
@@ -12,9 +13,33 @@ import {
 
 const MAX_ZIP_BYTES = 50 * 1024 * 1024
 
-function json(data: unknown, init?: ResponseInit): Response {
+function createRequestId(): string {
+  return randomUUID().replace(/-/g, '').slice(0, 12)
+}
+
+function summarizeError(error: unknown): { name: string; detail: string } {
+  if (error instanceof Error) {
+    const detail = error.message
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160)
+    return { name: error.name || 'Error', detail }
+  }
+  return {
+    name: 'Error',
+    detail: String(error ?? '')
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160),
+  }
+}
+
+function json(data: unknown, init?: ResponseInit, requestId?: string): Response {
   const headers = new Headers(init?.headers)
   headers.set('Cache-Control', 'no-store')
+  if (requestId) headers.set('X-Request-Id', requestId)
   return Response.json(data, { ...init, headers })
 }
 
@@ -65,8 +90,13 @@ async function parseManifest(req: PayloadRequest): Promise<{
     let form: FormData
     try {
       form = await req.formData.call(req)
-    } catch {
-      throw new MarkdownImportError('无法解析上传请求', 400, 'INVALID_REQUEST')
+    } catch (error) {
+      const summary = summarizeError(error)
+      throw new MarkdownImportError(
+        `无法解析上传请求${summary.detail ? `：${summary.detail}` : ''}`,
+        400,
+        'INVALID_REQUEST',
+      )
     }
     const raw = form.get('manifest')
     if (typeof raw !== 'string') {
@@ -74,20 +104,30 @@ async function parseManifest(req: PayloadRequest): Promise<{
     }
     try {
       const parsed = JSON.parse(raw) as ImportManifest
-      if (!parsed || typeof parsed !== 'object') throw new Error('invalid')
+      if (!parsed || typeof parsed !== 'object') throw new Error('manifest 不是对象')
       return { manifest: parsed, form }
-    } catch {
-      throw new MarkdownImportError('导入清单格式无效', 400, 'INVALID_MANIFEST')
+    } catch (error) {
+      const summary = summarizeError(error)
+      throw new MarkdownImportError(
+        `导入清单格式无效${summary.detail ? `：${summary.detail}` : ''}`,
+        400,
+        'INVALID_MANIFEST',
+      )
     }
   }
   let body: unknown
   try {
     body = typeof req.json === 'function' ? await req.json.call(req) : null
-  } catch {
-    body = null
+  } catch (error) {
+    const summary = summarizeError(error)
+    throw new MarkdownImportError(
+      `请求体解析失败${summary.detail ? `：${summary.detail}` : ''}`,
+      400,
+      'INVALID_REQUEST',
+    )
   }
   if (!body || typeof body !== 'object') {
-    throw new MarkdownImportError('请求体无效', 400, 'INVALID_REQUEST')
+    throw new MarkdownImportError('请求体无效：需要 JSON 对象或 multipart/form-data', 400, 'INVALID_REQUEST')
   }
   return { manifest: body as ImportManifest, form: null }
 }
@@ -96,8 +136,9 @@ export const importMarkdownEndpoint: Endpoint = {
   path: '/media-tools/import-markdown',
   method: 'post',
   handler: async (req) => {
+    const requestId = createRequestId()
     if (!req.user) {
-      return json({ error: 'Unauthorized' }, { status: 401 })
+      return json({ error: 'Unauthorized', requestId }, { status: 401 }, requestId)
     }
     try {
       const { manifest, form } = await parseManifest(req)
@@ -155,19 +196,75 @@ export const importMarkdownEndpoint: Endpoint = {
         imageFiles: images,
         zipFiles: zips,
       })
-      return json(result)
+      req.payload.logger.info({
+        msg: 'import-markdown completed',
+        requestId,
+        files: result.files,
+        imagesUploaded: result.imagesUploaded,
+        imagesSkipped: result.imagesSkipped,
+        unmatched: result.unmatchedPaths.length,
+        warnings: result.warnings.length,
+      })
+      return json(result, undefined, requestId)
     } catch (error) {
       if (error instanceof MarkdownImportError) {
-        return json({ error: error.message, code: error.code }, { status: error.status })
+        req.payload.logger.warn({
+          msg: 'import-markdown rejected',
+          requestId,
+          code: error.code,
+          status: error.status,
+          error: error.message,
+        })
+        return json(
+          { error: error.message, code: error.code, requestId },
+          { status: error.status },
+          requestId,
+        )
       }
       if (error instanceof ImageValidationError) {
-        return json({ error: error.message }, { status: error.status })
+        req.payload.logger.warn({
+          msg: 'import-markdown image rejected',
+          requestId,
+          status: error.status,
+          error: error.message,
+        })
+        return json(
+          { error: error.message, code: 'INVALID_IMAGE', requestId },
+          { status: error.status },
+          requestId,
+        )
       }
       if (error instanceof MediaStorageError) {
-        return json({ error: error.message, code: error.code }, { status: error.status })
+        req.payload.logger.error({
+          msg: 'import-markdown storage failed',
+          requestId,
+          code: error.code,
+          status: error.status,
+          error: error.message,
+        })
+        return json(
+          { error: error.message, code: error.code, requestId },
+          { status: error.status },
+          requestId,
+        )
       }
-      req.payload.logger.error({ err: error, msg: 'import-markdown endpoint failed' })
-      return json({ error: '导入失败，请稍后重试' }, { status: 500 })
+      const summary = summarizeError(error)
+      req.payload.logger.error({
+        msg: 'import-markdown endpoint failed',
+        requestId,
+        errorName: summary.name,
+        errorDetail: summary.detail,
+      })
+      const detailText = summary.detail ? `${summary.name}：${summary.detail}` : summary.name
+      return json(
+        {
+          error: `导入失败：服务端处理异常（${detailText}）。请求 ID：${requestId}`,
+          code: 'INTERNAL_ERROR',
+          requestId,
+        },
+        { status: 500 },
+        requestId,
+      )
     }
   },
 }

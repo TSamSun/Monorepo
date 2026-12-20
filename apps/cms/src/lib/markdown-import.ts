@@ -5,7 +5,7 @@ import path from 'node:path'
 import { unzipSync } from 'fflate'
 import type { Payload } from 'payload'
 
-import { ImageValidationError, validateRasterImage } from './image-validation'
+import { validateRasterImage } from './image-validation'
 import { MAX_MEDIA_BYTES, mediaPublicBaseUrl } from './media-config'
 import { createMediaFromBuffer } from './media-service'
 
@@ -129,6 +129,16 @@ function normalizeDeclaredMime(value: string | undefined): string | undefined {
   if (normalized === 'image/jpg' || normalized === 'image/pjpeg') return 'image/jpeg'
   if (normalized === 'image/x-png') return 'image/png'
   return normalized || undefined
+}
+
+function describeError(error: unknown, fallback: string): string {
+  if (!(error instanceof Error)) return fallback
+  const text = error.message
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200)
+  return text || fallback
 }
 
 function decodeText(buffer: Buffer): { text: string; hadReplacement: boolean } {
@@ -459,31 +469,78 @@ function extractZipFiles(
 }
 
 interface MarkdownImageRef {
-  rawUrl: string
-  resolvedUrl: string
+  url: string
+  alt: string
+  line: number
 }
 
-function collectMarkdownImageRefs(markdown: string, markdownPath: string): string[] {
-  const refs = new Set<string>()
-  const add = (raw: string) => {
+function buildLineStarts(text: string): number[] {
+  const starts = [0]
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charCodeAt(i) === 10) starts.push(i + 1)
+  }
+  return starts
+}
+
+function lineNumberAt(starts: number[], index: number): number {
+  let low = 0
+  let high = starts.length - 1
+  while (low <= high) {
+    const mid = (low + high) >> 1
+    if (starts[mid] <= index) low = mid + 1
+    else high = mid - 1
+  }
+  return Math.max(1, high + 1)
+}
+
+/**
+ * 收集 Markdown 中的图片引用（inline / reference / <img>），并记录 alt 与行号。
+ * 注意：不要用图片 URL 拼接 RegExp，data URI 可达数十万字符，V8 会直接抛 Invalid regular expression。
+ */
+function collectMarkdownImageRefs(markdown: string): MarkdownImageRef[] {
+  const starts = buildLineStarts(markdown)
+  const map = new Map<string, MarkdownImageRef>()
+  const add = (raw: string, alt: string, index: number) => {
     const cleaned = sanitizeUrlToken(raw)
-    if (cleaned) refs.add(cleaned)
+    if (!cleaned) return
+    const normalizedAlt = alt.replace(/\s+/g, ' ').trim().slice(0, 200)
+    const existing = map.get(cleaned)
+    if (existing) {
+      if (!existing.alt && normalizedAlt) existing.alt = normalizedAlt
+      return
+    }
+    map.set(cleaned, {
+      url: cleaned,
+      alt: normalizedAlt,
+      line: lineNumberAt(starts, index),
+    })
+  }
+
+  const refAlt = new Map<string, string>()
+  for (const match of markdown.matchAll(/!\[([^\]]*)\]\[([^\]]+)\]/g)) {
+    const label = (match[2] || '').trim().toLowerCase()
+    if (label && match[1]) refAlt.set(label, match[1])
   }
   for (const match of markdown.matchAll(
-    /!\[[^\]]*\]\(\s*(<[^>]+>|[^\s)]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g,
+    /!\[([^\]]*)\]\(\s*(<[^>]+>|[^\s)]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g,
   )) {
-    if (match[1]) add(match[1])
+    if (match[2]) add(match[2], match[1] || '', match.index ?? 0)
   }
-  for (const match of markdown.matchAll(/^[ \t]{0,3}\[[^\]]+\]:[ \t]*(<[^>]+>|\S+)/gm)) {
-    if (match[1]) add(match[1])
+  for (const match of markdown.matchAll(/^[ \t]{0,3}\[([^\]]+)\]:[ \t]*(<[^>]+>|\S+)/gm)) {
+    if (match[2]) {
+      const label = (match[1] || '').trim().toLowerCase()
+      add(match[2], refAlt.get(label) || '', match.index ?? 0)
+    }
   }
   for (const match of markdown.matchAll(/<img\b[^>]*>/gi)) {
     const tag = match[0]
     const srcMatch = tag.match(/(?<![\w-])src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
+    const altMatch = tag.match(/(?<![\w-])alt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i)
     const raw = srcMatch ? srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? '' : ''
-    if (raw) add(raw)
+    const alt = altMatch ? altMatch[1] ?? altMatch[2] ?? altMatch[3] ?? '' : ''
+    if (raw) add(raw, alt, match.index ?? 0)
   }
-  return Array.from(refs)
+  return Array.from(map.values())
 }
 
 function rewriteMarkdownImages(
@@ -532,9 +589,15 @@ function rewriteMarkdownImages(
 }
 
 function detectParseWarnings(markdown: string, markdownPath: string, warnings: Set<string>): void {
-  const fenceMatches = markdown.match(/^[ \t]{0,3}(`{3,}|~{3,})/gm) || []
-  if (fenceMatches.length % 2 !== 0) {
-    warnings.add(`文件 ${markdownPath} 的代码块围栏可能未闭合`)
+  const starts = buildLineStarts(markdown)
+  let fenceCount = 0
+  let lastFenceLine = 0
+  for (const match of markdown.matchAll(/^[ \t]{0,3}(`{3,}|~{3,})/gm)) {
+    fenceCount += 1
+    lastFenceLine = lineNumberAt(starts, match.index ?? 0)
+  }
+  if (fenceCount % 2 !== 0) {
+    warnings.add(`文件 ${markdownPath} 的代码块围栏可能未闭合（第 ${lastFenceLine} 行）`)
   }
   if (!markdown.trim()) {
     warnings.add(`文件 ${markdownPath} 内容为空`)
@@ -637,6 +700,7 @@ export async function importMarkdownBundle(args: {
     sourceKey: string,
     file: LocalImageFile,
     alt: string,
+    line: number,
   ): Promise<ImageResolution> => {
     const cached = resolutionCache.get(sourceKey)
     if (cached) return cached
@@ -657,11 +721,8 @@ export async function importMarkdownBundle(args: {
       })
       resolution = { url: media.url, status: 'uploaded' }
     } catch (error) {
-      const message =
-        error instanceof ImageValidationError || error instanceof Error
-          ? error.message
-          : '图片校验失败'
-      warnings.add(`本地图片处理失败（${file.path}）：${message}`)
+      const message = describeError(error, '图片校验失败')
+      warnings.add(`本地图片处理失败（${file.path}，第 ${line} 行）：${message}`)
       resolution = { url: '', status: 'skipped', reason: message }
     }
     resolutionCache.set(sourceKey, resolution)
@@ -672,6 +733,7 @@ export async function importMarkdownBundle(args: {
     rawUrl: string,
     markdownPath: string,
     alt: string,
+    line: number,
   ): Promise<string> => {
     const cleaned = sanitizeUrlToken(rawUrl)
     if (!cleaned) return rawUrl
@@ -710,8 +772,10 @@ export async function importMarkdownBundle(args: {
         })
         resolution = { url: media.url, status: 'uploaded' }
       } catch (error) {
-        const message = error instanceof Error ? error.message : 'data 图片处理失败'
-        warnings.add(`内嵌 base64 图片处理失败：${message}`)
+        const message = describeError(error, 'data 图片处理失败')
+        warnings.add(
+          `内嵌 base64 图片处理失败（第 ${line} 行${alt ? `，alt「${alt}」` : ''}）：${message}`,
+        )
         resolution = { url: '', status: 'skipped', reason: message }
       }
       resolutionCache.set(cacheKey, resolution)
@@ -765,8 +829,8 @@ export async function importMarkdownBundle(args: {
         })
         resolution = { url: media.url, status: 'uploaded' }
       } catch (error) {
-        const message = error instanceof Error ? error.message : '远程图片处理失败'
-        warnings.add(`远程图片未导入（${remoteUrl}）：${message}，已保留原地址`)
+        const message = describeError(error, '远程图片处理失败')
+        warnings.add(`远程图片未导入（第 ${line} 行，${remoteUrl}）：${message}，已保留原地址`)
         resolution = { url: '', status: 'skipped', reason: message }
       }
       resolutionCache.set(cacheKey, resolution)
@@ -779,7 +843,7 @@ export async function importMarkdownBundle(args: {
       const cacheKey = `unsupported:${cleaned}`
       const cached = resolutionCache.get(cacheKey)
       if (cached) return rawUrl
-      warnings.add(`不支持的图片地址协议，已保留原引用：${cleaned.slice(0, 120)}`)
+      warnings.add(`不支持的图片地址协议（第 ${line} 行），已保留原引用：${cleaned.slice(0, 120)}`)
       const resolution: ImageResolution = { url: '', status: 'skipped', reason: 'unsupported-protocol' }
       resolutionCache.set(cacheKey, resolution)
       recordResolution(cleaned.slice(0, 200), resolution)
@@ -798,13 +862,13 @@ export async function importMarkdownBundle(args: {
     if (!resolvedPath || !file) {
       const missingPath = resolvedPath || cleaned
       unmatched.add(missingPath)
-      warnings.add(`未找到本地图片：${missingPath}（引用位置：${markdownPath}）`)
+      warnings.add(`未找到本地图片：${missingPath}（第 ${line} 行，引用位置：${markdownPath}）`)
       const resolution: ImageResolution = { url: '', status: 'skipped', reason: 'unmatched' }
       resolutionCache.set(localKey, resolution)
       recordResolution(missingPath, resolution)
       return rawUrl
     }
-    const uploaded = await uploadLocalImage(localKey, file, alt)
+    const uploaded = await uploadLocalImage(localKey, file, alt, line)
     if (uploaded.status === 'uploaded') {
       recordResolution(file.path, uploaded)
       return uploaded.url
@@ -816,17 +880,11 @@ export async function importMarkdownBundle(args: {
   const processedFiles: string[] = []
   for (const [mdPath, content] of markdownMap) {
     detectParseWarnings(content, mdPath, warnings)
-    const refs = collectMarkdownImageRefs(content, mdPath)
+    const refs = collectMarkdownImageRefs(content)
     const resolved = new Map<string, string>()
-    for (const rawUrl of refs) {
-      const cleaned = sanitizeUrlToken(rawUrl)
-      let alt = ''
-      const altMatch = content.match(
-        new RegExp(`!\\[([^\\]]*)\\]\\(\\s*${cleaned.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
-      )
-      if (altMatch) alt = altMatch[1] || ''
-      const next = await resolveImageUrl(cleaned, mdPath, alt)
-      resolved.set(cleaned, next)
+    for (const ref of refs) {
+      const next = await resolveImageUrl(ref.url, mdPath, ref.alt, ref.line)
+      resolved.set(ref.url, next)
     }
     const rewritten = rewriteMarkdownImages(content, resolved)
     processedFiles.push(rewritten.trim())

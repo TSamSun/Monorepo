@@ -135,15 +135,23 @@ export const ImportMarkdownDialog: React.FC<ImportMarkdownDialogProps> = ({
       const mdAdds: MdFileItem[] = []
       const imageAdds: ImageFileItem[] = []
       const zipAdds: ZipFileItem[] = []
+      const readErrors: string[] = []
       for (const item of incoming) {
         const cleanPath = normalizeClientPath(item.path || item.file.name)
         if (!cleanPath) continue
         if (isMarkdownFile(cleanPath)) {
+          if (item.file.size > 5 * 1024 * 1024) {
+            readErrors.push(
+              `Markdown 文件超过 5MB 限制：${cleanPath}（${(item.file.size / 1024 / 1024).toFixed(1)}MB）`,
+            )
+            continue
+          }
           try {
             const content = await item.file.text()
             mdAdds.push({ path: cleanPath, content })
-          } catch {
-            setError(`无法读取 Markdown 文件：${cleanPath}`)
+          } catch (readError) {
+            const reason = readError instanceof Error ? readError.message : '读取失败'
+            readErrors.push(`无法读取 Markdown 文件：${cleanPath}（${reason}）`)
           }
           continue
         }
@@ -155,6 +163,7 @@ export const ImportMarkdownDialog: React.FC<ImportMarkdownDialogProps> = ({
           imageAdds.push({ path: cleanPath, file: item.file })
         }
       }
+      if (readErrors.length) setError(readErrors.join('；'))
       if (mdAdds.length) {
         setMdFiles((prev) => {
           const map = new Map(prev.map((item) => [item.path, item]))
@@ -267,23 +276,46 @@ export const ImportMarkdownDialog: React.FC<ImportMarkdownDialogProps> = ({
         credentials: 'same-origin',
       })
       let data: unknown = null
+      let parseFailed = false
       try {
         data = await response.json()
       } catch {
+        parseFailed = true
         data = null
       }
       if (!response.ok) {
-        const record = data as { error?: string } | null
-        throw new Error(record?.error || `导入失败（HTTP ${response.status}）`)
+        const record = data as { error?: string; code?: string; requestId?: string } | null
+        const statusText = `HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`
+        let message =
+          typeof record?.error === 'string' && record.error.trim()
+            ? record.error
+            : parseFailed
+              ? `导入失败（${statusText}）：服务端返回了非 JSON 响应，请查看服务端日志`
+              : `导入失败（${statusText}）`
+        if (record?.code && !message.includes(record.code)) {
+          message = `${message}（${record.code}）`
+        }
+        if (record?.requestId && !message.includes(record.requestId)) {
+          message = `${message} · 请求 ID：${record.requestId}`
+        }
+        throw new Error(message)
       }
       const summary = data as ImportResult
       if (!summary || typeof summary.markdown !== 'string') {
-        throw new Error('导入响应格式无效')
+        throw new Error('导入响应格式无效：服务端未返回 Markdown 内容')
       }
       setResult(summary)
       onImport(summary.markdown, hasExistingContent && mode === 'append' ? 'append' : 'replace')
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : '导入失败，请稍后重试')
+      if (submitError instanceof TypeError) {
+        setError(`导入请求失败：${submitError.message || '网络错误或服务不可用'}`)
+      } else {
+        setError(
+          submitError instanceof Error
+            ? submitError.message
+            : `导入失败：${String(submitError)}`,
+        )
+      }
     } finally {
       setBusy(false)
     }
