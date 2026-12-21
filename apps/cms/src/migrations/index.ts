@@ -6,6 +6,7 @@ import * as migration_20261217_132620_site_settings_social from './20261217_1326
 import * as migration_20261218_025305_media_library from './20261218_025305_media_library';
 import * as migration_20261218_091116_ai_providers from './20261218_091116_ai_providers';
 import * as migration_20261220_120000_stock_pixabay from './20261220_120000_stock_pixabay';
+import * as migration_20261221_120000_stock_ai_image from './20261221_120000_stock_ai_image';
 
 export const migrations = [
   {
@@ -47,5 +48,10 @@ export const migrations = [
     up: migration_20261220_120000_stock_pixabay.up,
     down: migration_20261220_120000_stock_pixabay.down,
     name: '20261220_120000_stock_pixabay'
+  },
+  {
+    up: migration_20261221_120000_stock_ai_image.up,
+    down: migration_20261221_120000_stock_ai_image.down,
+    name: '20261221_120000_stock_ai_image'
   },
 ];

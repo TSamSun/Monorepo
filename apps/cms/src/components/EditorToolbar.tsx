@@ -117,12 +117,6 @@ export const ImageIcon: React.FC<IconProps> = ({ size }) => (
     <path d="m4 14 3.8-3 2.8 2 1.9-1.4 3.5 2.4" />
   </svg>
 )
-export const SvgIcon: React.FC<IconProps> = ({ size }) => (
-  <svg {...svgProps(size)}>
-    <rect x="3" y="4" width="14" height="12" rx="2" />
-    <path d="m8 8-2 2 2 2M12 8l2 2-2 2" />
-  </svg>
-)
 export const ImportIcon: React.FC<IconProps> = ({ size }) => (
   <svg {...svgProps(size)}>
     <path d="M10 3.5v8.5M6.8 8.8 10 12l3.2-3.2" />
@@ -291,7 +285,6 @@ export interface EditorToolbarProps {
   onOrderedList: () => void
   onInsertImage: () => void
   onImportMarkdown?: () => void
-  onInsertSvg: () => void
   onInsertTable?: () => void
   tableDisabledHint?: string
   onAiFigure: (anchorRect: DOMRect) => void
@@ -318,7 +311,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onOrderedList,
   onInsertImage,
   onImportMarkdown,
-  onInsertSvg,
   onInsertTable,
   tableDisabledHint,
   onAiFigure,
@@ -539,12 +531,6 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                 onSelect={() => run(onImportMarkdown)}
               />
             )}
-            <MenuItem
-              icon={<SvgIcon />}
-              label="SVG 转 PNG"
-              hint="清洗并转换"
-              onSelect={() => run(onInsertSvg)}
-            />
             <MenuItem
               icon={<TableIcon />}
               label="表格"

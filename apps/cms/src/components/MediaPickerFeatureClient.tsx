@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useField } from '@payloadcms/ui'
 import {
@@ -8,6 +8,7 @@ import {
   $createLinkNode,
   $createUploadNode,
   $isLinkNode,
+  $isUploadNode,
   createClientFeature,
   INSERT_BLOCK_COMMAND,
   TOGGLE_LINK_COMMAND,
@@ -15,9 +16,11 @@ import {
 import {
   $createParagraphNode,
   $createTextNode,
+  $getNodeByKey,
   $getPreviousSelection,
   $getRoot,
   $getSelection,
+  $isNodeSelection,
   $isRangeSelection,
   FORMAT_ELEMENT_COMMAND,
   FORMAT_TEXT_COMMAND,
@@ -60,6 +63,7 @@ import {
   type EditorToolbarState,
   type SelectionRect,
 } from './EditorToolbar'
+import { ImageEditDialog, type EditableImageValue } from './ImageEditDialog'
 import { MediaPicker } from './MediaPicker'
 import type { MediaInsertFields, MediaItem, MediaTab } from './media-types'
 
@@ -177,6 +181,12 @@ interface LexicalCompactToolbarProps {
   editor: LexicalEditor
 }
 
+interface UploadOverlay {
+  key: string
+  rect: SelectionRect
+  value: EditableImageValue
+}
+
 export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ editor }) => {
   const titleField = useField<string>({ path: 'title' })
   const contentField = useField<unknown>({ path: 'content' })
@@ -186,6 +196,11 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
   const [selection, setSelection] = useState<LexicalSelectionState | null>(null)
   const [assistant, setAssistant] = useState<AiFigureSelection | null>(null)
   const [pickerTab, setPickerTab] = useState<MediaTab | null>(null)
+  const [uploadOverlays, setUploadOverlays] = useState<UploadOverlay[]>([])
+  const uploadOverlaysRef = useRef<UploadOverlay[]>([])
+  const [hoverUploadKey, setHoverUploadKey] = useState<string | null>(null)
+  const [selectedUploadKey, setSelectedUploadKey] = useState<string | null>(null)
+  const [editingUpload, setEditingUpload] = useState<{ key: string; value: EditableImageValue } | null>(null)
 
   useEffect(() => {
     const update = () => {
@@ -205,6 +220,210 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
       document.removeEventListener('selectionchange', onNativeSelectionChange)
     }
   }, [editor])
+
+  useEffect(() => {
+    uploadOverlaysRef.current = uploadOverlays
+  }, [uploadOverlays])
+
+  useEffect(() => {
+    const refresh = () => {
+      const next: UploadOverlay[] = []
+      const rootEl = editor.getRootElement()
+      const domUploads = rootEl
+        ? (Array.from(rootEl.querySelectorAll('.LexicalEditorTheme__upload')) as HTMLElement[])
+        : []
+      let uploadDomIndex = 0
+      editor.getEditorState().read(() => {
+        const visit = (node: LexicalNode) => {
+          if ($isUploadNode(node)) {
+            const el =
+              domUploads[uploadDomIndex] ||
+              (editor.getElementByKey(node.getKey()) as HTMLElement | null)
+            uploadDomIndex += 1
+            if (el) {
+              el.setAttribute('data-cms-upload-key', node.getKey())
+              const rect = el.getBoundingClientRect()
+              const data = node.getData() as {
+                relationTo?: string
+                value?: unknown
+                fields?: Record<string, unknown>
+              }
+              const fields = (data.fields || {}) as Record<string, unknown>
+              const domImg = el.querySelector('img') as HTMLImageElement | null
+              const domUrl = domImg?.getAttribute('src') || ''
+              const domWidth =
+                domImg && domImg.naturalWidth > 0 ? domImg.naturalWidth : undefined
+              const domHeight =
+                domImg && domImg.naturalHeight > 0 ? domImg.naturalHeight : undefined
+              const value: EditableImageValue = {
+                url: typeof fields.url === 'string' && fields.url ? fields.url : domUrl,
+                alt: typeof fields.alt === 'string' ? fields.alt : '',
+                caption: typeof fields.caption === 'string' ? fields.caption : '',
+                credit: typeof fields.credit === 'string' ? fields.credit : '',
+                mediaId:
+                  typeof data.value === 'number' || typeof data.value === 'string'
+                    ? data.value
+                    : undefined,
+                width: typeof fields.width === 'number' ? fields.width : domWidth,
+                height: typeof fields.height === 'number' ? fields.height : domHeight,
+              }
+              next.push({
+                key: node.getKey(),
+                rect: {
+                  top: rect.top,
+                  bottom: rect.bottom,
+                  left: rect.left,
+                  right: rect.right,
+                  width: rect.width,
+                  height: rect.height,
+                },
+                value,
+              })
+            }
+          }
+          const withChildren = node as unknown as { getChildren?: () => LexicalNode[] }
+          if (typeof withChildren.getChildren === 'function') {
+            for (const child of withChildren.getChildren()) visit(child)
+          }
+        }
+        visit($getRoot())
+      })
+      setUploadOverlays((prev) => {
+        if (prev.length === next.length) {
+          const same = prev.every((item, index) => {
+            const other = next[index]
+            if (!other) return false
+            return (
+              item.key === other.key &&
+              Math.abs(item.rect.top - other.rect.top) < 1 &&
+              Math.abs(item.rect.left - other.rect.left) < 1 &&
+              Math.abs(item.rect.right - other.rect.right) < 1 &&
+              Math.abs(item.rect.bottom - other.rect.bottom) < 1 &&
+              item.value.url === other.value.url &&
+              item.value.alt === other.value.alt &&
+              item.value.caption === other.value.caption &&
+              item.value.credit === other.value.credit &&
+              item.value.mediaId === other.value.mediaId
+            )
+          })
+          if (same) return prev
+        }
+        return next
+      })
+    }
+    let rafPending = false
+    const scheduleRefresh = () => {
+      if (rafPending) return
+      rafPending = true
+      window.requestAnimationFrame(() => {
+        rafPending = false
+        refresh()
+      })
+    }
+    refresh()
+    const raf = window.requestAnimationFrame(refresh)
+    const unregister = editor.registerUpdateListener(() => {
+      refresh()
+      editor.getEditorState().read(() => {
+        const selection = $getSelection()
+        let key: string | null = null
+        if ($isNodeSelection(selection)) {
+          const nodes = selection.getNodes()
+          const first = nodes[0]
+          if (first && $isUploadNode(first)) key = first.getKey()
+        } else if ($isRangeSelection(selection)) {
+          let node: LexicalNode | null = selection.anchor.getNode()
+          while (node) {
+            if (node.getType() === 'upload') {
+              key = node.getKey()
+              break
+            }
+            node = node.getParent()
+          }
+        }
+        setSelectedUploadKey(key)
+      })
+    })
+    const root = editor.getRootElement()
+    const onMouseMove = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      if (!target) return
+      const uploadEl = target.closest('[data-cms-upload-key]') as HTMLElement | null
+      const found = uploadEl?.getAttribute('data-cms-upload-key') || null
+      setHoverUploadKey(found)
+      if (found) scheduleRefresh()
+    }
+    const onMouseLeave = () => setHoverUploadKey(null)
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      if (!target) return
+      const uploadEl = target.closest('[data-cms-upload-key]') as HTMLElement | null
+      const key = uploadEl?.getAttribute('data-cms-upload-key')
+      if (key) {
+        setSelectedUploadKey(key)
+        scheduleRefresh()
+      }
+    }
+    if (root) {
+      root.addEventListener('mousemove', onMouseMove)
+      root.addEventListener('mouseleave', onMouseLeave)
+      root.addEventListener('click', onClick)
+    }
+    const onScroll = () => scheduleRefresh()
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
+    let observer: ResizeObserver | null = null
+    if (root && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(onScroll)
+      observer.observe(root)
+    }
+    return () => {
+      window.cancelAnimationFrame(raf)
+      unregister()
+      if (root) {
+        root.removeEventListener('mousemove', onMouseMove)
+        root.removeEventListener('mouseleave', onMouseLeave)
+        root.removeEventListener('click', onClick)
+      }
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
+      observer?.disconnect()
+    }
+  }, [editor])
+
+  const applyUploadEdit = (key: string, next: EditableImageValue) => {
+    editor.update(
+      () => {
+        const node = $getNodeByKey(key)
+        if (!$isUploadNode(node)) return
+        const data = node.getData() as {
+          relationTo: string
+          value: unknown
+          fields?: Record<string, unknown>
+          id?: string
+        }
+        const oldFields = (data.fields || {}) as Record<string, unknown>
+        const newData = {
+          ...data,
+          relationTo: 'media',
+          ...(next.mediaId !== undefined && next.mediaId !== '' ? { value: next.mediaId } : {}),
+          fields: {
+            ...oldFields,
+            alt: next.alt,
+            caption: next.caption,
+            credit: next.credit,
+            url: next.url,
+            ...(next.width !== undefined ? { width: next.width } : {}),
+            ...(next.height !== undefined ? { height: next.height } : {}),
+          },
+        }
+        node.setData(newData as never)
+      },
+      { discrete: true },
+    )
+    contentField.setValue(editor.getEditorState().toJSON())
+    focusEditor()
+  }
 
   const focusEditor = () => {
     requestAnimationFrame(() => {
@@ -477,7 +696,6 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
         onImportMarkdown={() => {
           window.dispatchEvent(new Event('immersive:open-import-markdown'))
         }}
-        onInsertSvg={() => setPickerTab('svg')}
         tableDisabledHint="Lexical 暂不支持表格"
         onAiFigure={(rect) => openAssistant(rect)}
         aiFigureDisabled={!selection}
@@ -507,6 +725,45 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
           />,
           document.body,
         )}
+
+      {uploadOverlays.map((overlay) => {
+        if (overlay.key !== hoverUploadKey && overlay.key !== selectedUploadKey) return null
+        if (typeof document === 'undefined' || pickerTab || editingUpload) return null
+        return createPortal(
+          <button
+            key={`edit-${overlay.key}`}
+            type="button"
+            className="editor-image-edit-btn"
+            style={{
+              position: 'fixed',
+              top: Math.max(8, overlay.rect.top + 8),
+              left: Math.max(8, overlay.rect.right - 96),
+              zIndex: 100003,
+            }}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              setEditingUpload({ key: overlay.key, value: overlay.value })
+            }}
+          >
+            编辑图片
+          </button>,
+          document.body,
+        )
+      })}
+
+      {editingUpload && (
+        <ImageEditDialog
+          value={editingUpload.value}
+          onClose={() => setEditingUpload(null)}
+          onSave={(next) => {
+            applyUploadEdit(editingUpload.key, next)
+            setEditingUpload(null)
+            setSelectedUploadKey(editingUpload.key)
+          }}
+        />
+      )}
 
       {pickerTab && (
         <MediaPicker

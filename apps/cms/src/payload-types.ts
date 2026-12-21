@@ -72,6 +72,7 @@ export interface Config {
     media: Media;
     users: User;
     'ai-providers': AiProvider;
+    'stock-providers': StockProvider;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -84,6 +85,7 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'ai-providers': AiProvidersSelect<false> | AiProvidersSelect<true>;
+    'stock-providers': StockProvidersSelect<false> | StockProvidersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -281,7 +283,7 @@ export interface Product {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * 文章配图与素材。生产环境文件保存在腾讯云 COS；支持后台上传、图库导入、AI 生图（Mock）与 SVG 转 PNG。
+ * 文章配图与素材。生产环境文件保存在腾讯云 COS；支持后台上传、图库导入与 AI 生图，并可在媒体库中编辑元数据。
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
@@ -356,7 +358,7 @@ export interface User {
   collection: 'users';
 }
 /**
- * 统一管理 AI 文本与配图供应商。API Key 使用 AES-256-GCM 加密保存，列表与接口只返回后 4 位掩码；同一能力只允许一个默认供应商。
+ * 统一管理 AI 文本、配图与生图供应商。API Key 使用 AES-256-GCM 加密保存，列表与接口只返回后 4 位掩码；同一能力只允许一个默认供应商。
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ai-providers".
@@ -367,13 +369,13 @@ export interface AiProvider {
    * 例如：DeepSeek、通义千问、豆包、OpenAI、OpenRouter、本地 Ollama、Napkin AI
    */
   name: string;
-  type: 'openai-compatible' | 'napkin' | 'anthropic';
+  type: 'openai-compatible' | 'openai-images' | 'napkin' | 'anthropic';
   /**
-   * OpenAI 兼容示例：https://api.deepseek.com/v1、https://dashscope.aliyuncs.com/compatible-mode/v1、http://127.0.0.1:11434/v1；Napkin 留空默认 https://api.napkin.ai
+   * OpenAI 兼容示例：https://api.deepseek.com/v1、https://dashscope.aliyuncs.com/compatible-mode/v1、http://127.0.0.1:11434/v1；生图留空默认 https://api.openai.com/v1；Napkin 留空默认 https://api.napkin.ai
    */
   baseUrl?: string | null;
   /**
-   * 例如 deepseek-chat、qwen-plus、gpt-4o-mini、llama3.1；Napkin 可填 napkin-v1
+   * 例如 deepseek-chat、qwen-plus、gpt-4o-mini、llama3.1；生图可填 gpt-image-1 / dall-e-3；Napkin 可填 napkin-v1
    */
   model?: string | null;
   /**
@@ -382,7 +384,7 @@ export interface AiProvider {
   apiKeyInput?: string | null;
   apiKeyEncrypted?: string | null;
   apiKeyLast4?: string | null;
-  capabilities: ('text' | 'figure')[];
+  capabilities: ('text' | 'figure' | 'image')[];
   enabled?: boolean | null;
   /**
    * 同一时间只能有一个默认文本供应商
@@ -392,6 +394,52 @@ export interface AiProvider {
    * 同一时间只能有一个默认配图供应商
    */
   defaultFigure?: boolean | null;
+  /**
+   * 同一时间只能有一个默认生图供应商
+   */
+  defaultImage?: boolean | null;
+  /**
+   * 仅对生图（image）能力生效，调用 /v1/images/generations 时作为 size 参数。
+   */
+  imageSize?: ('1024x1024' | '1536x1024' | '1024x1536' | '1792x1024' | '1024x1792' | 'auto') | null;
+  /**
+   * 仅对生图（image）能力生效；选择 auto 时不发送 quality 参数，由厂商默认决定。
+   */
+  imageQuality?: ('auto' | 'standard' | 'hd' | 'low' | 'medium' | 'high') | null;
+  /**
+   * 数字越小越靠前
+   */
+  sortOrder?: number | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * 管理免费图库（Pexels / Unsplash / Pixabay）接入配置。API Key 使用 AES-256-GCM 加密保存，列表只显示后 4 位掩码；同一时间只允许一个默认图库供应商。
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-providers".
+ */
+export interface StockProvider {
+  id: number;
+  /**
+   * 每个供应商仅保留一条记录，对应 MediaPicker「图库」中的来源。
+   */
+  provider: 'pexels' | 'unsplash' | 'pixabay';
+  /**
+   * 展示名称，例如 Pexels / Unsplash / Pixabay。
+   */
+  name: string;
+  /**
+   * 仅用于写入新 Key：保存后立即加密，接口与页面均不会回显；编辑时留空表示保持原 Key 不变。
+   */
+  apiKeyInput?: string | null;
+  apiKeyEncrypted?: string | null;
+  apiKeyLast4?: string | null;
+  enabled?: boolean | null;
+  /**
+   * 同一时间只能有一个默认图库供应商；MediaPicker 打开「图库」时默认选中。
+   */
+  isDefault?: boolean | null;
   /**
    * 数字越小越靠前
    */
@@ -442,6 +490,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'ai-providers';
         value: number | AiProvider;
+      } | null)
+    | ({
+        relationTo: 'stock-providers';
+        value: number | StockProvider;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -621,6 +673,25 @@ export interface AiProvidersSelect<T extends boolean = true> {
   enabled?: T;
   defaultText?: T;
   defaultFigure?: T;
+  defaultImage?: T;
+  imageSize?: T;
+  imageQuality?: T;
+  sortOrder?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "stock-providers_select".
+ */
+export interface StockProvidersSelect<T extends boolean = true> {
+  provider?: T;
+  name?: T;
+  apiKeyInput?: T;
+  apiKeyEncrypted?: T;
+  apiKeyLast4?: T;
+  enabled?: T;
+  isDefault?: T;
   sortOrder?: T;
   updatedAt?: T;
   createdAt?: T;

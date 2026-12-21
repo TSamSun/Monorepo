@@ -65,7 +65,7 @@ export async function validateRasterImage(input: {
 
   const head = buffer.subarray(0, 4096).toString('utf8').toLowerCase()
   if (head.includes('<svg') || head.includes('<!doctype svg')) {
-    throw new ImageValidationError('不支持直接上传 SVG，请使用后台「SVG 转 PNG」工具')
+    throw new ImageValidationError('不支持直接上传 SVG 图片，请先转换为 PNG / JPEG / WebP 后上传')
   }
 
   let metadata: Metadata

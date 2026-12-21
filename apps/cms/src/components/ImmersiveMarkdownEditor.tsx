@@ -40,6 +40,7 @@ import {
 
 import { buildMarkdownFigure } from '../lib/media-markdown'
 import { AiFigureAssistant, type AiFigureSelection } from './AiFigureAssistant'
+import { ImageEditDialog, type EditableImageValue } from './ImageEditDialog'
 import {
   EditorSelectionToolbar,
   EditorToolbar,
@@ -61,6 +62,21 @@ interface EditorSelectionState {
     width: number
     height: number
   }
+}
+
+interface SimpleRect {
+  top: number
+  left: number
+  right: number
+  bottom: number
+  width: number
+  height: number
+}
+
+interface MarkdownImageHit {
+  nodeType: 'figure' | 'image'
+  index: number
+  value: EditableImageValue
 }
 
 function walkMdast(
@@ -304,6 +320,12 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
 
   const [pickerTab, setPickerTab] = useState<MediaTab | null>(null)
   const [selectionState, setSelectionState] = useState<EditorSelectionState | null>(null)
+  const [hoverImage, setHoverImage] = useState<{ hit: MarkdownImageHit; rect: SimpleRect } | null>(null)
+  const [selectedImage, setSelectedImage] = useState<{ hit: MarkdownImageHit; rect: SimpleRect } | null>(null)
+  const [editingImage, setEditingImage] = useState<MarkdownImageHit | null>(null)
+  const hoverElementRef = useRef<HTMLElement | null>(null)
+  const selectedElementRef = useRef<HTMLElement | null>(null)
+  const hoverClearTimerRef = useRef<number | null>(null)
   const [aiFigureSelection, setAiFigureSelection] = useState<AiFigureSelection | null>(null)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewHtml, setPreviewHtml] = useState<string | null>(null)
@@ -347,6 +369,276 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
       setSelectionState(null)
     }
   }, [])
+
+  const rectOf = (el: HTMLElement): SimpleRect => {
+    const rect = el.getBoundingClientRect()
+    return {
+      top: rect.top,
+      left: rect.left,
+      right: rect.right,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
+    }
+  }
+
+  const resolveImageHit = useCallback(
+    (target: HTMLElement): { hit: MarkdownImageHit; rect: SimpleRect; element: HTMLElement } | null => {
+      const editor = editorRef.current
+      if (!editor || !editorReadyRef.current) return null
+      const root = editorRootRef.current
+      if (!root || !root.contains(target)) return null
+      try {
+        const view = editor.ctx.get(editorViewCtx)
+        const figureEl = target.closest('figure.article-figure') as HTMLElement | null
+        if (figureEl && root.contains(figureEl)) {
+          let figureIndex = 0
+          let found: MarkdownImageHit | null = null
+          view.state.doc.descendants((node, pos) => {
+            if (found) return false
+            if (node.type.name === 'figure') {
+              const dom = view.nodeDOM(pos)
+              if (dom && (dom === figureEl || (dom as Element).contains(figureEl))) {
+                const attrs = node.attrs as FigureParts
+                found = {
+                  nodeType: 'figure',
+                  index: figureIndex,
+                  value: {
+                    url: attrs.url || '',
+                    alt: attrs.alt || '',
+                    caption: attrs.caption || '',
+                    credit: attrs.credit || '',
+                  },
+                }
+                return false
+              }
+              figureIndex += 1
+            }
+            return true
+          })
+          if (found) return { hit: found, rect: rectOf(figureEl), element: figureEl }
+        }
+        const imgEl = target.closest('img') as HTMLImageElement | null
+        if (
+          imgEl &&
+          root.contains(imgEl) &&
+          !imgEl.classList.contains('ProseMirror-separator')
+        ) {
+          let imageIndex = 0
+          let found: MarkdownImageHit | null = null
+          view.state.doc.descendants((node, pos) => {
+            if (found) return false
+            if (node.type.name === 'image') {
+              const dom = view.nodeDOM(pos)
+              if (dom && (dom === imgEl || (dom as Element).contains(imgEl))) {
+                found = {
+                  nodeType: 'image',
+                  index: imageIndex,
+                  value: {
+                    url: String(node.attrs.src || ''),
+                    alt: String(node.attrs.alt || ''),
+                    caption: String(node.attrs.title || ''),
+                    credit: '',
+                  },
+                }
+                return false
+              }
+              imageIndex += 1
+            }
+            return true
+          })
+          if (!found) {
+            const plainImages = Array.from(root.querySelectorAll('img')).filter(
+              (img) =>
+                !img.closest('figure.article-figure') &&
+                !img.classList.contains('ProseMirror-separator'),
+            )
+            const domIndex = plainImages.indexOf(imgEl)
+            if (domIndex >= 0) {
+              let idx = 0
+              view.state.doc.descendants((node) => {
+                if (found) return false
+                if (node.type.name === 'image') {
+                  if (idx === domIndex) {
+                    found = {
+                      nodeType: 'image',
+                      index: idx,
+                      value: {
+                        url: String(node.attrs.src || ''),
+                        alt: String(node.attrs.alt || ''),
+                        caption: String(node.attrs.title || ''),
+                        credit: '',
+                      },
+                    }
+                    return false
+                  }
+                  idx += 1
+                }
+                return true
+              })
+            }
+          }
+          if (found) return { hit: found, rect: rectOf(imgEl), element: imgEl }
+        }
+      } catch {
+        return null
+      }
+      return null
+    },
+    [],
+  )
+
+  const cancelHoverClear = useCallback(() => {
+    if (hoverClearTimerRef.current !== null) {
+      window.clearTimeout(hoverClearTimerRef.current)
+      hoverClearTimerRef.current = null
+    }
+  }, [])
+
+  const scheduleHoverClear = useCallback(() => {
+    cancelHoverClear()
+    hoverClearTimerRef.current = window.setTimeout(() => {
+      hoverElementRef.current = null
+      setHoverImage(null)
+    }, 220)
+  }, [cancelHoverClear])
+
+  const handleImageMouseMove = (event: React.MouseEvent) => {
+    const target = event.target as HTMLElement | null
+    if (!target) return
+    const resolved = resolveImageHit(target)
+    if (!resolved) {
+      if (hoverElementRef.current) scheduleHoverClear()
+      return
+    }
+    cancelHoverClear()
+    hoverElementRef.current = resolved.element
+    setHoverImage((prev) => {
+      if (
+        prev &&
+        prev.hit.nodeType === resolved.hit.nodeType &&
+        prev.hit.index === resolved.hit.index &&
+        Math.abs(prev.rect.top - resolved.rect.top) < 2 &&
+        Math.abs(prev.rect.left - resolved.rect.left) < 2
+      ) {
+        return prev
+      }
+      return { hit: resolved.hit, rect: resolved.rect }
+    })
+  }
+
+  const handleImageClick = (event: React.MouseEvent) => {
+    const target = event.target as HTMLElement | null
+    if (!target) return
+    const resolved = resolveImageHit(target)
+    if (!resolved) {
+      selectedElementRef.current = null
+      setSelectedImage(null)
+      return
+    }
+    selectedElementRef.current = resolved.element
+    setSelectedImage({ hit: resolved.hit, rect: resolved.rect })
+  }
+
+  const applyImageEdit = (hit: MarkdownImageHit, next: EditableImageValue) => {
+    const editor = editorRef.current
+    if (!editor || !editorReadyRef.current) return
+    try {
+      const view = editor.ctx.get(editorViewCtx)
+      let targetPos = -1
+      let counter = 0
+      if (hit.nodeType === 'figure') {
+        view.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'figure') {
+            if (counter === hit.index) {
+              targetPos = pos
+              return false
+            }
+            counter += 1
+          }
+          return true
+        })
+        if (targetPos < 0) return
+        view.dispatch(
+          view.state.tr.setNodeMarkup(targetPos, undefined, {
+            url: next.url,
+            alt: next.alt,
+            caption: next.caption,
+            credit: next.credit,
+          }),
+        )
+      } else {
+        view.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'image') {
+            if (counter === hit.index) {
+              targetPos = pos
+              return false
+            }
+            counter += 1
+          }
+          return true
+        })
+        if (targetPos < 0) return
+        const $pos = view.state.doc.resolve(targetPos)
+        const parent = $pos.parent
+        const figureType = view.state.schema.nodes.figure
+        if (
+          figureType &&
+          $pos.depth > 0 &&
+          parent.type.name === 'paragraph' &&
+          parent.childCount === 1
+        ) {
+          const start = $pos.before()
+          const figureNode = figureType.create({
+            url: next.url,
+            alt: next.alt,
+            caption: next.caption,
+            credit: next.credit,
+          })
+          view.dispatch(view.state.tr.replaceWith(start, start + parent.nodeSize, figureNode))
+        } else {
+          view.dispatch(
+            view.state.tr.setNodeMarkup(targetPos, undefined, {
+              src: next.url,
+              alt: next.alt,
+              title: next.caption || null,
+            }),
+          )
+        }
+      }
+      const nextMarkdown = editor.action(getMarkdown())
+      lastEmittedRef.current = nextMarkdown
+      setValueRef.current(nextMarkdown)
+    } catch (error) {
+      console.error('[immersive-markdown] 更新图片失败', error)
+    }
+  }
+
+  useEffect(() => {
+    if (!hoverImage && !selectedImage) return
+    const refresh = () => {
+      const hoverEl = hoverElementRef.current
+      if (hoverEl && hoverEl.isConnected) {
+        setHoverImage((prev) => (prev ? { ...prev, rect: rectOf(hoverEl) } : prev))
+      }
+      const selectedEl = selectedElementRef.current
+      if (selectedEl && selectedEl.isConnected) {
+        setSelectedImage((prev) => (prev ? { ...prev, rect: rectOf(selectedEl) } : prev))
+      }
+    }
+    window.addEventListener('scroll', refresh, true)
+    window.addEventListener('resize', refresh)
+    return () => {
+      window.removeEventListener('scroll', refresh, true)
+      window.removeEventListener('resize', refresh)
+    }
+  }, [hoverImage, selectedImage])
+
+  useEffect(() => {
+    return () => {
+      cancelHoverClear()
+    }
+  }, [cancelHoverClear])
 
   useEffect(() => {
     const root = editorRootRef.current
@@ -633,7 +925,6 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
         onImportMarkdown={() => {
           window.dispatchEvent(new Event('immersive:open-import-markdown'))
         }}
-        onInsertSvg={() => openPicker('svg')}
         onInsertTable={handleInsertTable}
         onAiFigure={(rect) => openAiFigure(rect)}
         aiFigureDisabled={!selectionState}
@@ -647,6 +938,9 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
 
       <div
         className="immersive-markdown-editor"
+        onMouseMove={handleImageMouseMove}
+        onMouseLeave={scheduleHoverClear}
+        onClick={handleImageClick}
         onMouseUp={() => window.setTimeout(refreshSelection, 0)}
         onKeyUp={() => window.setTimeout(refreshSelection, 0)}
         onCompositionEnd={() => window.setTimeout(refreshSelection, 0)}
@@ -742,6 +1036,52 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
           </div>,
           document.body,
         )}
+
+      {(selectedImage || hoverImage) &&
+        typeof document !== 'undefined' &&
+        !pickerTab &&
+        !editingImage &&
+        createPortal(
+          <button
+            type="button"
+            className="editor-image-edit-btn"
+            style={{
+              position: 'fixed',
+              top: Math.max(8, (selectedImage || hoverImage)!.rect.top + 8),
+              left: Math.max(
+                8,
+                (selectedImage || hoverImage)!.rect.right - 96,
+              ),
+              zIndex: 100003,
+            }}
+            onMouseDown={(event) => event.preventDefault()}
+            onMouseEnter={cancelHoverClear}
+            onMouseLeave={scheduleHoverClear}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              const active = selectedImage || hoverImage
+              if (active) setEditingImage(active.hit)
+            }}
+          >
+            编辑图片
+          </button>,
+          document.body,
+        )}
+
+      {editingImage && (
+        <ImageEditDialog
+          value={editingImage.value}
+          onClose={() => setEditingImage(null)}
+          onSave={(next) => {
+            applyImageEdit(editingImage, next)
+            setEditingImage(null)
+            setSelectedImage(null)
+            setHoverImage(null)
+            focusEditor()
+          }}
+        />
+      )}
 
       {pickerTab && (
         <MediaPicker

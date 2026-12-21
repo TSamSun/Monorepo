@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type {
   AiProviderStatus,
@@ -13,16 +13,31 @@ import type {
 
 interface MediaPickerProps {
   initialTab?: MediaTab
+  mode?: 'insert' | 'replace'
   onClose: () => void
   onInsert: (media: MediaItem, fields: MediaInsertFields) => void
+}
+
+interface MediaEditDraft {
+  id: number | string
+  alt: string
+  caption: string
+  credit: string
+  author: string
+  authorUsername: string
+  authorUrl: string
+  sourceUrl: string
+  license: string
 }
 
 const TABS: Array<{ id: MediaTab; label: string }> = [
   { id: 'library', label: '媒体库' },
   { id: 'stock', label: '图库' },
   { id: 'ai', label: 'AI 生图' },
-  { id: 'svg', label: 'SVG 转 PNG' },
 ]
+
+const STOCK_SETTINGS_URL = '/admin/collections/stock-providers'
+const AI_SETTINGS_URL = '/admin/collections/ai-providers'
 
 async function readError(response: Response): Promise<string> {
   try {
@@ -34,7 +49,12 @@ async function readError(response: Response): Promise<string> {
   return `请求失败（HTTP ${response.status}）`
 }
 
-export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library', onClose, onInsert }) => {
+export const MediaPicker: React.FC<MediaPickerProps> = ({
+  initialTab = 'library',
+  mode = 'insert',
+  onClose,
+  onInsert,
+}) => {
   const [activeTab, setActiveTab] = useState<MediaTab>(initialTab)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -48,8 +68,12 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
+  // 媒体库元数据编辑
+  const [editing, setEditing] = useState<MediaEditDraft | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
+
   // 图库
-  const [stockProvider, setStockProvider] = useState<'pexels' | 'unsplash' | 'pixabay'>('pexels')
+  const [stockProvider, setStockProvider] = useState<'pexels' | 'unsplash' | 'pixabay' | ''>('')
   const [stockStatuses, setStockStatuses] = useState<StockProviderStatus[]>([])
   const [stockQuery, setStockQuery] = useState('')
   const [stockItems, setStockItems] = useState<StockItem[]>([])
@@ -58,18 +82,9 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
 
   // AI
   const [aiStatuses, setAiStatuses] = useState<AiProviderStatus[]>([])
-  const [aiProvider, setAiProvider] = useState('mock')
+  const [aiProvider, setAiProvider] = useState('')
   const [aiPrompt, setAiPrompt] = useState('')
   const [aiLoading, setAiLoading] = useState(false)
-
-  // SVG
-  const [svgCode, setSvgCode] = useState('')
-  const [svgAlt, setSvgAlt] = useState('')
-  const [svgCaption, setSvgCaption] = useState('')
-  const [svgCredit, setSvgCredit] = useState('')
-  const [svgLoading, setSvgLoading] = useState(false)
-  const [svgResult, setSvgResult] = useState<{ media: MediaItem; markdown: string } | null>(null)
-  const svgFileRef = useRef<HTMLInputElement | null>(null)
 
   // 选中项（媒体库 / 图库导入 / AI 结果共用插入表单）
   const [selected, setSelected] = useState<{
@@ -99,6 +114,21 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
     }
   }, [])
 
+  const pickStockProvider = useCallback(
+    (providers: StockProviderStatus[], current: string): 'pexels' | 'unsplash' | 'pixabay' | '' => {
+      const available = providers.filter((provider) => provider.enabled !== false)
+      const currentStatus = current ? available.find((provider) => provider.id === current) : undefined
+      if (currentStatus) return currentStatus.id
+      const preferred =
+        available.find((provider) => provider.isDefault && provider.configured) ||
+        available.find((provider) => provider.configured) ||
+        available.find((provider) => provider.isDefault) ||
+        available[0]
+      return preferred ? preferred.id : ''
+    },
+    [],
+  )
+
   const fetchStatuses = useCallback(async () => {
     try {
       const [stockRes, aiRes] = await Promise.all([
@@ -109,28 +139,51 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
         const data = (await stockRes.json()) as { providers?: StockProviderStatus[] }
         const providers = data.providers ?? []
         setStockStatuses(providers)
-        setStockProvider((current) => {
-          const currentStatus = providers.find((provider) => provider.id === current)
-          if (currentStatus?.configured) return current
-          const firstConfigured = providers.find((provider) => provider.configured)
-          return firstConfigured
-            ? (firstConfigured.id as 'pexels' | 'unsplash' | 'pixabay')
-            : current
-        })
+        setStockProvider((current) => pickStockProvider(providers, current))
       }
       if (aiRes.ok) {
-        const data = (await aiRes.json()) as { providers?: AiProviderStatus[] }
-        setAiStatuses(data.providers ?? [])
+        const data = (await aiRes.json()) as {
+          providers?: AiProviderStatus[]
+          defaultProviderId?: string | null
+        }
+        const providers = data.providers ?? []
+        setAiStatuses(providers)
+        setAiProvider((current) => {
+          if (current && providers.some((provider) => provider.id === current)) return current
+          if (
+            data.defaultProviderId &&
+            providers.some((provider) => provider.id === data.defaultProviderId)
+          ) {
+            return data.defaultProviderId
+          }
+          return (
+            providers.find((provider) => provider.isDefault)?.id ||
+            providers[0]?.id ||
+            ''
+          )
+        })
       }
     } catch {
       // 状态读取失败不阻塞界面，具体操作时会提示
     }
-  }, [])
+  }, [pickStockProvider])
 
   useEffect(() => {
     void fetchMedia('')
     void fetchStatuses()
   }, [fetchMedia, fetchStatuses])
+
+  const availableStockStatuses = useMemo(
+    () => stockStatuses.filter((status) => status.enabled !== false),
+    [stockStatuses],
+  )
+
+  const currentStockStatus = useMemo(
+    () => availableStockStatuses.find((status) => status.id === stockProvider) || null,
+    [availableStockStatuses, stockProvider],
+  )
+
+  const stockReady = Boolean(currentStockStatus?.configured)
 
   const selectMedia = (media: MediaItem) => {
     setSelected({
@@ -142,6 +195,58 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
     })
     setError(null)
     setNotice(null)
+  }
+
+  const openEdit = (media: MediaItem) => {
+    setEditing({
+      id: media.id,
+      alt: media.alt || '',
+      caption: media.caption || '',
+      credit: media.credit || '',
+      author: media.author || '',
+      authorUsername: media.authorUsername || '',
+      authorUrl: media.authorUrl || '',
+      sourceUrl: media.sourceUrl || '',
+      license: media.license || '',
+    })
+    setError(null)
+    setNotice(null)
+  }
+
+  const handleSaveEdit = async () => {
+    if (!editing) return
+    setSavingEdit(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const response = await fetch('/api/media-tools/media', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(editing),
+      })
+      if (!response.ok) throw new Error(await readError(response))
+      const data = (await response.json()) as { media?: MediaItem }
+      if (!data.media) throw new Error('更新响应缺少媒体信息')
+      const updated = data.media
+      setMediaItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+      setSelected((prev) => {
+        if (!prev || prev.media.id !== updated.id) return prev
+        return {
+          ...prev,
+          media: updated,
+          alt: updated.alt || '',
+          caption: updated.caption || '',
+          credit: updated.credit || updated.author || '',
+        }
+      })
+      setEditing(null)
+      setNotice('媒体元数据已保存')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存元数据失败')
+    } finally {
+      setSavingEdit(false)
+    }
   }
 
   const handleUpload = async (file: File) => {
@@ -186,6 +291,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
       setMediaItems((prev) => prev.filter((item) => item.id !== media.id))
       setMediaTotal((prev) => Math.max(0, prev - 1))
       if (selected?.media.id === media.id) setSelected(null)
+      if (editing?.id === media.id) setEditing(null)
       setNotice('已删除')
     } catch (err) {
       setError(err instanceof Error ? err.message : '删除失败')
@@ -195,6 +301,14 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
   }
 
   const handleStockSearch = async () => {
+    if (!stockProvider) {
+      setError('未启用图库供应商，请前往「设置 → 图库供应商」配置')
+      return
+    }
+    if (!stockReady) {
+      setError('当前图库供应商未配置 API Key，请前往「设置 → 图库供应商」配置')
+      return
+    }
     if (!stockQuery.trim()) {
       setError('请输入图库搜索关键词')
       return
@@ -252,6 +366,10 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
   }
 
   const handleAiGenerate = async (insertAfter = false) => {
+    if (!aiProvider) {
+      setError('请先在「设置 → AI 供应商」配置并启用生图供应商（openai-images / image）')
+      return
+    }
     if (!aiPrompt.trim()) {
       setError('请输入生图提示词')
       return
@@ -281,7 +399,11 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
         markdown: data.markdown || '',
       })
       setMediaItems((prev) => [data.media as MediaItem, ...prev])
-      setNotice(data.mock ? '已生成 Mock 演示图并保存到媒体库' : '已生成图片并保存到媒体库')
+      setNotice(
+        data.mock
+          ? '已生成 Mock 演示图（仅开发/测试）并保存到媒体库'
+          : '已生成图片并保存到媒体库',
+      )
       if (insertAfter) {
         onInsert(data.media, {
           alt: data.media.alt || '',
@@ -296,70 +418,6 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
     }
   }
 
-  const handleSvgConvert = async (insertAfter = false) => {
-    if (!svgCode.trim()) {
-      setError('请粘贴 SVG 代码或上传 .svg 文件')
-      return
-    }
-    setSvgLoading(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const response = await fetch('/api/media-tools/svg-to-png', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
-          svg: svgCode,
-          alt: svgAlt,
-          caption: svgCaption,
-          credit: svgCredit,
-        }),
-      })
-      if (!response.ok) throw new Error(await readError(response))
-      const data = (await response.json()) as {
-        media?: MediaItem
-        markdown?: string
-        width?: number
-        height?: number
-      }
-      if (!data.media) throw new Error('转换响应缺少媒体信息')
-      const result = { media: data.media, markdown: data.markdown || '' }
-      setSvgResult(result)
-      setMediaItems((prev) => [data.media as MediaItem, ...prev])
-      setNotice(`已转换为 2x PNG（${data.width}×${data.height}）并保存到媒体库`)
-      if (insertAfter) {
-        onInsert(data.media, {
-          alt: data.media.alt || '',
-          caption: data.media.caption || '',
-          credit: data.media.credit || '',
-        })
-      }
-    } catch (err) {
-      setSvgResult(null)
-      setError(err instanceof Error ? err.message : 'SVG 转换失败')
-    } finally {
-      setSvgLoading(false)
-    }
-  }
-
-  const handleSvgFile = async (file: File) => {
-    setError(null)
-    if (file.size > 200 * 1024) {
-      setError('SVG 文件超过大小限制（最大 200KB）')
-      return
-    }
-    try {
-      const text = await file.text()
-      setSvgCode(text)
-      if (!svgAlt) setSvgAlt(file.name.replace(/\.svg$/i, ''))
-    } catch {
-      setError('读取 SVG 文件失败')
-    } finally {
-      if (svgFileRef.current) svgFileRef.current.value = ''
-    }
-  }
-
   const handleInsertSelected = () => {
     if (!selected) return
     onInsert(selected.media, {
@@ -369,23 +427,18 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
     })
   }
 
-  const copyText = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setNotice('已复制 Markdown')
-    } catch {
-      setError('复制失败，请手动选择文本复制')
-    }
-  }
+  const currentAiProvider = aiStatuses.find((provider) => provider.id === aiProvider) || null
 
   return (
     <div className="media-picker-overlay" role="dialog" aria-modal="true" aria-label="插入图片与素材">
       <div className="media-picker">
         <div className="media-picker-header">
           <div>
-            <strong>插入图片 / 素材</strong>
+            <strong>{mode === 'replace' ? '更换图片 / 素材' : '插入图片 / 素材'}</strong>
             <span className="media-picker-subtitle">
-              所有素材仅管理员可见；上传与转换均通过服务端完成并保存到媒体库。
+              {mode === 'replace'
+                ? '从媒体库、图库或 AI 生图选择替换图片，返回后点击保存生效。'
+                : '所有素材仅管理员可见；上传、图库导入与 AI 生图均通过服务端完成并保存到媒体库。'}
             </span>
           </div>
           <button type="button" className="media-picker-close" onClick={onClose} aria-label="关闭">
@@ -482,6 +535,9 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
                         <button type="button" onClick={() => selectMedia(item)}>
                           选择
                         </button>
+                        <button type="button" onClick={() => openEdit(item)}>
+                          编辑
+                        </button>
                         <button
                           type="button"
                           className="is-danger"
@@ -504,16 +560,22 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
                 <select
                   value={stockProvider}
                   onChange={(event) => {
-                    setStockProvider(event.target.value as 'pexels' | 'unsplash' | 'pixabay')
+                    setStockProvider(event.target.value as 'pexels' | 'unsplash' | 'pixabay' | '')
                     setStockItems([])
                     setStockTotal(0)
                     setNotice(null)
                     setError(null)
                   }}
+                  disabled={availableStockStatuses.length === 0}
                 >
-                  <option value="pexels">Pexels</option>
-                  <option value="unsplash">Unsplash</option>
-                  <option value="pixabay">Pixabay</option>
+                  {availableStockStatuses.length === 0 && <option value="">未启用图库供应商</option>}
+                  {availableStockStatuses.map((status) => (
+                    <option key={status.id} value={status.id}>
+                      {status.name}
+                      {status.configured ? '' : '（未配置）'}
+                      {status.isDefault ? '（默认）' : ''}
+                    </option>
+                  ))}
                 </select>
                 <input
                   type="search"
@@ -526,24 +588,63 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
                     }
                   }}
                   placeholder="搜索免费图库（如：minimal desk）"
+                  disabled={!stockReady}
                 />
-                <button type="button" className="is-primary" onClick={() => void handleStockSearch()} disabled={stockLoading}>
+                <button
+                  type="button"
+                  className="is-primary"
+                  onClick={() => void handleStockSearch()}
+                  disabled={stockLoading || !stockReady}
+                >
                   {stockLoading ? '搜索中…' : '搜索图库'}
                 </button>
               </div>
               <div className="media-picker-meta">
-                {stockStatuses.map((status) => (
-                  <span key={status.id} className={status.configured ? 'is-ok' : 'is-pending'}>
-                    {status.name}：{status.configured ? '已配置' : `待配置 ${status.requiredEnv}`}
+                {availableStockStatuses.length === 0 && (
+                  <span className="is-pending">
+                    未启用任何图库供应商，
+                    <a className="media-picker-link" href={STOCK_SETTINGS_URL} target="_blank" rel="noreferrer">
+                      去设置配置
+                    </a>
+                  </span>
+                )}
+                {availableStockStatuses.map((status) => (
+                  <span
+                    key={status.id}
+                    className={status.configured ? 'is-ok' : 'is-pending'}
+                  >
+                    {status.name}：
+                    {status.configured
+                      ? status.source === 'env'
+                        ? '已配置（环境变量兜底）'
+                        : '已配置'
+                      : '未配置'}
+                    {status.isDefault ? ' · 默认' : ''}
                   </span>
                 ))}
+                {availableStockStatuses.length > 0 && (
+                  <a className="media-picker-link" href={STOCK_SETTINGS_URL} target="_blank" rel="noreferrer">
+                    去设置配置
+                  </a>
+                )}
                 {stockItems.length > 0 && <span> · 找到 {stockTotal} 张</span>}
               </div>
-              {stockItems.length === 0 ? (
+              {!stockReady && availableStockStatuses.length > 0 && (
+                <div className="media-picker-empty">
+                  当前图库供应商「{currentStockStatus?.name || stockProvider}」未配置 API Key，
+                  请前往
+                  <a className="media-picker-link" href={STOCK_SETTINGS_URL} target="_blank" rel="noreferrer">
+                    设置 → 图库供应商
+                  </a>
+                  配置后再搜索；文章编辑器内不填写密钥。
+                </div>
+              )}
+              {stockReady && stockItems.length === 0 ? (
                 <div className="media-picker-empty">
                   搜索后选择图片，点击「下载原图」保存到媒体库，并记录作者、来源链接与许可信息。
                 </div>
-              ) : (
+              ) : null}
+              {stockItems.length > 0 && (
                 <div className="media-picker-grid">
                   {stockItems.map((item) => (
                     <div
@@ -579,150 +680,196 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
           {activeTab === 'ai' && (
             <div className="media-picker-pane">
               <div className="media-picker-meta">
+                {aiStatuses.length === 0 && (
+                  <span className="is-pending">
+                    尚未配置可用的 AI 生图供应商，
+                    <a className="media-picker-link" href={AI_SETTINGS_URL} target="_blank" rel="noreferrer">
+                      去设置配置
+                    </a>
+                  </span>
+                )}
                 {aiStatuses.map((provider) => (
                   <span key={provider.id} className={provider.configured ? 'is-ok' : 'is-pending'}>
-                    {provider.name}：{provider.configured ? '可用' : `待接入${provider.requiredEnv ? `（${provider.requiredEnv}）` : ''}`}
+                    {provider.name}：{provider.configured ? '可用' : '不可用'}
+                    {provider.mock ? ' · Mock（仅开发/测试）' : ''}
+                    {provider.isDefault ? ' · 默认' : ''}
                   </span>
                 ))}
+                {aiStatuses.length > 0 && (
+                  <a className="media-picker-link" href={AI_SETTINGS_URL} target="_blank" rel="noreferrer">
+                    去设置配置
+                  </a>
+                )}
               </div>
-              <div className="media-picker-form">
-                <label>
-                  生图 Provider
-                  <select value={aiProvider} onChange={(event) => setAiProvider(event.target.value)}>
-                    {aiStatuses.length === 0 && <option value="mock">Mock 演示</option>}
-                    {aiStatuses.map((provider) => (
-                      <option key={provider.id} value={provider.id} disabled={!provider.configured}>
-                        {provider.name}
-                        {provider.configured ? '' : '（待接入）'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  提示词
-                  <textarea
-                    rows={3}
-                    value={aiPrompt}
-                    onChange={(event) => setAiPrompt(event.target.value)}
-                    placeholder="描述想要的画面，例如：极简书桌、青瓷色调、柔和侧光"
-                  />
-                </label>
-                <div className="media-picker-form-actions">
-                  <button
-                    type="button"
-                    className="is-primary"
-                    onClick={() => void handleAiGenerate(false)}
-                    disabled={aiLoading}
-                  >
-                    {aiLoading ? '生成中…' : '生成并保存到媒体库'}
-                  </button>
-                  <button type="button" onClick={() => void handleAiGenerate(true)} disabled={aiLoading}>
-                    生成并直接插入
-                  </button>
+              {aiStatuses.length === 0 ? (
+                <div className="media-picker-empty">
+                  请在
+                  <a className="media-picker-link" href={AI_SETTINGS_URL} target="_blank" rel="noreferrer">
+                    设置 → AI 供应商
+                  </a>
+                  新增类型为「OpenAI 兼容生图（openai-images）」、勾选生图（image）能力并启用的供应商。
                 </div>
-                <p className="media-picker-hint">
-                  真实厂商尚未选定，当前仅提供 Mock 演示图；密钥只会配置在服务端环境变量，不会发送到浏览器。
-                </p>
-              </div>
+              ) : (
+                <div className="media-picker-form">
+                  <label>
+                    生图供应商
+                    <select value={aiProvider} onChange={(event) => setAiProvider(event.target.value)}>
+                      {aiStatuses.map((provider) => (
+                        <option key={provider.id} value={provider.id} disabled={!provider.configured}>
+                          {provider.name}
+                          {provider.model ? ` · ${provider.model}` : ''}
+                          {provider.isDefault ? '（默认）' : ''}
+                          {provider.mock ? '（仅开发/测试）' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    提示词
+                    <textarea
+                      rows={3}
+                      value={aiPrompt}
+                      onChange={(event) => setAiPrompt(event.target.value)}
+                      placeholder="描述想要的画面，例如：极简书桌、青瓷色调、柔和侧光"
+                    />
+                  </label>
+                  <div className="media-picker-form-actions">
+                    <button
+                      type="button"
+                      className="is-primary"
+                      onClick={() => void handleAiGenerate(false)}
+                      disabled={aiLoading || !aiProvider}
+                    >
+                      {aiLoading ? '生成中…' : '生成并保存到媒体库'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleAiGenerate(true)}
+                      disabled={aiLoading || !aiProvider}
+                    >
+                      生成并直接插入
+                    </button>
+                  </div>
+                  <p className="media-picker-hint">
+                    {currentAiProvider?.mock
+                      ? '当前为 Mock 演示（仅开发/测试），生成占位图，不代表真实 AI 输出。'
+                      : '生图供应商、模型与 API Key 在「设置 → AI 供应商」中管理；密钥仅服务端解密使用，不会发送到浏览器。'}
+                    {currentAiProvider && !currentAiProvider.mock
+                      ? ` 当前：${currentAiProvider.name}${currentAiProvider.imageSize ? ` · ${currentAiProvider.imageSize}` : ''}${currentAiProvider.imageQuality ? ` · ${currentAiProvider.imageQuality}` : ''}`
+                      : ''}
+                  </p>
+                </div>
+              )}
             </div>
           )}
+        </div>
 
-          {activeTab === 'svg' && (
-            <div className="media-picker-pane">
-              <div className="media-picker-toolbar">
-                <button type="button" onClick={() => svgFileRef.current?.click()}>
-                  上传 .svg 文件
+        {editing && (
+          <div className="media-picker-edit-overlay" role="dialog" aria-modal="true" aria-label="编辑媒体元数据">
+            <div className="media-picker-edit">
+              <div className="media-picker-edit-head">
+                <strong>编辑媒体元数据</strong>
+                <button type="button" onClick={() => setEditing(null)} aria-label="关闭编辑">
+                  ✕
                 </button>
-                <input
-                  ref={svgFileRef}
-                  type="file"
-                  accept=".svg,image/svg+xml"
-                  style={{ display: 'none' }}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    if (file) void handleSvgFile(file)
-                  }}
-                />
-                <span className="media-picker-meta-inline">
-                  服务端严格清洗（移除 script / foreignObject / on* 事件 / 外部引用），输出 2x PNG。
-                </span>
               </div>
-              <div className="media-picker-form">
+              <div className="media-picker-edit-body">
                 <label>
-                  SVG 代码
+                  alt（替代文本）
+                  <input
+                    value={editing.alt}
+                    onChange={(event) =>
+                      setEditing((prev) => (prev ? { ...prev, alt: event.target.value } : prev))
+                    }
+                  />
+                </label>
+                <label>
+                  caption（图片说明）
                   <textarea
-                    rows={8}
-                    value={svgCode}
-                    onChange={(event) => setSvgCode(event.target.value)}
-                    placeholder={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">…</svg>'}
-                    spellCheck={false}
+                    rows={2}
+                    value={editing.caption}
+                    onChange={(event) =>
+                      setEditing((prev) => (prev ? { ...prev, caption: event.target.value } : prev))
+                    }
+                  />
+                </label>
+                <label>
+                  credit（来源署名）
+                  <input
+                    value={editing.credit}
+                    onChange={(event) =>
+                      setEditing((prev) => (prev ? { ...prev, credit: event.target.value } : prev))
+                    }
                   />
                 </label>
                 <div className="media-picker-form-row">
                   <label>
-                    alt
-                    <input value={svgAlt} onChange={(event) => setSvgAlt(event.target.value)} placeholder="替代文本" />
-                  </label>
-                  <label>
-                    caption
+                    作者
                     <input
-                      value={svgCaption}
-                      onChange={(event) => setSvgCaption(event.target.value)}
-                      placeholder="图片说明（可选）"
+                      value={editing.author}
+                      onChange={(event) =>
+                        setEditing((prev) => (prev ? { ...prev, author: event.target.value } : prev))
+                      }
                     />
                   </label>
                   <label>
-                    credit
+                    作者用户名
                     <input
-                      value={svgCredit}
-                      onChange={(event) => setSvgCredit(event.target.value)}
-                      placeholder="来源署名（可选）"
+                      value={editing.authorUsername}
+                      onChange={(event) =>
+                        setEditing((prev) =>
+                          prev ? { ...prev, authorUsername: event.target.value } : prev,
+                        )
+                      }
                     />
                   </label>
                 </div>
-                <div className="media-picker-form-actions">
-                  <button
-                    type="button"
-                    className="is-primary"
-                    onClick={() => void handleSvgConvert(true)}
-                    disabled={svgLoading}
-                  >
-                    {svgLoading ? '转换中…' : '转换为 2x PNG 并插入'}
-                  </button>
-                  <button type="button" onClick={() => void handleSvgConvert(false)} disabled={svgLoading}>
-                    仅转换预览
-                  </button>
+                <div className="media-picker-form-row">
+                  <label>
+                    作者主页链接
+                    <input
+                      value={editing.authorUrl}
+                      onChange={(event) =>
+                        setEditing((prev) => (prev ? { ...prev, authorUrl: event.target.value } : prev))
+                      }
+                    />
+                  </label>
+                  <label>
+                    来源页面链接
+                    <input
+                      value={editing.sourceUrl}
+                      onChange={(event) =>
+                        setEditing((prev) => (prev ? { ...prev, sourceUrl: event.target.value } : prev))
+                      }
+                    />
+                  </label>
                 </div>
-                {svgResult && (
-                  <div className="media-picker-svg-result">
-                    <img src={svgResult.media.url} alt={svgResult.media.alt || 'SVG 转 PNG 预览'} />
-                    <div>
-                      <div className="media-picker-url">{svgResult.media.url}</div>
-                      <div className="media-picker-form-actions">
-                        <button
-                          type="button"
-                          className="is-primary"
-                          onClick={() =>
-                            onInsert(svgResult.media, {
-                              alt: svgAlt.trim() || svgResult.media.alt || '',
-                              caption: svgCaption.trim() || svgResult.media.caption || '',
-                              credit: svgCredit.trim() || svgResult.media.credit || '',
-                            })
-                          }
-                        >
-                          插入当前编辑器
-                        </button>
-                        <button type="button" onClick={() => void copyText(svgResult.markdown)}>
-                          复制 Markdown
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                <label>
+                  许可信息
+                  <input
+                    value={editing.license}
+                    onChange={(event) =>
+                      setEditing((prev) => (prev ? { ...prev, license: event.target.value } : prev))
+                    }
+                  />
+                </label>
+              </div>
+              <div className="media-picker-form-actions">
+                <button
+                  type="button"
+                  className="is-primary"
+                  onClick={() => void handleSaveEdit()}
+                  disabled={savingEdit}
+                >
+                  {savingEdit ? '保存中…' : '保存元数据'}
+                </button>
+                <button type="button" onClick={() => setEditing(null)} disabled={savingEdit}>
+                  取消
+                </button>
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {selected && (
           <div className="media-picker-selected">
@@ -771,7 +918,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({ initialTab = 'library'
               </div>
               <div className="media-picker-form-actions">
                 <button type="button" className="is-primary" onClick={handleInsertSelected}>
-                  插入当前编辑器
+                  {mode === 'replace' ? '使用这张图片' : '插入当前编辑器'}
                 </button>
                 <button
                   type="button"

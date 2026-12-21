@@ -1,9 +1,12 @@
-import crypto from 'node:crypto'
 import type { Endpoint, PayloadRequest } from 'payload'
 
-import { AiImageError, generateAiImage, getAiProviderStatuses } from '../lib/ai-image'
+import {
+  AiImageError,
+  generateAiImage,
+  getAiImageProviderStatuses,
+} from '../lib/ai-image'
 import { ImageValidationError } from '../lib/image-validation'
-import { MAX_SVG_BYTES, MediaStorageError } from '../lib/media-config'
+import { MediaStorageError } from '../lib/media-config'
 import {
   buildMarkdownFigure,
   createMediaFromBuffer,
@@ -16,7 +19,6 @@ import {
   isStockProvider,
   searchStockImages,
 } from '../lib/stock-providers'
-import { SvgValidationError, svgToPng } from '../lib/svg-sanitize'
 
 function json(data: unknown, init?: ResponseInit): Response {
   const headers = new Headers(init?.headers)
@@ -42,7 +44,6 @@ async function parseJsonBody(req: PayloadRequest): Promise<Record<string, unknow
 function errorResponse(error: unknown, req: PayloadRequest): Response {
   const known =
     error instanceof ImageValidationError ||
-    error instanceof SvgValidationError ||
     error instanceof StockProviderError ||
     error instanceof AiImageError ||
     error instanceof MediaStorageError
@@ -102,43 +103,6 @@ async function parseMultipart(req: PayloadRequest): Promise<FormData> {
     return await formDataFn.call(req)
   } catch {
     throw new ImageValidationError('无法解析 multipart/form-data 请求')
-  }
-}
-
-async function readSvgInput(req: PayloadRequest): Promise<{
-  svg: string
-  alt: string
-  caption: string
-  credit: string
-}> {
-  const contentType = (req.headers?.get('content-type') || '').toLowerCase()
-  if (contentType.includes('multipart/form-data')) {
-    const form = await parseMultipart(req)
-    const svgField = form.get('svg')
-    let svg = typeof svgField === 'string' ? svgField : ''
-    const fileField = form.get('file')
-    if (!svg && fileField && typeof fileField !== 'string') {
-      const file = await normalizeFile(fileField)
-      if (file.data.length > MAX_SVG_BYTES) {
-        throw new SvgValidationError('SVG 文件超过大小限制', 413)
-      }
-      svg = file.data.toString('utf8')
-    }
-    return {
-      svg,
-      alt: textField(form.get('alt'), 500),
-      caption: textField(form.get('caption'), 1000),
-      credit: textField(form.get('credit'), 500),
-    }
-  }
-  const body = await parseJsonBody(req)
-  if (!body) throw new SvgValidationError('请求体不是有效的 JSON')
-  const rawSvg = typeof body.svg === 'string' ? body.svg : ''
-  return {
-    svg: rawSvg,
-    alt: textField(body.alt, 500),
-    caption: textField(body.caption, 1000),
-    credit: textField(body.credit, 500),
   }
 }
 
@@ -234,12 +198,53 @@ const deleteMedia: Endpoint = {
   },
 }
 
+const updateMedia: Endpoint = {
+  path: '/media-tools/media',
+  method: 'patch',
+  handler: async (req) => {
+    if (!req.user) return unauthorized()
+    try {
+      const body = await parseJsonBody(req)
+      if (!body) return json({ error: 'Invalid JSON body' }, { status: 400 })
+      const id = body.id
+      if (typeof id !== 'number' && typeof id !== 'string') {
+        return json({ error: '缺少媒体 ID' }, { status: 400 })
+      }
+      const data: Record<string, unknown> = {}
+      const assign = (key: string, maxLength: number) => {
+        if (body[key] !== undefined) data[key] = textField(body[key], maxLength)
+      }
+      assign('alt', 500)
+      assign('caption', 1000)
+      assign('credit', 500)
+      assign('author', 300)
+      assign('authorUsername', 200)
+      assign('authorUrl', 1000)
+      assign('sourceUrl', 1000)
+      assign('license', 300)
+      if (Object.keys(data).length === 0) {
+        return json({ error: '没有可更新的元数据字段' }, { status: 400 })
+      }
+      const doc = await req.payload.update({
+        collection: 'media',
+        id,
+        data: data as never,
+        depth: 0,
+        overrideAccess: true,
+      })
+      return json({ media: serializeMedia(doc as unknown as Record<string, unknown>) })
+    } catch (error) {
+      return errorResponse(error, req)
+    }
+  },
+}
+
 const stockStatus: Endpoint = {
   path: '/media-tools/stock/status',
   method: 'get',
   handler: async (req) => {
     if (!req.user) return unauthorized()
-    return json({ providers: getStockProviderStatuses() })
+    return json({ providers: await getStockProviderStatuses(req.payload) })
   },
 }
 
@@ -254,7 +259,7 @@ const stockSearch: Endpoint = {
         return json({ error: 'provider 必须是 pexels、unsplash 或 pixabay' }, { status: 400 })
       }
       const query = req.searchParams?.get('query') || ''
-      const result = await searchStockImages({
+      const result = await searchStockImages(req.payload, {
         provider,
         query,
         page: Number(req.searchParams?.get('page') || 1),
@@ -280,7 +285,7 @@ const stockImport: Endpoint = {
         return json({ error: 'provider 必须是 pexels、unsplash 或 pixabay' }, { status: 400 })
       }
       const id = textField(body.id, 100)
-      const imported = await importStockImage({ provider, id })
+      const imported = await importStockImage(req.payload, { provider, id })
       const media = await createMediaFromBuffer(req.payload, {
         buffer: imported.buffer,
         mimetype: imported.mimetype,
@@ -320,7 +325,12 @@ const aiStatus: Endpoint = {
   method: 'get',
   handler: async (req) => {
     if (!req.user) return unauthorized()
-    return json({ providers: getAiProviderStatuses() })
+    const providers = await getAiImageProviderStatuses(req.payload)
+    return json({
+      providers,
+      configured: providers.length > 0,
+      defaultProviderId: providers.find((provider) => provider.isDefault)?.id || providers[0]?.id || null,
+    })
   },
 }
 
@@ -332,8 +342,8 @@ const aiGenerate: Endpoint = {
     try {
       const body = await parseJsonBody(req)
       if (!body) return json({ error: 'Invalid JSON body' }, { status: 400 })
-      const generated = await generateAiImage({
-        provider: typeof body.provider === 'string' ? body.provider : 'mock',
+      const generated = await generateAiImage(req.payload, {
+        provider: typeof body.provider === 'string' ? body.provider : '',
         prompt: typeof body.prompt === 'string' ? body.prompt : '',
       })
       const media = await createMediaFromBuffer(req.payload, {
@@ -344,7 +354,7 @@ const aiGenerate: Endpoint = {
         caption: generated.result.caption,
         credit: generated.result.credit,
         source: 'ai',
-        author: 'AICOGLAB Mock AI',
+        author: generated.mock ? 'AICOGLAB Mock AI' : generated.providerName,
         license: generated.result.license,
         providerId: generated.provider,
         originalName: generated.result.filename,
@@ -369,64 +379,14 @@ const aiGenerate: Endpoint = {
   },
 }
 
-const svgToPngEndpoint: Endpoint = {
-  path: '/media-tools/svg-to-png',
-  method: 'post',
-  handler: async (req) => {
-    if (!req.user) return unauthorized()
-    try {
-      const input = await readSvgInput(req)
-      if (!input.svg.trim()) return json({ error: '请粘贴 SVG 代码或上传 .svg 文件' }, { status: 400 })
-      if (Buffer.byteLength(input.svg, 'utf8') > MAX_SVG_BYTES) {
-        return json({ error: 'SVG 文件超过大小限制（最大 200KB）' }, { status: 413 })
-      }
-      const converted = await svgToPng(input.svg, 2)
-      const hash = crypto
-        .createHash('sha256')
-        .update(input.svg)
-        .digest('hex')
-        .slice(0, 16)
-      const media = await createMediaFromBuffer(req.payload, {
-        buffer: converted.png,
-        mimetype: 'image/png',
-        filename: `svg-${hash}.png`,
-        alt: input.alt,
-        caption: input.caption,
-        credit: input.credit || 'SVG 转 PNG',
-        source: 'svg',
-        license: '用户提供的 SVG 素材',
-        originalName: 'inline.svg',
-      })
-      return json(
-        {
-          media,
-          markdown: buildMarkdownFigure({
-            url: media.url,
-            alt: media.alt,
-            caption: media.caption,
-            credit: media.credit,
-          }),
-          width: converted.width,
-          height: converted.height,
-          baseWidth: converted.baseWidth,
-          baseHeight: converted.baseHeight,
-        },
-        { status: 201 },
-      )
-    } catch (error) {
-      return errorResponse(error, req)
-    }
-  },
-}
-
 export const mediaToolsEndpoints: Endpoint[] = [
   listMedia,
   uploadMedia,
+  updateMedia,
   deleteMedia,
   stockStatus,
   stockSearch,
   stockImport,
   aiStatus,
   aiGenerate,
-  svgToPngEndpoint,
 ]

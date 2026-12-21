@@ -752,7 +752,7 @@ export async function importMarkdownBundle(args: {
       let resolution: ImageResolution
       try {
         if (subtype === 'svg+xml') {
-          throw new Error('不支持直接导入 data:image/svg+xml，请使用 SVG 转 PNG')
+          throw new Error('不支持直接导入 data:image/svg+xml，请先转换为 PNG / JPEG 后上传')
         }
         const buffer = Buffer.from(base64, 'base64')
         if (!buffer.length) throw new Error('base64 图片内容为空')

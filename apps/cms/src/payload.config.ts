@@ -12,14 +12,17 @@ import { AiProviders } from './collections/AiProviders'
 import { Media } from './collections/Media'
 import { Posts } from './collections/Posts'
 import { Products } from './collections/Products'
+import { StockProviders } from './collections/StockProviders'
 import { Users } from './collections/Users'
 import { aiFigureEndpoints } from './endpoints/ai-figure'
 import { aiMetadataEndpoints } from './endpoints/ai-metadata'
 import { aiProviderEndpoints } from './endpoints/ai-providers'
 import { importMarkdownEndpoint } from './endpoints/import-markdown'
 import { mediaToolsEndpoints } from './endpoints/media-tools'
+import { stockProviderEndpoints } from './endpoints/stock-providers'
 import { SiteSettings } from './globals/SiteSettings'
 import { ensureAiProvidersFromEnv } from './lib/ai-providers'
+import { ensureStockProvidersFromEnv } from './lib/stock-providers'
 import { getCosStorageConfig } from './lib/media-config'
 import { MediaPickerFeature } from './lib/media-picker-feature'
 import { signPreviewToken, verifyPreviewToken } from './lib/preview-token'
@@ -81,10 +84,11 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Posts, Products, Media, Users, AiProviders],
+  collections: [Posts, Products, Media, Users, AiProviders, StockProviders],
   globals: [SiteSettings],
   onInit: async (payload) => {
     await ensureAiProvidersFromEnv(payload)
+    await ensureStockProvidersFromEnv(payload)
   },
   plugins: [mediaStoragePlugin],
   // 为 M3 多语言预留：内容字段已标记 localized，本轮前端仅使用默认语言 zh
@@ -116,6 +120,7 @@ export default buildConfig({
     ...aiMetadataEndpoints,
     ...aiFigureEndpoints,
     ...aiProviderEndpoints,
+    ...stockProviderEndpoints,
     {
       path: '/health',
       method: 'get',

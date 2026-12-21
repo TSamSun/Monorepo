@@ -44,7 +44,7 @@ export const Media: CollectionConfig = {
     useAsTitle: 'filename',
     defaultColumns: ['filename', 'alt', 'source', 'credit', 'width', 'height', 'updatedAt'],
     description:
-      '文章配图与素材。生产环境文件保存在腾讯云 COS；支持后台上传、图库导入、AI 生图（Mock）与 SVG 转 PNG。',
+      '文章配图与素材。生产环境文件保存在腾讯云 COS；支持后台上传、图库导入与 AI 生图，并可在媒体库中编辑元数据。',
   },
   access: {
     // 媒体文件作为已发布文章的公开资源允许读取（生产由 COS 公有读提供）；
@@ -131,7 +131,7 @@ export const Media: CollectionConfig = {
         { label: 'Unsplash 图库', value: 'unsplash' },
         { label: 'Pixabay 图库', value: 'pixabay' },
         { label: 'AI 生图', value: 'ai' },
-        { label: 'SVG 转 PNG', value: 'svg' },
+        { label: 'SVG 图片（历史）', value: 'svg' },
       ],
     },
     {

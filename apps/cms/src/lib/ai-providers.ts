@@ -3,8 +3,8 @@ import type { Payload } from 'payload'
 
 import { decryptSecret } from './ai-provider-crypto'
 
-export type AiProviderType = 'openai-compatible' | 'anthropic' | 'napkin'
-export type AiCapability = 'text' | 'figure'
+export type AiProviderType = 'openai-compatible' | 'openai-images' | 'anthropic' | 'napkin'
+export type AiCapability = 'text' | 'figure' | 'image'
 
 export class AiProviderError extends Error {
   status: number
@@ -28,6 +28,9 @@ export interface AiProviderRecord {
   enabled: boolean
   defaultText: boolean
   defaultFigure: boolean
+  defaultImage?: boolean
+  imageSize?: string
+  imageQuality?: string
   sortOrder: number
   apiKeyEncrypted?: string
   apiKeyLast4?: string
@@ -46,6 +49,9 @@ export interface ResolvedAiProvider {
   enabled: boolean
   defaultText: boolean
   defaultFigure: boolean
+  defaultImage: boolean
+  imageSize: string
+  imageQuality: string
   sortOrder: number
   source: 'db' | 'env' | 'mock'
   mock: boolean
@@ -64,10 +70,16 @@ export interface PublicAiProvider {
 
 const PROVIDER_COLLECTION = 'ai-providers'
 const DEFAULT_NAPKIN_BASE_URL = 'https://api.napkin.ai'
+const DEFAULT_OPENAI_IMAGES_BASE_URL = 'https://api.openai.com/v1'
 const DEFAULT_TIMEOUT_MS = 30_000
+export const DEFAULT_IMAGE_SIZE = '1024x1024'
+export const DEFAULT_IMAGE_QUALITY = 'auto'
 
 export function normalizeProviderType(value: unknown): AiProviderType {
-  return value === 'anthropic' || value === 'napkin' || value === 'openai-compatible'
+  return value === 'anthropic' ||
+    value === 'napkin' ||
+    value === 'openai-compatible' ||
+    value === 'openai-images'
     ? value
     : 'openai-compatible'
 }
@@ -76,16 +88,27 @@ export function normalizeCapabilities(value: unknown): AiCapability[] {
   const raw = Array.isArray(value) ? value : typeof value === 'string' ? [value] : []
   const result: AiCapability[] = []
   for (const item of raw) {
-    if (item === 'text' || item === 'figure') {
+    if (item === 'text' || item === 'figure' || item === 'image') {
       if (!result.includes(item)) result.push(item)
     }
   }
   return result
 }
 
+export function normalizeImageSize(value: unknown): string {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  return raw || DEFAULT_IMAGE_SIZE
+}
+
+export function normalizeImageQuality(value: unknown): string {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  return raw || DEFAULT_IMAGE_QUALITY
+}
+
 export function defaultBaseUrlForType(type: AiProviderType): string {
   if (type === 'napkin') return DEFAULT_NAPKIN_BASE_URL
   if (type === 'anthropic') return 'https://api.anthropic.com/v1'
+  if (type === 'openai-images') return DEFAULT_OPENAI_IMAGES_BASE_URL
   return ''
 }
 
@@ -128,6 +151,9 @@ export function getEnvProviders(): ResolvedAiProvider[] {
       enabled: true,
       defaultText: true,
       defaultFigure: true,
+      defaultImage: false,
+      imageSize: DEFAULT_IMAGE_SIZE,
+      imageQuality: DEFAULT_IMAGE_QUALITY,
       sortOrder: 0,
       source: 'mock',
       mock: true,
@@ -148,6 +174,9 @@ export function getEnvProviders(): ResolvedAiProvider[] {
         enabled: true,
         defaultText: true,
         defaultFigure: true,
+        defaultImage: false,
+        imageSize: DEFAULT_IMAGE_SIZE,
+        imageQuality: DEFAULT_IMAGE_QUALITY,
         sortOrder: 100,
         source: 'env',
         mock: false,
@@ -167,6 +196,9 @@ export function getEnvProviders(): ResolvedAiProvider[] {
       enabled: true,
       defaultText: false,
       defaultFigure: false,
+      defaultImage: false,
+      imageSize: DEFAULT_IMAGE_SIZE,
+      imageQuality: DEFAULT_IMAGE_QUALITY,
       sortOrder: 110,
       source: 'env',
       mock: false,
@@ -189,6 +221,9 @@ export function recordToResolvedProvider(record: AiProviderRecord): ResolvedAiPr
     enabled: record.enabled !== false,
     defaultText: Boolean(record.defaultText),
     defaultFigure: Boolean(record.defaultFigure),
+    defaultImage: Boolean(record.defaultImage),
+    imageSize: normalizeImageSize(record.imageSize),
+    imageQuality: normalizeImageQuality(record.imageQuality),
     sortOrder: typeof record.sortOrder === 'number' ? record.sortOrder : 0,
     source: 'db',
     mock: false,
@@ -227,12 +262,24 @@ export async function getAllResolvedProviders(payload: Payload): Promise<Resolve
   return getEnvProviders()
 }
 
+function defaultFlagFor(provider: ResolvedAiProvider, capability: AiCapability): boolean {
+  if (capability === 'text') return provider.defaultText
+  if (capability === 'figure') return provider.defaultFigure
+  return provider.defaultImage
+}
+
+function capabilityLabel(capability: AiCapability): string {
+  if (capability === 'text') return '文本'
+  if (capability === 'figure') return '配图'
+  return '生图'
+}
+
 function sortForCapability(providers: ResolvedAiProvider[], capability: AiCapability): ResolvedAiProvider[] {
   return providers
     .filter((provider) => provider.enabled && provider.capabilities.includes(capability))
     .sort((a, b) => {
-      const aDefault = capability === 'text' ? a.defaultText : a.defaultFigure
-      const bDefault = capability === 'text' ? b.defaultText : b.defaultFigure
+      const aDefault = defaultFlagFor(a, capability)
+      const bDefault = defaultFlagFor(b, capability)
       if (aDefault !== bDefault) return aDefault ? -1 : 1
       if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder
       return a.name.localeCompare(b.name)
@@ -273,7 +320,7 @@ export async function resolveProviderForCapability(
     }
     if (!matched.capabilities.includes(capability)) {
       throw new AiProviderError(
-        `AI 供应商「${matched.name}」不支持${capability === 'text' ? '文本' : '配图'}能力`,
+        `AI 供应商「${matched.name}」不支持${capabilityLabel(capability)}能力`,
         400,
         'AI_PROVIDER_CAPABILITY_MISMATCH',
       )
@@ -305,7 +352,7 @@ export function toPublicProvider(
     type: provider.type,
     model: provider.model,
     mock: provider.mock,
-    isDefault: capability === 'text' ? provider.defaultText : provider.defaultFigure,
+    isDefault: defaultFlagFor(provider, capability),
     capabilities: provider.capabilities,
     source: provider.source,
   }
@@ -411,6 +458,68 @@ export async function testProviderConnection(
       ok: false,
       status: response.status,
       message: `Napkin AI 返回异常状态（HTTP ${response.status}）`,
+    }
+  }
+
+  // OpenAI 兼容生图：仅使用零成本的 GET /models 验证，绝不调用会产生费用的生图接口
+  if (provider.type === 'openai-images') {
+    const baseUrl = trimBaseUrl(provider.baseUrl || DEFAULT_OPENAI_IMAGES_BASE_URL).replace(
+      /\/images\/generations$/i,
+      '',
+    )
+    if (!baseUrl) return { ok: false, message: '请填写 Base URL' }
+    const authHeaders: Record<string, string> = provider.apiKey
+      ? { Authorization: `Bearer ${provider.apiKey}` }
+      : {}
+    const modelsUrl = /\/models$/i.test(baseUrl) ? baseUrl : `${baseUrl}/models`
+    const modelsResult = await fetchWithTimeout(modelsUrl, { method: 'GET', headers: authHeaders })
+    if (modelsResult.error === 'timeout') {
+      return { ok: false, message: '连接测试超时，请检查服务器网络或 Base URL' }
+    }
+    if (modelsResult.error || !modelsResult.response) {
+      return { ok: false, message: '无法连接生图服务，请检查 Base URL 与服务器网络' }
+    }
+    const modelsResponse = modelsResult.response
+    if (modelsResponse.ok) {
+      let models: string[] = []
+      try {
+        models = extractModelIds(await modelsResponse.json())
+      } catch {
+        models = []
+      }
+      const modelHint = provider.model
+        ? models.length > 0
+          ? models.includes(provider.model)
+            ? `，模型 ${provider.model} 可用`
+            : `，模型 ${provider.model}（服务返回 ${models.length} 个模型）`
+          : `，模型 ${provider.model}`
+        : ''
+      return {
+        ok: true,
+        status: modelsResponse.status,
+        message: `连接成功（零成本 /models 校验）${modelHint}`,
+        models,
+      }
+    }
+    if (modelsResponse.status === 401 || modelsResponse.status === 403) {
+      return {
+        ok: false,
+        status: modelsResponse.status,
+        message: `鉴权失败（HTTP ${modelsResponse.status}），请检查 API Key 是否有效`,
+      }
+    }
+    if (modelsResponse.status === 404 || modelsResponse.status === 405) {
+      return {
+        ok: false,
+        status: modelsResponse.status,
+        message:
+          '服务未提供 /models 接口，无法在不发起生图请求的情况下验证连接（为避免扣费，不会调用生图接口）',
+      }
+    }
+    return {
+      ok: false,
+      status: modelsResponse.status,
+      message: `生图服务返回错误（HTTP ${modelsResponse.status}）`,
     }
   }
 
@@ -520,6 +629,9 @@ export function providerFromInput(input: {
   model?: string
   apiKey?: string
   capabilities?: unknown
+  defaultImage?: boolean
+  imageSize?: string
+  imageQuality?: string
 }): ResolvedAiProvider {
   const type = normalizeProviderType(input.type)
   return {
@@ -534,6 +646,9 @@ export function providerFromInput(input: {
     enabled: true,
     defaultText: false,
     defaultFigure: false,
+    defaultImage: Boolean(input.defaultImage),
+    imageSize: normalizeImageSize(input.imageSize),
+    imageQuality: normalizeImageQuality(input.imageQuality),
     sortOrder: 0,
     source: 'db',
     mock: false,

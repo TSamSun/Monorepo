@@ -211,25 +211,8 @@ export const MarkdownEditor: React.FC<TextareaFieldClientProps> = ({ field, path
         >
           插入图片
         </button>
-        <button
-          type="button"
-          onClick={() => openPicker('svg')}
-          disabled={disabled || Boolean(readOnly)}
-          style={{
-            padding: '6px 12px',
-            borderRadius: 6,
-            border: '1px solid var(--theme-elevation-200, #c8c8d0)',
-            background: 'var(--theme-elevation-50, #f4f4f6)',
-            color: 'var(--theme-elevation-800, #17171c)',
-            cursor: 'pointer',
-            fontSize: 13,
-            fontWeight: 500,
-          }}
-        >
-          SVG 转 PNG
-        </button>
         <span style={{ fontSize: 12, color: 'var(--theme-elevation-500, #7a7a86)' }}>
-          从媒体库、免费图库、AI 生图或 SVG 转 PNG 选择素材，插入到当前光标位置。
+          从媒体库、免费图库或 AI 生图选择素材，插入到当前光标位置。
         </span>
       </div>
       <textarea

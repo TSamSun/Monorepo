@@ -49,6 +49,10 @@ export interface StockProviderStatus {
   id: 'pexels' | 'unsplash' | 'pixabay'
   name: string
   configured: boolean
+  enabled: boolean
+  isDefault: boolean
+  hasKey: boolean
+  source: 'db' | 'env' | 'none'
   requiredEnv: string
   license: string
   licenseUrl: string
@@ -59,7 +63,13 @@ export interface AiProviderStatus {
   name: string
   description: string
   configured: boolean
+  type?: string
+  model?: string
+  mock?: boolean
+  isDefault?: boolean
+  imageSize?: string
+  imageQuality?: string
   requiredEnv?: string
 }
 
-export type MediaTab = 'library' | 'stock' | 'ai' | 'svg'
+export type MediaTab = 'library' | 'stock' | 'ai'

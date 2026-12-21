@@ -1,7 +1,23 @@
+import type { Payload } from 'payload'
+
+import { decryptSecret } from './ai-provider-crypto'
 import { MAX_STOCK_DOWNLOAD_BYTES } from './media-config'
 import { validateRasterImage } from './image-validation'
 
 export type StockProviderId = 'pexels' | 'unsplash' | 'pixabay'
+
+const STOCK_PROVIDER_COLLECTION = 'stock-providers'
+
+export interface StockProviderRecord {
+  id: number | string
+  provider: StockProviderId
+  name: string
+  enabled?: boolean
+  isDefault?: boolean
+  sortOrder?: number
+  apiKeyEncrypted?: string
+  apiKeyLast4?: string
+}
 
 export interface StockSearchItem {
   provider: StockProviderId
@@ -24,6 +40,10 @@ export interface StockProviderStatus {
   id: StockProviderId
   name: string
   configured: boolean
+  enabled: boolean
+  isDefault: boolean
+  hasKey: boolean
+  source: 'db' | 'env' | 'none'
   requiredEnv: string
   license: string
   licenseUrl: string
@@ -79,7 +99,7 @@ export function isStockProvider(value: unknown): value is StockProviderId {
   return value === 'pexels' || value === 'unsplash' || value === 'pixabay'
 }
 
-function readProviderKey(provider: StockProviderId): string {
+function readEnvProviderKey(provider: StockProviderId): string {
   if (provider === 'pexels') return process.env.PEXELS_API_KEY?.trim() || ''
   if (provider === 'unsplash') {
     return (process.env.UNSPLASH_ACCESS_KEY || process.env.UNSPLASH_API_KEY || '').trim()
@@ -87,31 +107,205 @@ function readProviderKey(provider: StockProviderId): string {
   return process.env.PIXABAY_API_KEY?.trim() || ''
 }
 
-function getApiKey(provider: StockProviderId): string {
-  const meta = PROVIDER_META[provider]
-  const value = readProviderKey(provider)
-  if (!value) {
-    throw new StockProviderError(
-      `${meta.name} 图库尚未配置：请在服务器环境变量中设置 ${meta.envKey}`,
-      503,
-      'PROVIDER_NOT_CONFIGURED',
-    )
+export async function listStockProviderRecords(payload: Payload): Promise<StockProviderRecord[]> {
+  try {
+    const result = await payload.find({
+      collection: STOCK_PROVIDER_COLLECTION as never,
+      sort: 'sortOrder',
+      limit: 100,
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+    })
+    const docs = Array.isArray(result?.docs) ? (result.docs as unknown[]) : []
+    return (docs as StockProviderRecord[])
+      .filter((record) => isStockProvider(record.provider))
+      .sort((a, b) => {
+        const diff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0)
+        if (diff !== 0) return diff
+        return String(a.id).localeCompare(String(b.id))
+      })
+  } catch {
+    return []
   }
-  return value
 }
 
-export function getStockProviderStatuses(): StockProviderStatus[] {
-  return (Object.keys(PROVIDER_META) as StockProviderId[]).map((id) => {
+/** 读取图库供应商状态：数据库记录优先，未建记录时回退环境变量。 */
+export async function getStockProviderStatuses(payload: Payload): Promise<StockProviderStatus[]> {
+  const records = await listStockProviderRecords(payload)
+  const byProvider = new Map<StockProviderId, StockProviderRecord>()
+  for (const record of records) byProvider.set(record.provider, record)
+  const orderedIds: StockProviderId[] = records.map((record) => record.provider)
+  for (const id of Object.keys(PROVIDER_META) as StockProviderId[]) {
+    if (!orderedIds.includes(id)) orderedIds.push(id)
+  }
+  return orderedIds.map((id) => {
     const meta = PROVIDER_META[id]
+    const record = byProvider.get(id)
+    if (record) {
+      const key = decryptSecret(record.apiKeyEncrypted)
+      const enabled = record.enabled !== false
+      const hasKey = Boolean(key)
+      return {
+        id,
+        name: (record.name || '').trim() || meta.name,
+        configured: enabled && hasKey,
+        enabled,
+        isDefault: Boolean(record.isDefault),
+        hasKey,
+        source: 'db' as const,
+        requiredEnv: meta.envKey,
+        license: meta.license,
+        licenseUrl: meta.licenseUrl,
+      }
+    }
+    const envKey = readEnvProviderKey(id)
     return {
       id,
       name: meta.name,
-      configured: Boolean(readProviderKey(id)),
+      configured: Boolean(envKey),
+      enabled: true,
+      isDefault: false,
+      hasKey: Boolean(envKey),
+      source: envKey ? ('env' as const) : ('none' as const),
       requiredEnv: meta.envKey,
       license: meta.license,
       licenseUrl: meta.licenseUrl,
     }
   })
+}
+
+async function resolveStockProviderKey(
+  payload: Payload,
+  provider: StockProviderId,
+): Promise<{ apiKey: string; name: string }> {
+  const meta = PROVIDER_META[provider]
+  const records = await listStockProviderRecords(payload)
+  const record = records.find((item) => item.provider === provider)
+  if (record) {
+    const name = (record.name || '').trim() || meta.name
+    if (record.enabled === false) {
+      throw new StockProviderError(
+        `${name} 图库已停用，请前往「设置 → 图库供应商」启用`,
+        503,
+        'PROVIDER_DISABLED',
+      )
+    }
+    const apiKey = decryptSecret(record.apiKeyEncrypted)
+    if (!apiKey) {
+      throw new StockProviderError(
+        `${name} 图库未配置 API Key，请前往「设置 → 图库供应商」配置`,
+        503,
+        'PROVIDER_NOT_CONFIGURED',
+      )
+    }
+    return { apiKey, name }
+  }
+  const envKey = readEnvProviderKey(provider)
+  if (!envKey) {
+    throw new StockProviderError(
+      `${meta.name} 图库未配置，请前往「设置 → 图库供应商」添加并配置 API Key`,
+      503,
+      'PROVIDER_NOT_CONFIGURED',
+    )
+  }
+  return { apiKey: envKey, name: meta.name }
+}
+
+/**
+ * 首次启动时把服务器已有的 UNSPLASH_ACCESS_KEY / PIXABAY_API_KEY 迁移为加密的图库供应商记录。
+ * Pexels 不迁移密钥（保持未配置）；仅在集合为空时初始化，后续以数据库记录为准。
+ */
+export async function ensureStockProvidersFromEnv(payload: Payload): Promise<void> {
+  const existing = await listStockProviderRecords(payload)
+  if (existing.length > 0) return
+  const definitions: Array<{
+    provider: StockProviderId
+    envKey: string
+    sortOrder: number
+    makeDefault: boolean
+  }> = [
+    { provider: 'pexels', envKey: '', sortOrder: 10, makeDefault: false },
+    { provider: 'unsplash', envKey: readEnvProviderKey('unsplash'), sortOrder: 20, makeDefault: false },
+    { provider: 'pixabay', envKey: readEnvProviderKey('pixabay'), sortOrder: 30, makeDefault: false },
+  ]
+  const defaultProvider = definitions.find((item) => item.envKey)?.provider
+  for (const item of definitions) {
+    const meta = PROVIDER_META[item.provider]
+    try {
+      const data: Record<string, unknown> = {
+        provider: item.provider,
+        name: meta.name,
+        enabled: true,
+        isDefault: item.provider === defaultProvider,
+        sortOrder: item.sortOrder,
+      }
+      if (item.envKey) data.apiKeyInput = item.envKey
+      await payload.create({
+        collection: STOCK_PROVIDER_COLLECTION as never,
+        data: data as never,
+        overrideAccess: true,
+        context: { skipStockProviderDefaultSync: true },
+      })
+    } catch (error) {
+      payload.logger?.error?.({ err: error, msg: '初始化图库供应商记录失败' })
+    }
+  }
+}
+
+export async function testStockProviderConnection(
+  provider: StockProviderId,
+  apiKey: string,
+): Promise<{ ok: boolean; status?: number; message: string }> {
+  const key = apiKey.trim()
+  if (!key) return { ok: false, message: '未配置 API Key，无法测试连接' }
+  const meta = PROVIDER_META[provider]
+  try {
+    let url: string
+    let headers: Record<string, string>
+    if (provider === 'pexels') {
+      url = 'https://api.pexels.com/v1/search?query=nature&per_page=1'
+      headers = { Authorization: key, Accept: 'application/json' }
+    } else if (provider === 'unsplash') {
+      url = 'https://api.unsplash.com/search/photos?query=nature&per_page=1'
+      headers = { Authorization: `Client-ID ${key}`, Accept: 'application/json', 'Accept-Version': 'v1' }
+    } else {
+      const u = new URL('https://pixabay.com/api/')
+      u.searchParams.set('key', key)
+      u.searchParams.set('q', 'nature')
+      u.searchParams.set('image_type', 'photo')
+      u.searchParams.set('per_page', '3')
+      url = u.toString()
+      headers = { Accept: 'application/json' }
+    }
+    const response = await fetch(url, {
+      method: 'GET',
+      headers,
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15_000),
+    })
+    await response.arrayBuffer().catch(() => undefined)
+    if (response.ok) {
+      return { ok: true, status: response.status, message: `${meta.name} 连接成功（最小搜索请求）` }
+    }
+    if (response.status === 401 || response.status === 403) {
+      return {
+        ok: false,
+        status: response.status,
+        message: `鉴权失败（HTTP ${response.status}），请检查 API Key 是否有效`,
+      }
+    }
+    if (response.status === 429) {
+      return { ok: false, status: response.status, message: '请求过于频繁（HTTP 429），请稍后重试' }
+    }
+    return {
+      ok: false,
+      status: response.status,
+      message: `${meta.name} 返回异常状态（HTTP ${response.status}）`,
+    }
+  } catch {
+    return { ok: false, message: `无法连接 ${meta.name} 服务，请检查服务器网络` }
+  }
 }
 
 export function isAllowedStockImageUrl(provider: StockProviderId, rawUrl: string): boolean {
@@ -296,12 +490,15 @@ function normalizePixabayPhoto(raw: unknown): StockSearchItem | null {
   }
 }
 
-export async function searchStockImages(args: {
-  provider: StockProviderId
-  query: string
-  page?: number
-  perPage?: number
-}): Promise<{ items: StockSearchItem[]; total: number; page: number; perPage: number }> {
+export async function searchStockImages(
+  payload: Payload,
+  args: {
+    provider: StockProviderId
+    query: string
+    page?: number
+    perPage?: number
+  },
+): Promise<{ items: StockSearchItem[]; total: number; page: number; perPage: number }> {
   const { provider } = args
   if (!isStockProvider(provider)) {
     throw new StockProviderError('不支持的图库来源', 400, 'INVALID_PROVIDER')
@@ -311,7 +508,7 @@ export async function searchStockImages(args: {
   if (query.length > 100) throw new StockProviderError('搜索关键词过长', 400, 'INVALID_QUERY')
   const page = Math.max(1, Math.min(50, Math.floor(Number(args.page) || 1)))
   const perPage = Math.max(1, Math.min(24, Math.floor(Number(args.perPage) || 12)))
-  const apiKey = getApiKey(provider)
+  const { apiKey } = await resolveStockProviderKey(payload, provider)
 
   if (provider === 'pexels') {
     const url = new URL('https://api.pexels.com/v1/search')
@@ -493,10 +690,13 @@ async function trackUnsplashDownload(downloadLocation: string, apiKey: string): 
   }
 }
 
-export async function importStockImage(args: {
-  provider: StockProviderId
-  id: string
-}): Promise<{
+export async function importStockImage(
+  payload: Payload,
+  args: {
+    provider: StockProviderId
+    id: string
+  },
+): Promise<{
   buffer: Buffer
   mimetype: string
   filename: string
@@ -518,7 +718,7 @@ export async function importStockImage(args: {
   if (!id || id.length > 100 || !/^[A-Za-z0-9_-]+$/.test(id)) {
     throw new StockProviderError('图库图片 ID 无效', 400, 'INVALID_ID')
   }
-  const apiKey = getApiKey(provider)
+  const { apiKey } = await resolveStockProviderKey(payload, provider)
 
   let originalUrl: string
   let meta: StockSearchItem | null
