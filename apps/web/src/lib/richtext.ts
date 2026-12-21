@@ -88,7 +88,7 @@ function renderNode(node: LexicalNode): string {
       if (!url) return ''
       const alt = pick('alt')
       const caption = pick('caption')
-      const credit = pick('credit') || pick('author')
+      const credit = (pick('credit') || pick('author')).replace(/^图源\s*[:：]\s*/i, '').trim()
       const width = typeof fields.width === 'number' ? fields.width : null
       const height = typeof fields.height === 'number' ? fields.height : null
       const dimensionAttrs =
