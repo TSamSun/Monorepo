@@ -98,8 +98,20 @@ export const StockProviders: CollectionConfig = {
     singular: '图库供应商',
     plural: '图库供应商',
   },
+  disableBulkEdit: true,
+  disableBulkDelete: true,
   admin: {
     group: '设置',
+    components: {
+      views: {
+        list: {
+          Component: '/components/ProviderListView#ProviderListView',
+        },
+      },
+      edit: {
+        SaveButton: '/components/ProviderSaveButton#ProviderSaveButton',
+      },
+    },
     useAsTitle: 'name',
     defaultColumns: ['provider', 'name', 'enabled', 'isDefault', 'apiKeyLast4', 'sortOrder'],
     description:

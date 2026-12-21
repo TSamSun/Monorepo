@@ -163,8 +163,20 @@ export const AiProviders: CollectionConfig = {
     singular: 'AI 供应商',
     plural: 'AI 供应商',
   },
+  disableBulkEdit: true,
+  disableBulkDelete: true,
   admin: {
     group: '设置',
+    components: {
+      views: {
+        list: {
+          Component: '/components/ProviderListView#ProviderListView',
+        },
+      },
+      edit: {
+        SaveButton: '/components/ProviderSaveButton#ProviderSaveButton',
+      },
+    },
     useAsTitle: 'name',
     defaultColumns: [
       'name',
