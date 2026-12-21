@@ -43,6 +43,11 @@ import {
 import { $setBlocksType } from '@payloadcms/richtext-lexical/lexical/selection'
 import { $insertNodeToNearestRoot } from '@payloadcms/richtext-lexical/lexical/utils'
 import type { LexicalEditor, LexicalNode } from '@payloadcms/richtext-lexical/lexical'
+import {
+  normalizeFigureAlt,
+  normalizeFigureCaption,
+  normalizeFigureCredit,
+} from '@site/shared'
 
 import { AiFigureAssistant, type AiFigureSelection } from './AiFigureAssistant'
 import {
@@ -392,6 +397,11 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
   }, [editor])
 
   const applyUploadEdit = (key: string, next: EditableImageValue) => {
+    const normalizedAlt = normalizeFigureAlt(next.alt)
+    const normalizedCaption = normalizeFigureCaption(next.caption)
+    const normalizedCredit = normalizeFigureCredit(next.credit)
+    const url = (next.url || '').trim()
+    const hasNewMedia = next.mediaId !== undefined && next.mediaId !== ''
     editor.update(
       () => {
         const node = $getNodeByKey(key)
@@ -406,18 +416,19 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
         const newData = {
           ...data,
           relationTo: 'media',
-          ...(next.mediaId !== undefined && next.mediaId !== '' ? { value: next.mediaId } : {}),
+          value: hasNewMedia ? next.mediaId : data.value,
           fields: {
             ...oldFields,
-            alt: next.alt,
-            caption: next.caption,
-            credit: next.credit,
-            url: next.url,
+            alt: normalizedAlt,
+            caption: normalizedCaption,
+            credit: normalizedCredit,
+            url,
             ...(next.width !== undefined ? { width: next.width } : {}),
             ...(next.height !== undefined ? { height: next.height } : {}),
           },
         }
         node.setData(newData as never)
+        node.markDirty()
       },
       { discrete: true },
     )
@@ -756,7 +767,10 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
       {editingUpload && (
         <ImageEditDialog
           value={editingUpload.value}
-          onClose={() => setEditingUpload(null)}
+          onClose={() => {
+            setEditingUpload(null)
+            focusEditor()
+          }}
           onSave={(next) => {
             applyUploadEdit(editingUpload.key, next)
             setEditingUpload(null)

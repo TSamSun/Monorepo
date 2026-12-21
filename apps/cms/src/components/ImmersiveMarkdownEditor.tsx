@@ -34,6 +34,9 @@ import {
 import {
   buildFigureHtml,
   formatFigureCredit,
+  normalizeFigureAlt,
+  normalizeFigureCaption,
+  normalizeFigureCredit,
   parseFigureHtml,
   type FigureParts,
 } from '@site/shared'
@@ -73,10 +76,22 @@ interface SimpleRect {
   height: number
 }
 
+type FigureNodeAttrs = FigureParts & { nodeId?: string }
+
 interface MarkdownImageHit {
   nodeType: 'figure' | 'image'
-  index: number
+  pos: number
+  nodeId?: string
   value: EditableImageValue
+}
+
+let figureIdCounter = 0
+
+function createFigureId(): string {
+  figureIdCounter += 1
+  return `fig-${Date.now().toString(36)}-${figureIdCounter.toString(36)}-${Math.random()
+    .toString(36)
+    .slice(2, 7)}`
 }
 
 function walkMdast(
@@ -112,9 +127,10 @@ const figureSchema = $nodeSchema('figure', () => ({
     alt: { default: '' },
     caption: { default: '' },
     credit: { default: '' },
+    nodeId: { default: '' },
   },
   toDOM: (node) => {
-    const attrs = node.attrs as FigureParts
+    const attrs = node.attrs as FigureNodeAttrs
     const figureChildren: unknown[] = [
       ['img', { src: attrs.url, alt: attrs.alt, loading: 'lazy', contenteditable: 'false' }],
     ]
@@ -134,18 +150,25 @@ const figureSchema = $nodeSchema('figure', () => ({
         ...captionChildren,
       ])
     }
-    return [
-      'figure',
-      { class: 'article-figure', 'data-type': 'figure', contenteditable: 'false' },
-      ...figureChildren,
-    ] as unknown as HTMLElement
+    const figureAttrs: Record<string, string> = {
+      class: 'article-figure',
+      'data-type': 'figure',
+      contenteditable: 'false',
+    }
+    if (attrs.nodeId) figureAttrs['data-node-id'] = attrs.nodeId
+    return ['figure', figureAttrs, ...figureChildren] as unknown as HTMLElement
   },
   parseDOM: [
     {
       tag: 'figure[data-type="figure"]',
       getAttrs: (dom) => {
-        const html = (dom as HTMLElement).outerHTML
-        return parseFigureHtml(html) || false
+        const el = dom as HTMLElement
+        const parsed = parseFigureHtml(el.outerHTML)
+        if (!parsed) return false
+        return {
+          ...parsed,
+          nodeId: el.getAttribute('data-node-id') || createFigureId(),
+        }
       },
     },
   ],
@@ -158,14 +181,24 @@ const figureSchema = $nodeSchema('figure', () => ({
         alt: typeof record.alt === 'string' ? record.alt : '',
         caption: typeof record.caption === 'string' ? record.caption : '',
         credit: typeof record.credit === 'string' ? record.credit : '',
+        nodeId: createFigureId(),
       })
     },
   },
   toMarkdown: {
     match: (node) => node.type.name === 'figure',
     runner: (state, node) => {
-      const attrs = node.attrs as FigureParts
-      state.addNode('html', undefined, buildFigureHtml(attrs))
+      const attrs = node.attrs as FigureNodeAttrs
+      state.addNode(
+        'html',
+        undefined,
+        buildFigureHtml({
+          url: attrs.url,
+          alt: attrs.alt,
+          caption: attrs.caption,
+          credit: attrs.credit,
+        }),
+      )
     },
   },
 }))
@@ -392,17 +425,17 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
         const view = editor.ctx.get(editorViewCtx)
         const figureEl = target.closest('figure.article-figure') as HTMLElement | null
         if (figureEl && root.contains(figureEl)) {
-          let figureIndex = 0
           let found: MarkdownImageHit | null = null
           view.state.doc.descendants((node, pos) => {
             if (found) return false
             if (node.type.name === 'figure') {
               const dom = view.nodeDOM(pos)
               if (dom && (dom === figureEl || (dom as Element).contains(figureEl))) {
-                const attrs = node.attrs as FigureParts
+                const attrs = node.attrs as FigureNodeAttrs
                 found = {
                   nodeType: 'figure',
-                  index: figureIndex,
+                  pos,
+                  nodeId: attrs.nodeId || '',
                   value: {
                     url: attrs.url || '',
                     alt: attrs.alt || '',
@@ -412,7 +445,6 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
                 }
                 return false
               }
-              figureIndex += 1
             }
             return true
           })
@@ -424,7 +456,6 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
           root.contains(imgEl) &&
           !imgEl.classList.contains('ProseMirror-separator')
         ) {
-          let imageIndex = 0
           let found: MarkdownImageHit | null = null
           view.state.doc.descendants((node, pos) => {
             if (found) return false
@@ -433,7 +464,7 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
               if (dom && (dom === imgEl || (dom as Element).contains(imgEl))) {
                 found = {
                   nodeType: 'image',
-                  index: imageIndex,
+                  pos,
                   value: {
                     url: String(node.attrs.src || ''),
                     alt: String(node.attrs.alt || ''),
@@ -443,7 +474,6 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
                 }
                 return false
               }
-              imageIndex += 1
             }
             return true
           })
@@ -456,13 +486,13 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
             const domIndex = plainImages.indexOf(imgEl)
             if (domIndex >= 0) {
               let idx = 0
-              view.state.doc.descendants((node) => {
+              view.state.doc.descendants((node, pos) => {
                 if (found) return false
                 if (node.type.name === 'image') {
                   if (idx === domIndex) {
                     found = {
                       nodeType: 'image',
-                      index: idx,
+                      pos,
                       value: {
                         url: String(node.attrs.src || ''),
                         alt: String(node.attrs.alt || ''),
@@ -517,7 +547,8 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
       if (
         prev &&
         prev.hit.nodeType === resolved.hit.nodeType &&
-        prev.hit.index === resolved.hit.index &&
+        prev.hit.pos === resolved.hit.pos &&
+        prev.hit.nodeId === resolved.hit.nodeId &&
         Math.abs(prev.rect.top - resolved.rect.top) < 2 &&
         Math.abs(prev.rect.left - resolved.rect.left) < 2
       ) {
@@ -545,41 +576,44 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
     if (!editor || !editorReadyRef.current) return
     try {
       const view = editor.ctx.get(editorViewCtx)
-      let targetPos = -1
-      let counter = 0
+      const normalizedAlt = normalizeFigureAlt(next.alt)
+      const normalizedCaption = normalizeFigureCaption(next.caption)
+      const normalizedCredit = normalizeFigureCredit(next.credit)
+      const url = (next.url || '').trim()
+
       if (hit.nodeType === 'figure') {
-        view.state.doc.descendants((node, pos) => {
-          if (node.type.name === 'figure') {
-            if (counter === hit.index) {
+        let targetPos = -1
+        if (hit.nodeId) {
+          view.state.doc.descendants((node, pos) => {
+            if (targetPos >= 0) return false
+            if (node.type.name === 'figure' && (node.attrs as FigureNodeAttrs).nodeId === hit.nodeId) {
               targetPos = pos
               return false
             }
-            counter += 1
-          }
-          return true
-        })
+            return true
+          })
+        }
+        if (targetPos < 0) {
+          const candidate = view.state.doc.nodeAt(hit.pos)
+          if (candidate && candidate.type.name === 'figure') targetPos = hit.pos
+        }
         if (targetPos < 0) return
+        const targetNode = view.state.doc.nodeAt(targetPos)
+        if (!targetNode || targetNode.type.name !== 'figure') return
+        const attrs = targetNode.attrs as FigureNodeAttrs
         view.dispatch(
           view.state.tr.setNodeMarkup(targetPos, undefined, {
-            url: next.url,
-            alt: next.alt,
-            caption: next.caption,
-            credit: next.credit,
+            ...attrs,
+            url,
+            alt: normalizedAlt,
+            caption: normalizedCaption,
+            credit: normalizedCredit,
           }),
         )
       } else {
-        view.state.doc.descendants((node, pos) => {
-          if (node.type.name === 'image') {
-            if (counter === hit.index) {
-              targetPos = pos
-              return false
-            }
-            counter += 1
-          }
-          return true
-        })
-        if (targetPos < 0) return
-        const $pos = view.state.doc.resolve(targetPos)
+        const targetNode = view.state.doc.nodeAt(hit.pos)
+        if (!targetNode || targetNode.type.name !== 'image') return
+        const $pos = view.state.doc.resolve(hit.pos)
         const parent = $pos.parent
         const figureType = view.state.schema.nodes.figure
         if (
@@ -588,20 +622,31 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
           parent.type.name === 'paragraph' &&
           parent.childCount === 1
         ) {
-          const start = $pos.before()
-          const figureNode = figureType.create({
-            url: next.url,
-            alt: next.alt,
-            caption: next.caption,
-            credit: next.credit,
-          })
-          view.dispatch(view.state.tr.replaceWith(start, start + parent.nodeSize, figureNode))
+          if (normalizedCaption || normalizedCredit) {
+            const start = $pos.before()
+            const figureNode = figureType.create({
+              url,
+              alt: normalizedAlt,
+              caption: normalizedCaption,
+              credit: normalizedCredit,
+              nodeId: createFigureId(),
+            })
+            view.dispatch(view.state.tr.replaceWith(start, start + parent.nodeSize, figureNode))
+          } else {
+            view.dispatch(
+              view.state.tr.setNodeMarkup(hit.pos, undefined, {
+                src: url,
+                alt: normalizedAlt,
+                title: '',
+              }),
+            )
+          }
         } else {
           view.dispatch(
-            view.state.tr.setNodeMarkup(targetPos, undefined, {
-              src: next.url,
-              alt: next.alt,
-              title: next.caption || null,
+            view.state.tr.setNodeMarkup(hit.pos, undefined, {
+              src: url,
+              alt: normalizedAlt,
+              title: normalizedCaption || '',
             }),
           )
         }
@@ -1072,7 +1117,10 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
       {editingImage && (
         <ImageEditDialog
           value={editingImage.value}
-          onClose={() => setEditingImage(null)}
+          onClose={() => {
+            setEditingImage(null)
+            focusEditor()
+          }}
           onSave={(next) => {
             applyImageEdit(editingImage, next)
             setEditingImage(null)

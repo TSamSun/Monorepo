@@ -115,22 +115,44 @@ export function cleanFigureText(raw: string | null | undefined, options: CleanFi
   return text
 }
 
-/** 归一化来源署名：去掉已有「图源：」前缀，返回核心文案（空则回退 AI 配图）。 */
-export function cleanFigureCredit(raw: string | null | undefined): string {
+/** 规范化多行图注：统一换行符，保留用户输入的换行与完整内容，不截断、不折叠成单行。 */
+export function normalizeFigureCaption(raw: string | null | undefined): string {
   const input = typeof raw === 'string' ? raw : ''
-  const stripped = stripMarkdownSyntax(input)
+  return input
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim()
+}
+
+/** 规范化 alt：保持单行，不截断用户编辑内容。 */
+export function normalizeFigureAlt(raw: string | null | undefined): string {
+  const input = typeof raw === 'string' ? raw : ''
+  return input.replace(/\r\n?/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+/** 规范化来源署名核心文案：去掉已有「图源：」前缀，保留完整内容。 */
+export function normalizeFigureCredit(raw: string | null | undefined): string {
+  const input = typeof raw === 'string' ? raw : ''
+  return input
+    .replace(/\r\n?/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
     .replace(/^图源\s*[:：]\s*/i, '')
     .trim()
-  const cleaned = stripped ? limitByUnits(stripped, DEFAULT_MAX_UNITS) : ''
-  return cleaned || 'AI 配图'
+}
+
+/** 归一化来源署名：去掉已有「图源：」前缀，返回核心文案（空则回退 AI 配图）。 */
+export function cleanFigureCredit(raw: string | null | undefined): string {
+  return normalizeFigureCredit(raw) || 'AI 配图'
 }
 
 /** 生成统一格式的来源署名文案：图源：xxx */
 export function formatFigureCredit(raw: string | null | undefined): string {
-  const input = typeof raw === 'string' ? raw : ''
-  const withoutPrefix = stripMarkdownSyntax(input).replace(/^图源\s*[:：]\s*/i, '').trim()
-  const cleaned = withoutPrefix ? limitByUnits(withoutPrefix, DEFAULT_MAX_UNITS) : ''
-  return `图源：${cleaned || 'AI 配图'}`
+  const core = normalizeFigureCredit(raw)
+  return `图源：${core || 'AI 配图'}`
 }
 
 export interface FigureParts {
@@ -147,10 +169,10 @@ export function buildFigureHtml(input: {
   credit?: string | null
 }): string {
   const url = (input.url || '').trim()
-  const alt = cleanFigureText(input.alt ?? '', { fallback: '', preferFirstSentence: false })
-  const caption = cleanFigureText(input.caption ?? '', { fallback: '' })
+  const alt = normalizeFigureAlt(input.alt ?? '')
+  const caption = normalizeFigureCaption(input.caption ?? '')
   const rawCredit = typeof input.credit === 'string' ? input.credit.trim() : ''
-  const credit = rawCredit ? cleanFigureCredit(rawCredit) : ''
+  const credit = rawCredit ? normalizeFigureCredit(rawCredit) : ''
   const captionHtml = [
     caption ? escapeFigureHtml(caption) : '',
     credit ? `<span class="figure-credit">${escapeFigureHtml(formatFigureCredit(credit))}</span>` : '',
@@ -179,6 +201,12 @@ function readHtmlAttr(tag: string, name: string): string {
 const FIGURE_BLOCK_RE = /^\s*<figure\b[^>]*class\s*=\s*["'][^"']*article-figure[^"']*["'][^>]*>([\s\S]*?)<\/figure>\s*$/i
 
 /** 解析 `<figure class="article-figure">` 块；不匹配时返回 null。 */
+function stripFigureCaptionHtml(html: string): string {
+  return decodeFigureEntities(
+    stripFigureHtmlTags(html.replace(/<br\s*\/?>/gi, '\n')),
+  )
+}
+
 export function parseFigureHtml(html: string): FigureParts | null {
   const match = FIGURE_BLOCK_RE.exec(html)
   if (!match) return null
@@ -191,17 +219,17 @@ export function parseFigureHtml(html: string): FigureParts | null {
   const creditSpan = /<span[^>]*class\s*=\s*["'][^"']*figure-credit[^"']*["'][^>]*>([\s\S]*?)<\/span>/i.exec(
     figcaption,
   )
-  const creditInner = creditSpan ? decodeFigureEntities(stripFigureHtmlTags(creditSpan[1])) : ''
+  const creditInner = creditSpan ? stripFigureCaptionHtml(creditSpan[1]) : ''
   const withoutCredit = figcaption.replace(
     /<span[^>]*class\s*=\s*["'][^"']*figure-credit[^"']*["'][^>]*>[\s\S]*?<\/span>/gi,
     ' ',
   )
-  const captionText = decodeFigureEntities(stripFigureHtmlTags(withoutCredit))
+  const captionText = stripFigureCaptionHtml(withoutCredit)
   return {
     url,
-    alt: cleanFigureText(alt, { fallback: '', preferFirstSentence: false }),
-    caption: cleanFigureText(captionText, { fallback: '' }),
-    credit: creditSpan ? cleanFigureCredit(creditInner) : '',
+    alt: normalizeFigureAlt(alt),
+    caption: normalizeFigureCaption(captionText),
+    credit: creditSpan ? normalizeFigureCredit(creditInner) : '',
   }
 }
 
@@ -220,19 +248,16 @@ export function cleanFigcaptionHtml(html: string): string {
       let m: RegExpExecArray | null
       while ((m = creditRegex.exec(inner)) !== null) {
         hasCredit = true
-        const text = decodeFigureEntities(stripFigureHtmlTags(m[1]))
-        const cleaned = cleanFigureText(text.replace(/^图源\s*[:：]\s*/i, ''), {
-          fallback: '',
-          preferFirstSentence: false,
-        })
+        const text = stripFigureCaptionHtml(m[1])
+        const cleaned = normalizeFigureCredit(text)
         if (cleaned) creditCore = cleaned
       }
       const withoutCredit = inner.replace(
         /<span[^>]*class\s*=\s*["'][^"']*figure-credit[^"']*["'][^>]*>[\s\S]*?<\/span>/gi,
         ' ',
       )
-      const captionText = decodeFigureEntities(stripFigureHtmlTags(withoutCredit))
-      const caption = cleanFigureText(captionText, { fallback: '' })
+      const captionText = stripFigureCaptionHtml(withoutCredit)
+      const caption = normalizeFigureCaption(captionText)
       const parts: string[] = []
       if (caption) parts.push(escapeFigureHtml(caption))
       if (hasCredit) {

@@ -1,7 +1,9 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
+import { useModalFocusTrap } from './modal-focus'
 import type {
   AiProviderStatus,
   MediaInsertFields,
@@ -71,6 +73,24 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({
   // 媒体库元数据编辑
   const [editing, setEditing] = useState<MediaEditDraft | null>(null)
   const [savingEdit, setSavingEdit] = useState(false)
+  const pickerRef = useRef<HTMLDivElement | null>(null)
+  const editRef = useRef<HTMLDivElement | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const editAltRef = useRef<HTMLInputElement | null>(null)
+
+  useModalFocusTrap({
+    active: true,
+    containerRef: editing ? editRef : pickerRef,
+    initialFocusRef: editing ? editAltRef : searchInputRef,
+    onEscape: () => {
+      if (editing) {
+        setEditing(null)
+        setError(null)
+        return
+      }
+      onClose()
+    },
+  })
 
   // 图库
   const [stockProvider, setStockProvider] = useState<'pexels' | 'unsplash' | 'pixabay' | ''>('')
@@ -429,9 +449,19 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({
 
   const currentAiProvider = aiStatuses.find((provider) => provider.id === aiProvider) || null
 
-  return (
-    <div className="media-picker-overlay" role="dialog" aria-modal="true" aria-label="插入图片与素材">
-      <div className="media-picker">
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
+    <div
+      className="media-picker-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="插入图片与素材"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="media-picker" ref={pickerRef} tabIndex={-1}>
         <div className="media-picker-header">
           <div>
             <strong>{mode === 'replace' ? '更换图片 / 素材' : '插入图片 / 素材'}</strong>
@@ -477,6 +507,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({
             <div className="media-picker-pane">
               <div className="media-picker-toolbar">
                 <input
+                  ref={searchInputRef}
                   type="search"
                   value={mediaQuery}
                   onChange={(event) => setMediaQuery(event.target.value)}
@@ -765,8 +796,16 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({
         </div>
 
         {editing && (
-          <div className="media-picker-edit-overlay" role="dialog" aria-modal="true" aria-label="编辑媒体元数据">
-            <div className="media-picker-edit">
+          <div
+            className="media-picker-edit-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="编辑媒体元数据"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setEditing(null)
+            }}
+          >
+            <div className="media-picker-edit" ref={editRef} tabIndex={-1}>
               <div className="media-picker-edit-head">
                 <strong>编辑媒体元数据</strong>
                 <button type="button" onClick={() => setEditing(null)} aria-label="关闭编辑">
@@ -777,6 +816,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({
                 <label>
                   alt（替代文本）
                   <input
+                    ref={editAltRef}
                     value={editing.alt}
                     onChange={(event) =>
                       setEditing((prev) => (prev ? { ...prev, alt: event.target.value } : prev))
@@ -934,6 +974,7 @@ export const MediaPicker: React.FC<MediaPickerProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
