@@ -10,6 +10,12 @@
 当前为 **M1 骨架阶段**：只包含可运行的最小骨架（首页、SSR 占位页、Payload 后台与 `/api/health`、PostgreSQL 迁移）。
 内容模型、搜索、多语言、表单、会员、License、支付均在后续里程碑实现。
 
+## 项目进度
+
+- 总览（GitHub 直接可读）：[PROGRESS.md](./PROGRESS.md)
+- 交互看板：[progress/index.html](./progress/index.html)（下载后用浏览器打开）
+- 数据源与维护方式：[progress/README.md](./progress/README.md)（修改 `progress/progress-data.json` 后运行 `pnpm progress:generate`）
+
 ## 目录结构
 
 ```text

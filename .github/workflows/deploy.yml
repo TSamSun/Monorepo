@@ -16,6 +16,11 @@ on:
       - main
     tags:
       - 'v*'
+    paths-ignore:
+      - 'PROGRESS.md'
+      - 'progress/**'
+      - 'scripts/generate-progress.mjs'
+      - '.github/workflows/progress.yml'
   workflow_dispatch:
     inputs:
       git_ref:
