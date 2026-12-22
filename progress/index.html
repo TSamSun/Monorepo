@@ -1009,7 +1009,7 @@
     <div class="hero-main">
       <p class="eyebrow">PERSONAL SITE REBUILD · PROJECT DOSSIER</p>
       <h1><span class="h1-brand">AICOGLAB</span> 项目进度看板</h1>
-      <p class="hero-sub">从 M1 到当前 · <strong>46</strong> 个工作项 · <strong>25</strong> 已完成</p>
+      <p class="hero-sub">从 M1 到当前 · <strong id="heroTotal">46</strong> 个工作项 · <strong id="heroDone">25</strong> 已完成</p>
       <p class="hero-note">以“左手人文，右手科技”为气质，从零重建原 Halo 个人站。本页完整收拢里程碑、工作项、风险与待决策，供团队对齐进度与下一步优先级。</p>
     </div>
   </header>
@@ -1147,7 +1147,7 @@
 
         <div class="table-wrap" id="tableWrap" role="tabpanel" aria-labelledby="tab-table">
           <table class="items-table">
-            <caption class="sr-only">AICOGLAB 工作项列表，共 46 条</caption>
+            <caption class="sr-only" id="itemsCaption">AICOGLAB 工作项列表，共 46 条</caption>
             <thead>
               <tr>
                 <th scope="col">工作项</th>
@@ -1956,6 +1956,18 @@
   }
 
   /* ---------- Init ---------- */
+  const totalCount = items.length;
+  const doneCount = items.filter(i => i.status === 'done').length;
+  const heroTotal = $('#heroTotal');
+  if (heroTotal) heroTotal.textContent = totalCount;
+  const heroDone = $('#heroDone');
+  if (heroDone) heroDone.textContent = doneCount;
+  const itemsCaption = $('#itemsCaption');
+  if (itemsCaption) itemsCaption.textContent = 'AICOGLAB 工作项列表，共 ' + totalCount + ' 条';
+  const metaDescription = document.querySelector('meta[name="description"]');
+  if (metaDescription) {
+    metaDescription.setAttribute('content', 'AICOGLAB 个人站项目进度看板：' + DATA.milestones.length + ' 个里程碑、' + totalCount + ' 个工作项、' + DATA.risks.length + ' 项风险与 ' + DATA.decisions.length + ' 条决策记录。');
+  }
   renderFilterOptions();
   renderStats();
   renderMilestones();
