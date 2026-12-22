@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-22T19:53:00+08:00",
+  "generatedAt": "2026-12-22T20:16:00+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -941,6 +941,24 @@
       ],
       "dependencies": ["M2-08"],
       "notes": "不编造未确认实现细节；建议先文档化并评估对现有构建/部署的影响。"
+    },
+    {
+      "id": "M7-02",
+      "title": "进度看板 Vercel 在线部署与项目说明接入",
+      "description": "将 progress/index.html 通过 Vercel GitHub 集成部署为公开在线看板，回写根 README、PROGRESS.md 与 progress/README.md，并验证线上数据同步。",
+      "status": "done",
+      "category": "部署",
+      "milestone": "M7",
+      "priority": "P1",
+      "owner": "林栈",
+      "startedAt": "2026-12-22",
+      "completedAt": "2026-12-22",
+      "evidence": [
+        "https://monorepo-progress.vercel.app/",
+        "progress/dashboard.config.json"
+      ],
+      "dependencies": [],
+      "notes": "Vercel 项目已通过 GitHub 集成连接仓库并自动部署 progress/，无需额外 Action；线上 47 条基线验证通过后新增本条，README/PROGRESS.md/progress README 已接入在线看板地址。"
     }
   ],
   "risks": [

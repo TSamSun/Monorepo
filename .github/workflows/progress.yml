@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - 'progress/progress-data.json'
+      - 'progress/dashboard.config.json'
       - 'progress/index.html'
       - 'scripts/generate-progress.mjs'
 

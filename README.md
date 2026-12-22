@@ -12,8 +12,10 @@
 
 ## 项目进度
 
+**在线进度看板**：[monorepo-progress.vercel.app](https://monorepo-progress.vercel.app/)（交互式，`progress/` 更新后自动同步）
+
 - 总览（GitHub 直接可读）：[PROGRESS.md](./PROGRESS.md)
-- 交互看板：[progress/index.html](./progress/index.html)（下载后用浏览器打开）
+- 离线备用：[progress/index.html](./progress/index.html)（单文件看板，下载后用浏览器打开）
 - 数据源与维护方式：[progress/README.md](./progress/README.md)（修改 `progress/progress-data.json` 后运行 `pnpm progress:generate`）
 
 ## 目录结构

@@ -11,6 +11,7 @@ const ROOT = path.resolve(__dirname, '..')
 
 const DATA_FILE = path.join(ROOT, 'progress', 'progress-data.json')
 const HTML_FILE = path.join(ROOT, 'progress', 'index.html')
+const CONFIG_FILE = path.join(ROOT, 'progress', 'dashboard.config.json')
 const MARKDOWN_FILE = path.join(ROOT, 'PROGRESS.md')
 
 const ALLOWED_STATUS = ['done', 'in_progress', 'todo', 'blocked']
@@ -180,6 +181,46 @@ function validateProgressData(data) {
   return errors
 }
 
+function readDashboardConfig() {
+  let raw
+  try {
+    raw = fs.readFileSync(CONFIG_FILE, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return { boardUrl: null }
+    throw new Error(`读取 progress/dashboard.config.json 失败：${error.message}`)
+  }
+
+  let config
+  try {
+    config = JSON.parse(raw)
+  } catch (error) {
+    throw new Error(`解析 progress/dashboard.config.json 失败：${error.message}`)
+  }
+  if (!isObject(config)) {
+    throw new Error('progress/dashboard.config.json 顶层必须是 JSON 对象')
+  }
+  if (!isString(config.boardUrl)) return { boardUrl: null }
+
+  let parsed
+  try {
+    parsed = new URL(config.boardUrl.trim())
+  } catch {
+    throw new Error(`progress/dashboard.config.json 的 boardUrl 不是合法 URL："${config.boardUrl}"`)
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`progress/dashboard.config.json 的 boardUrl 必须使用 http(s)："${config.boardUrl}"`)
+  }
+  return { boardUrl: parsed.toString() }
+}
+
+function boardLinkLabel(boardUrl) {
+  try {
+    return new URL(boardUrl).host
+  } catch {
+    return boardUrl
+  }
+}
+
 function cell(value) {
   return String(value ?? '')
     .replace(/\r?\n/g, ' ')
@@ -248,7 +289,7 @@ function renderNextStepsTable(steps) {
   return lines.join('\n')
 }
 
-function renderProgressMarkdown(data) {
+function renderProgressMarkdown(data, config = { boardUrl: null }) {
   const items = data.items
   const milestones = data.milestones
   const risks = data.risks
@@ -287,13 +328,16 @@ function renderProgressMarkdown(data) {
   const sections = []
 
   sections.push(`# ${data.project} 项目进度`)
-  sections.push(
-    [
-      `> 数据最后更新：**${data.generatedAt}**`,
-      `> 线上地址：<${data.productionUrl}>`,
-      `> 交互看板：[progress/index.html](./progress/index.html)（下载后打开）`,
-    ].join('\n'),
+  const headerLines = []
+  if (config.boardUrl) {
+    headerLines.push(`> 在线看板：[${boardLinkLabel(config.boardUrl)}](${config.boardUrl})`)
+  }
+  headerLines.push(
+    `> 数据最后更新：**${data.generatedAt}**`,
+    `> 线上地址：<${data.productionUrl}>`,
+    `> 交互看板：[progress/index.html](./progress/index.html)（下载后打开）`,
   )
+  sections.push(headerLines.join('\n'))
 
   sections.push(
     [
@@ -429,6 +473,7 @@ function renderProgressMarkdown(data) {
       '- 修改 JSON 后运行 `pnpm progress:generate`，并提交 `progress/progress-data.json`、`PROGRESS.md`、`progress/index.html`。',
       '- 校验生成物是否最新：`pnpm progress:check`。',
       '- 不要手改 `PROGRESS.md` 与 `progress/index.html` 中的生成内容；交互看板的数据块由脚本替换。',
+      '- 在线看板地址配置在 `progress/dashboard.config.json` 的 `boardUrl`；Vercel 已接入 `progress/` 目录，推送后自动部署。',
       '- GitHub Action（`.github/workflows/progress.yml`）每天 09:00（北京时间，UTC 01:00）和数据变更时自动刷新；有差异时由 `github-actions[bot]` 提交 `chore(progress): refresh dashboard [skip ci]`，无差异直接成功；部署流水线忽略进度相关路径。',
     ].join('\n'),
   )
@@ -470,6 +515,14 @@ function main() {
     process.exit(1)
   }
 
+  let config
+  try {
+    config = readDashboardConfig()
+  } catch (error) {
+    console.error(error.message)
+    process.exit(1)
+  }
+
   let htmlTemplate
   try {
     htmlTemplate = fs.readFileSync(HTML_FILE, 'utf8')
@@ -487,7 +540,7 @@ function main() {
   }
 
   const outputs = [
-    { file: MARKDOWN_FILE, relative: 'PROGRESS.md', content: renderProgressMarkdown(data) },
+    { file: MARKDOWN_FILE, relative: 'PROGRESS.md', content: renderProgressMarkdown(data, config) },
     { file: HTML_FILE, relative: 'progress/index.html', content: generatedHtml },
   ]
 
