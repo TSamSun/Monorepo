@@ -1,7 +1,7 @@
 # AICOGLAB 个人站 项目进度
 
 > 在线看板：[monorepo-progress.vercel.app](https://monorepo-progress.vercel.app/)
-> 数据最后更新：**2026-12-22T20:27:00+08:00**
+> 数据最后更新：**2026-12-22T20:29:00+08:00**
 > 线上地址：<https://aicoglab.com>
 > 交互看板：[progress/index.html](./progress/index.html)（下载后打开）
 
@@ -9,8 +9,8 @@
 
 | 指标 | 数值 |
 | --- | --- |
-| 总条目 | 49 |
-| 已完成 | 28（完成率 57.1%） |
+| 总条目 | 48 |
+| 已完成 | 27（完成率 56.3%） |
 | 进行中 | 2 |
 | 待办 | 19 |
 | 阻塞 | 0 |
@@ -24,7 +24,7 @@
 ```mermaid
 pie showData
     title 工作项状态分布
-    "已完成" : 28
+    "已完成" : 27
     "进行中" : 2
     "待办" : 19
     "阻塞" : 0
@@ -40,7 +40,7 @@ pie showData
 | M4 会员与 License | 待办 | — | 0/3 | 会员账号级内容权益、License 服务端签发与一码一设备激活/校验尚未开始，仓库无相关数据模型或接口。 |
 | M5 支付适配层与三渠道 | 待办 | — | 0/4 | 统一 PaymentAdapter、订单幂等与第三方流水号唯一索引、Stripe/微信支付/支付宝及产品购买/下载鉴权尚未开始。 |
 | M6 运维补齐：备份、恢复演练与监控 | 进行中 | 2026-12-17 | 0/2 | CI/CD、HTTPS、证书自动续期已上线；定时备份、恢复/迁移演练、监控告警尚未落地。 |
-| M7 多产品子站（方案 B） | 待办 | — | 2/3 | 方案已完成但未实施：单 Astro 应用按 Host 渲染产品子域名，泛解析 + 泛域名证书，新增 product-docs/releases 等；当前仓库未找到方案文档。 |
+| M7 多产品子站（方案 B） | 待办 | — | 1/2 | 方案已完成但未实施：单 Astro 应用按 Host 渲染产品子域名，泛解析 + 泛域名证书，新增 product-docs/releases 等；当前仓库未找到方案文档。 |
 
 ## 当前阶段
 
@@ -85,10 +85,10 @@ pie showData
 | M6-02 | 监控告警与日志巡检 | 待办 | P1 | M6 | 林栈 | 线上 /healthz 与 /api/health 返回 200<br>仓库未见 uptime/告警配置或监控代码 |
 | M7-01 | 多产品子站方案 B（单 Astro Host 渲染 + 泛解析/泛域名证书） | 待办 | P2 | M7 | 云舟 | 用户提供的既定结论：方案 B 已完成但未实施（单 Astro 应用按 Host 渲染，泛解析 + 泛域名证书，新增 product-docs/releases 等）<br>仓库检索未找到多产品子站方案文档（本次 grep 泛解析/泛域名/product-docs/方案 B 无匹配） |
 
-### 已完成（28）
+### 已完成（27）
 
 <details>
-<summary>展开查看已完成工作项（28 条）</summary>
+<summary>展开查看已完成工作项（27 条）</summary>
 
 | ID | 工作项 | 状态 | 优先级 | 里程碑 | 负责人 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -118,8 +118,7 @@ pie showData
 | M3-12 | 暗色模式 | 已完成 | P2 | M3 | 林栈 | `commit 4ea4f1b`<br>apps/web/src/styles/ |
 | M3-13 | 安全加固（一期） | 已完成 | P1 | M3 | 林栈 | `commit 33d50a9`<br>`commit f580739` |
 | M3-24 | 站点文案与页脚合规更新（国学 ticker / ICP 备案 / 清理旧标签） | 已完成 | P1 | M3 | 林栈 | apps/web/src/pages/index.astro<br>apps/web/src/components/SiteHeader.astro |
-| M7-02 | 进度看板 Vercel 在线部署与项目说明接入 | 已完成 | P1 | M7 | 林栈 | <https://monorepo-progress.vercel.app/><br>progress/dashboard.config.json |
-| M7-03 | 临时验证项：机器人提交触发 Vercel 部署 | 已完成 | P2 | M7 | 林栈 | 临时测试项，测试完成后删除 |
+| M7-02 | 进度看板 Vercel 在线部署与项目说明接入 | 已完成 | P1 | M7 | 林栈 | <https://monorepo-progress.vercel.app/><br>`commit 65adc78e8cb3e0262110112d89f8de19395201ae` |
 
 </details>
 
