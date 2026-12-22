@@ -1,6 +1,6 @@
 # AICOGLAB 个人站 项目进度
 
-> 数据最后更新：**2026-12-22T14:06:00+08:00**
+> 数据最后更新：**2026-12-22T19:53:00+08:00**
 > 线上地址：<https://aicoglab.com>
 > 交互看板：[progress/index.html](./progress/index.html)（下载后打开）
 
@@ -8,8 +8,8 @@
 
 | 指标 | 数值 |
 | --- | --- |
-| 总条目 | 46 |
-| 已完成 | 25（完成率 54.3%） |
+| 总条目 | 47 |
+| 已完成 | 26（完成率 55.3%） |
 | 进行中 | 2 |
 | 待办 | 19 |
 | 阻塞 | 0 |
@@ -23,7 +23,7 @@
 ```mermaid
 pie showData
     title 工作项状态分布
-    "已完成" : 25
+    "已完成" : 26
     "进行中" : 2
     "待办" : 19
     "阻塞" : 0
@@ -35,7 +35,7 @@ pie showData
 | --- | --- | --- | --- | --- |
 | M1 Monorepo 骨架与上线链路 | 已完成 | 2026-12-17 | 5/5 | Astro + Payload 3 + PostgreSQL Monorepo 本地跑通；Docker Compose、Nginx、GitHub Actions、域名 HTTPS 全部上线。 |
 | M2 内容模型、SSR 文章页与草稿预览 | 已完成 | 2026-12-17 | 8/8 | Posts/Products 模型、Lexical/Markdown 双格式、SSR 文章列表与详情、草稿预览、视觉/品牌/字体/社交渠道/产品页下载字段已交付。 |
-| M3 编辑器、媒体、AI 与前端体验 | 进行中 | 2026-12-21 | 12/23 | 已交付媒体库/COS、沉浸写作与 Typora 风格 Markdown/Lexical 编辑器、AI 元数据/配图、多厂商 AI 与图库配置、Markdown 导入、灯箱/暗色模式、图片编辑修复；搜索、多语言 UI、表单后端尚未开始。 |
+| M3 编辑器、媒体、AI 与前端体验 | 进行中 | 2026-12-21 | 13/24 | 已交付媒体库/COS、沉浸写作与 Typora 风格 Markdown/Lexical 编辑器、AI 元数据/配图、多厂商 AI 与图库配置、Markdown 导入、灯箱/暗色模式、图片编辑修复；搜索、多语言 UI、表单后端尚未开始。 |
 | M4 会员与 License | 待办 | — | 0/3 | 会员账号级内容权益、License 服务端签发与一码一设备激活/校验尚未开始，仓库无相关数据模型或接口。 |
 | M5 支付适配层与三渠道 | 待办 | — | 0/4 | 统一 PaymentAdapter、订单幂等与第三方流水号唯一索引、Stripe/微信支付/支付宝及产品购买/下载鉴权尚未开始。 |
 | M6 运维补齐：备份、恢复演练与监控 | 进行中 | 2026-12-17 | 0/2 | CI/CD、HTTPS、证书自动续期已上线；定时备份、恢复/迁移演练、监控告警尚未落地。 |
@@ -84,10 +84,10 @@ pie showData
 | M6-02 | 监控告警与日志巡检 | 待办 | P1 | M6 | 林栈 | 线上 /healthz 与 /api/health 返回 200<br>仓库未见 uptime/告警配置或监控代码 |
 | M7-01 | 多产品子站方案 B（单 Astro Host 渲染 + 泛解析/泛域名证书） | 待办 | P2 | M7 | 云舟 | 用户提供的既定结论：方案 B 已完成但未实施（单 Astro 应用按 Host 渲染，泛解析 + 泛域名证书，新增 product-docs/releases 等）<br>仓库检索未找到多产品子站方案文档（本次 grep 泛解析/泛域名/product-docs/方案 B 无匹配） |
 
-### 已完成（25）
+### 已完成（26）
 
 <details>
-<summary>展开查看已完成工作项（25 条）</summary>
+<summary>展开查看已完成工作项（26 条）</summary>
 
 | ID | 工作项 | 状态 | 优先级 | 里程碑 | 负责人 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -116,6 +116,7 @@ pie showData
 | M3-11 | 文章图片灯箱与图集交互 | 已完成 | P1 | M3 | 林栈 | `commit 7c6831f`<br>`commit 7e60e5e` |
 | M3-12 | 暗色模式 | 已完成 | P2 | M3 | 林栈 | `commit 4ea4f1b`<br>apps/web/src/styles/ |
 | M3-13 | 安全加固（一期） | 已完成 | P1 | M3 | 林栈 | `commit 33d50a9`<br>`commit f580739` |
+| M3-24 | 站点文案与页脚合规更新（国学 ticker / ICP 备案 / 清理旧标签） | 已完成 | P1 | M3 | 林栈 | apps/web/src/pages/index.astro<br>apps/web/src/components/SiteHeader.astro |
 
 </details>
 

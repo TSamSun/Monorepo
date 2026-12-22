@@ -25,6 +25,22 @@ const aboutChannels = getChannelsForPlacement(siteSettings, 'about')
 const { qrChannels: aboutQrChannels, linkChannels: aboutLinkChannels } =
   splitSocialChannels(aboutChannels)
 
+const tickerQuotes = [
+  { text: '苟日新，日日新，又日新', source: '礼记·大学' },
+  { text: '日就月将', source: '诗经·周颂·敬之' },
+  { text: '日计不足，岁计有余', source: '庄子·庚桑楚' },
+  { text: '积微成著', source: '荀子·强国' },
+  { text: '山不让尘，川不辞盈', source: '张华·励志诗' },
+  { text: '锲而不舍，金石可镂', source: '荀子·劝学' },
+  { text: '为者常成，行者常至', source: '晏子春秋' },
+  { text: '周虽旧邦，其命维新', source: '诗经·大雅·文王' },
+  { text: '千里之行，始于足下', source: '老子' },
+  { text: '博学之，审问之，慎思之，明辨之，笃行之', source: '礼记·中庸' },
+  { text: '功崇惟志，业广惟勤', source: '尚书·周书' },
+  { text: '不积跬步，无以至千里', source: '荀子·劝学' },
+]
+const tickerDuration = `${Math.max(60, tickerQuotes.length * 7)}s`
+
 function pad(value: number): string {
   return String(value).padStart(2, '0')
 }
@@ -41,7 +57,7 @@ function pad(value: number): string {
       <div class="container hero-inner">
         <div class="hero-topline">
           <span>AICOGLAB // 个人站</span>
-          <span class="hero-topline-mid">LOCAL-FIRST · NO TRACKING</span>
+          <span class="hero-topline-mid">Build. Share. Compound.</span>
           <span class="hero-topline-right"><i></i> INK &amp; CIRCUIT</span>
         </div>
         <div class="hero-grid">
@@ -160,10 +176,23 @@ function pad(value: number): string {
           </div>
         </div>
       </div>
-      <div class="ticker" aria-hidden="true">
-        <div class="ticker-track">
-          <span>LOCAL-FIRST SOFTWARE</span><i>◆</i><span>LONG-FORM WRITING</span><i>◆</i><span>INK &amp; CODE</span><i>◆</i><span>NO ADS / NO TRACKING</span><i>◆</i><span>BUILT IN PUBLIC</span><i>◆</i><span>aicoglab.com</span><i>◆</i>
-          <span>LOCAL-FIRST SOFTWARE</span><i>◆</i><span>LONG-FORM WRITING</span><i>◆</i><span>INK &amp; CODE</span><i>◆</i><span>NO ADS / NO TRACKING</span><i>◆</i><span>BUILT IN PUBLIC</span><i>◆</i><span>aicoglab.com</span><i>◆</i>
+      <div class="ticker" aria-label="国学名句轮播">
+        <div class="ticker-track" style={`--ticker-duration: ${tickerDuration}`}>
+          {
+            [0, 1].map((copy) => (
+              <div class="ticker-group" aria-hidden={copy === 1 ? 'true' : undefined}>
+                {tickerQuotes.map((quote) => (
+                  <span class="ticker-entry">
+                    <span class="ticker-item">
+                      <span class="ticker-quote">{quote.text}</span>
+                      <span class="ticker-source">· {quote.source}</span>
+                    </span>
+                    <i aria-hidden="true">◆</i>
+                  </span>
+                ))}
+              </div>
+            ))
+          }
         </div>
       </div>
     </section>
@@ -320,5 +349,5 @@ function pad(value: number): string {
       }
     </section>
   </main>
-  <SiteFooter products={productLinks} socialChannels={siteSettings.socialChannels} />
+  <SiteFooter products={productLinks} />
 </BaseLayout>

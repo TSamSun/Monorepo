@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-22T14:06:00+08:00",
+  "generatedAt": "2026-12-22T19:53:00+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -756,6 +756,29 @@
       ],
       "dependencies": ["M1-03"],
       "notes": "若套餐不支持 rulesets，则至少约定 PR 流程并保留 workflow_dispatch git_ref 回滚。"
+    },
+    {
+      "id": "M3-24",
+      "title": "站点文案与页脚合规更新（国学 ticker / ICP 备案 / 清理旧标签）",
+      "description": "首页 ticker 改为国学名句轮播；页脚移除公众号渲染与 07B 徽标，底部改为 ICP 备案号；页头/页脚 tagline 改为 Build. Share. Compound. 并清理全站旧文案残留。",
+      "status": "done",
+      "category": "前端",
+      "milestone": "M3",
+      "priority": "P1",
+      "owner": "林栈",
+      "startedAt": "2026-12-22",
+      "completedAt": "2026-12-22",
+      "evidence": [
+        "apps/web/src/pages/index.astro",
+        "apps/web/src/components/SiteHeader.astro",
+        "apps/web/src/components/SiteFooter.astro",
+        "apps/web/src/styles/style-07b.css",
+        "apps/web/public/assets/circuit-grid.svg",
+        "apps/web/public/assets/og-default.svg",
+        "https://aicoglab.com"
+      ],
+      "dependencies": [],
+      "notes": "页脚不再按 footer placement 渲染社交渠道，文章底部与首页 about 的公众号保留，SiteSettings 数据未改；本地 1440/390 与 prefers-reduced-motion 已验证，线上由 Build & Deploy 验证。"
     },
     {
       "id": "M4-01",

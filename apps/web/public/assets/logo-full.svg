@@ -6,5 +6,5 @@
     <circle cx="27" cy="10" r="2.4" fill="#2f7a6a"/>
   </g>
   <text x="52" y="26" font-family="'Noto Serif SC',serif" font-size="19" font-weight="600" letter-spacing="2.2" fill="#141816">AICOGLAB</text>
-  <text x="52" y="40" font-family="'Noto Sans Mono',monospace" font-size="7.5" letter-spacing="1.1" fill="#73786f">AICOGLAB // LOCAL-FIRST</text>
+  <text x="52" y="40" font-family="'Noto Sans Mono',monospace" font-size="7.5" letter-spacing="1.1" fill="#73786f">Build. Share. Compound.</text>
 </svg>

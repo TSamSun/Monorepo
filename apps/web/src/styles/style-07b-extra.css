@@ -2554,6 +2554,7 @@ html[data-theme="dark"] .article-body a:hover {
   color: #b7f0df;
 }
 html[data-theme="dark"] .footer-col a:hover,
+html[data-theme="dark"] .footer-icp:hover,
 html[data-theme="dark"] .to-top:hover,
 html[data-theme="dark"] .tag-cloud-btn:hover,
 html[data-theme="dark"] .search-trigger:hover,
