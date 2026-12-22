@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-22T20:20:00+08:00",
+  "generatedAt": "2026-12-22T20:27:00+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -959,6 +959,23 @@
       ],
       "dependencies": [],
       "notes": "Vercel 项目已通过 GitHub 集成连接仓库并自动部署 progress/，无需额外 Action；线上 47 条（26/2/19）基线与列表/看板/筛选/搜索/详情/390 验证通过，新增本条后为 48 条（27/2/19），README/PROGRESS.md/progress README 已接入在线看板地址并补充提交作者校验说明。"
+    },
+    {
+      "id": "M7-03",
+      "title": "临时验证项：机器人提交触发 Vercel 部署",
+      "description": "仅用于验证 Progress Dashboard 机器人提交能否触发 Vercel 生产部署，验证完成后删除。",
+      "status": "done",
+      "category": "部署",
+      "milestone": "M7",
+      "priority": "P2",
+      "owner": "林栈",
+      "startedAt": "2026-12-22",
+      "completedAt": "2026-12-22",
+      "evidence": [
+        "临时测试项，测试完成后删除"
+      ],
+      "dependencies": [],
+      "notes": "临时测试数据，不要保留。"
     }
   ],
   "risks": [
