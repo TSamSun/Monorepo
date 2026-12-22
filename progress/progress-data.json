@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-22T20:16:00+08:00",
+  "generatedAt": "2026-12-22T20:20:00+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -958,7 +958,7 @@
         "progress/dashboard.config.json"
       ],
       "dependencies": [],
-      "notes": "Vercel 项目已通过 GitHub 集成连接仓库并自动部署 progress/，无需额外 Action；线上 47 条基线验证通过后新增本条，README/PROGRESS.md/progress README 已接入在线看板地址。"
+      "notes": "Vercel 项目已通过 GitHub 集成连接仓库并自动部署 progress/，无需额外 Action；线上 47 条（26/2/19）基线与列表/看板/筛选/搜索/详情/390 验证通过，新增本条后为 48 条（27/2/19），README/PROGRESS.md/progress README 已接入在线看板地址并补充提交作者校验说明。"
     }
   ],
   "risks": [

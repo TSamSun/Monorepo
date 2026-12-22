@@ -14,6 +14,7 @@
 - 访问地址：<https://monorepo-progress.vercel.app/>；该地址固定为 Vercel 项目的生产别名，更新数据后会同步刷新。
 - 发布流程：修改 `progress/progress-data.json` → 运行 `pnpm progress:generate` 与 `pnpm progress:check` → 提交 `progress/progress-data.json`、`progress/index.html`、`PROGRESS.md`（以及相关文档）并推送到 `main` → 等待 Vercel 自动部署完成。
 - `progress/dashboard.config.json` 只存公开看板地址，不存放任何密钥。
+- Vercel 启用了提交作者校验：推送到 `main` 的提交作者邮箱必须关联 GitHub 账号，否则 Vercel 会以「GitHub couldn't verify an account for the commit」阻止部署；提交时请使用与 GitHub 账号关联的邮箱（或 GitHub noreply 邮箱）。
 
 ## 状态取值
 
