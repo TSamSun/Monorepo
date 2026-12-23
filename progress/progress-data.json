@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-22T20:29:00+08:00",
+  "generatedAt": "2026-12-23T19:12:00+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -960,6 +960,24 @@
       ],
       "dependencies": [],
       "notes": "Vercel 项目通过 GitHub 集成自动部署 progress/，无需额外 Action 或 Deploy Hook；已实测 Progress Dashboard 机器人提交（github-actions[bot] / 41898282+github-actions[bot]@users.noreply.github.com，消息含 [skip ci]）可触发 Vercel 生产部署：数据提交 f71c5f3 → Action run 51057100372 → 机器人提交 65adc78（Vercel success）→ 线上 49 条 / 28 done 且出现临时 M7-03；回滚后恢复 48 条（27/2/19）。线上 47 条（26/2/19）基线与列表/看板/筛选/搜索/详情/390 验证通过；README/PROGRESS.md/progress README 已接入在线看板地址并记录验证结论。"
+    },
+    {
+      "id": "M7-03",
+      "title": "页脚备案信息补齐",
+      "description": "按国内网站常见备案格式在页脚补齐工信部 ICP 备案号与公安联网备案号，使用本地官方公安备案图标，处理桌面居中、390 堆叠、暗色模式与键盘焦点样式。",
+      "status": "done",
+      "category": "前端",
+      "milestone": "M7",
+      "priority": "P1",
+      "owner": "林栈",
+      "startedAt": "2026-12-23",
+      "completedAt": "2026-12-23",
+      "evidence": [
+        "commit 20db93a63a1c13577aed9245e9e7aa079eb3a778",
+        "https://aicoglab.com/"
+      ],
+      "dependencies": [],
+      "notes": "工信部备案号鲁ICP备2026067850号-2 链接 beian.miit.gov.cn；公安备案号鲁公网安备37070002001304号 链接 beian.mps.gov.cn 查询页（带 code），前置官方公安备案图标（来源 beian.mps.gov.cn/img/logo01.dd7ff50e.png，已存 apps/web/public/assets/beian/gongan-beian.png，62×67 PNG，11KB，本地引用不外链）。桌面页脚底部居中（中心 x=712.5）、390 堆叠且无横向溢出；暗色模式与键盘 focus-visible 样式已验证；线上 /assets/beian/gongan-beian.png 返回 200，两个链接 href/target/rel 正确。"
     }
   ],
   "risks": [
