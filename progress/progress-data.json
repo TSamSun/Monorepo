@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-23T19:12:00+08:00",
+  "generatedAt": "2026-12-23T21:25:46+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -925,6 +925,24 @@
       ],
       "dependencies": ["M1-04", "M6-01"],
       "notes": "日常巡检可由团队助理按清单执行。"
+    },
+    {
+      "id": "M3-25",
+      "title": "编辑器粘贴图片与段间距",
+      "description": "修复 Markdown 与 Lexical 正文编辑器粘贴/拖入截图不显示的问题：拦截图片文件先上传 /api/media-tools/upload（COS）再插入光标位置，预览/发布/前台正常渲染；并在共享 Markdown 渲染器实现单换行段落间距规范化（仅句末标点结尾时提升为空行，跳过代码块/列表/引用/表格/HTML/标题/图片/硬换行），不改存储原文。",
+      "status": "done",
+      "category": "编辑器",
+      "milestone": "M3",
+      "priority": "P0",
+      "owner": "林栈",
+      "startedAt": "2026-12-23",
+      "completedAt": "2026-12-23",
+      "evidence": [
+        "commit 92f3a6a20eeab856adbea84214bff14f93877d35",
+        "https://aicoglab.com"
+      ],
+      "dependencies": [],
+      "notes": "复现：Markdown 编辑器直接把截图写成 data:image/png;base64（共享 sanitize 白名单会剥离，预览/前台不可见且正文含 base64）；Lexical 粘贴只插入 Payload 待上传 upload 节点（pending.src=blob:，无上传请求，永久 shimmer）。修复：新增 apps/cms/src/lib/editor-upload.ts 统一上传与上传状态总线；Markdown/Lexical 及传统 MarkdownEditor 在 capture 阶段拦截 paste/drop 图片文件，调用现有 /api/media-tools/upload 上传后按原光标位置插入 Markdown 图片/HTML figure 或 Lexical upload 节点并同步表单/触发自动保存；默认 alt=粘贴的图片；上传中禁用保存/预览/发布并阻止自动/手动保存与离开，失败明确提示且不插入；保存内容不含 data:image/blob:。段间距落在 packages/shared/src/markdown.ts（预览与前台共用），复杂样式样例（代码块/列表/引用/表格/图片/内联 SVG）无误拆；当前生产 3 篇已发布文章改前改后渲染一致，本地 4 篇 Markdown 文档渲染一致；Chrome 真实剪贴板 PNG 验证 Markdown 与 Lexical 各粘贴 2 张截图、预览、发布、前台桌面/390/暗色/灯箱与图片编辑元数据；临时测试文章/媒体已清理。限制：本地无 COS 凭证，上传在本地落盘验证，生产复用同一 /api/media-tools/upload 与 COS 存储插件；生产 3 篇已发布文章均为 Lexical。"
     },
     {
       "id": "M7-01",
