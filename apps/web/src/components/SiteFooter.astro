@@ -57,8 +57,16 @@ const footerProducts = products.slice(0, 3)
     </div>
   </div>
   <div class="container footer-bottom">
-    <span>© {year} AICOGLAB · aicoglab.com</span>
-    <a class="footer-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">备案号：鲁ICP备2026067850号-2</a>
+    <span class="footer-copy">© {year} AICOGLAB · aicoglab.com</span>
+    <div class="footer-beian">
+      <a class="footer-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">鲁ICP备2026067850号-2</a>
+      <span class="footer-beian-sep" aria-hidden="true">·</span>
+      <a class="footer-gongan" href="https://beian.mps.gov.cn/#/query/webSearch?code=37070002001304" target="_blank" rel="noopener noreferrer">
+        <!-- 官方公安备案图标，来源：https://beian.mps.gov.cn/img/logo01.dd7ff50e.png -->
+        <img class="footer-gongan-icon" src="/assets/beian/gongan-beian.png" width="16" height="17" alt="公安备案图标" decoding="async" />
+        <span>鲁公网安备37070002001304号</span>
+      </a>
+    </div>
     <button type="button" class="to-top" data-top>回到顶部 ↑</button>
   </div>
 </footer>
