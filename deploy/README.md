@@ -182,10 +182,10 @@ cd /opt/personal-site/deploy
 # 1) 容器状态（postgres 应为 healthy，其余 running）
 docker compose ps
 
-# 2) 首页（静态产物，Nginx 直出）
+# 2) 首页（Astro SSR，Nginx 反代；与 /blog 实时一致）
 curl -i http://127.0.0.1/
 
-# 3) Astro SSR 占位页
+# 3) Astro SSR 文章列表
 curl -I http://127.0.0.1/blog
 
 # 4) 健康检查接口
@@ -289,5 +289,5 @@ docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-site}" "${POSTGRES_
 - **脚本提示必填项未配置**：编辑 `deploy/.env` 填写 `POSTGRES_PASSWORD`、`PAYLOAD_SECRET`、`SITE_URL` 后重试（交互终端直接运行会自动提示）。
 - **80 端口被占用**：修改 `deploy/.env` 的 `HTTP_PORT`（如 `8080`），并同步放行对应端口（仅测试用，正式环境建议 80）。
 - **健康检查超时**：执行 `docker compose logs --tail=200 cms web nginx` 查看原因；首次启动需等待 `cms` 完成迁移与 Next.js 启动。
-- **首页 404**：确认 `web` 容器已运行（它启动时把静态产物复制到共享卷），稍等几秒刷新。
+- **首页 404**：确认 `web` 容器已运行、Nginx 配置包含 `location = /` 反代（首页为 SSR），并确认 `web` 启动时已把静态资源复制到共享卷；稍等几秒刷新。
 - **后台样式/脚本丢失**：确认 `nginx.conf` 中 `/_next/` 已反代到 `cms:3000`。

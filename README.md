@@ -162,8 +162,8 @@ cd personal-site/deploy
 
 Nginx 统一入口按路径分流：
 
-- `/`、`/products`：Astro 静态产物（SSG 首页、产品页）
-- `/blog`、`/blog/preview`、`/posts`、`/search`、`/preview`、`/healthz`：Astro Node SSR
+- `/products`：Astro 静态产物（SSG 产品页）
+- `/`、`/blog`、`/blog/preview`、`/posts`、`/search`、`/preview`、`/healthz`：Astro Node SSR（首页「最近写下」与 `/blog` 实时读取同一个 CMS 已发布文章数据源）
 - `/admin`、`/api`、`/_next/`：Payload 3
 
 ## 约束与约定

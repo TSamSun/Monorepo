@@ -88,8 +88,11 @@ export async function fetchPublishedPosts(limit = 50): Promise<PostSummary[]> {
   return (data.docs ?? []).filter((post) => post._status === 'published' || post._status === undefined)
 }
 
-/** 构建时获取文章列表：CMS 可达时走实时 API，否则回退到部署快照（用于静态首页）。 */
-export async function fetchPostsForBuild(limit = 4): Promise<PostSummary[]> {
+/**
+ * SSR 页面获取文章列表：CMS 可达时实时读取，失败时回退到部署快照（兜底页面可用）。
+ * 首页与 /blog 使用同一数据源、排序与数量上限，避免发布/取消发布后两处不一致。
+ */
+export async function fetchPublishedPostsWithFallback(limit = 50): Promise<PostSummary[]> {
   try {
     return await fetchPublishedPosts(limit)
   } catch {

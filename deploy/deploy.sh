@@ -289,7 +289,7 @@ else
   SNAPSHOT_FILE="../apps/web/src/data/content.snapshot.json"
   mkdir -p "$(dirname "$SNAPSHOT_FILE")"
   if [ "$cms_ready" -eq 1 ]; then
-    log "生成构建快照（产品 SSG 与静态首页使用）…"
+    log "生成构建快照（产品 SSG 与 CMS 不可用时的 SSR 兜底）…"
     if "${COMPOSE[@]}" exec -T cms node -e "(async()=>{const base='http://127.0.0.1:3000';const get=async(p)=>{const r=await fetch(base+p);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()};const p=new URLSearchParams({'where[_status][equals]':'published',sort:'-publishedAt',limit:'100',depth:'1',locale:'zh'});const [products,posts,siteSettings]=await Promise.all([get('/api/products?'+p.toString()),get('/api/posts?'+p.toString()),get('/api/globals/site-settings?depth=0&locale=zh')]);process.stdout.write(JSON.stringify({generatedAt:new Date().toISOString(),products:products.docs||[],posts:posts.docs||[],siteSettings:siteSettings||{}}))})().catch(e=>{console.error(e);process.exit(1)})" > "$SNAPSHOT_FILE.tmp"; then
       mv "$SNAPSHOT_FILE.tmp" "$SNAPSHOT_FILE"
       log "构建快照已生成"

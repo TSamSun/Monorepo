@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Astro 前端镜像：构建静态首页 + Node SSR 服务
+# Astro 前端镜像：构建静态产品页 + Node SSR 服务（首页、文章列表与文章页）
 FROM node:22-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH

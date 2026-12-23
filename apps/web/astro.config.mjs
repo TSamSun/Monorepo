@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
-// 首页等静态页面在构建时生成；文章/列表/搜索等页面后续通过 `prerender = false` 走 SSR。
+// 产品页等构建时静态生成；首页、文章列表与文章页通过 `prerender = false` 走 SSR 实时读取 CMS。
 // 环境变量统一放在仓库根目录 .env（envDir 指向根目录）。
 export default defineConfig({
   output: 'static',

@@ -5,7 +5,11 @@ import SiteFooter from '../components/SiteFooter.astro'
 import SiteHeader from '../components/SiteHeader.astro'
 import SocialLinkList from '../components/SocialLinkList.astro'
 import BaseLayout from '../layouts/BaseLayout.astro'
-import { fetchPostsForBuild, fetchPublishedProducts, fetchSiteSettings } from '../lib/cms'
+import {
+  fetchPublishedPostsWithFallback,
+  fetchPublishedProducts,
+  fetchSiteSettings,
+} from '../lib/cms'
 import { formatDateCompact } from '../lib/format'
 import {
   channelQrDescription,
@@ -14,8 +18,13 @@ import {
   splitSocialChannels,
 } from '../lib/social'
 
+// 首页必须 SSR：发布/取消发布文章后「最近写下」与 /blog 实时一致，不依赖重新部署。
+export const prerender = false
+
+Astro.response.headers.set('Cache-Control', 'no-store')
+
 const [allPosts, products, siteSettings] = await Promise.all([
-  fetchPostsForBuild(100),
+  fetchPublishedPostsWithFallback(50),
   fetchPublishedProducts(),
   fetchSiteSettings(),
 ])
