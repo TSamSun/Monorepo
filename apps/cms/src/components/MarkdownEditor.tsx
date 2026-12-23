@@ -5,6 +5,7 @@ import { useField, useFormFields } from '@payloadcms/ui'
 import type { TextareaFieldClientProps } from 'payload'
 
 import { buildMarkdownFigure } from '../lib/media-markdown'
+import { extractImageFiles, uploadEditorImage } from '../lib/editor-upload'
 import { MediaPicker } from './MediaPicker'
 import type { MediaTab } from './media-types'
 
@@ -64,6 +65,8 @@ export const MarkdownEditor: React.FC<TextareaFieldClientProps> = ({ field, path
   const [previewError, setPreviewError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [pickerTab, setPickerTab] = useState<MediaTab | null>(null)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const selectionRef = useRef<{ start: number; end: number } | null>(null)
 
@@ -94,6 +97,57 @@ export const MarkdownEditor: React.FC<TextareaFieldClientProps> = ({ field, path
       target.focus()
       target.setSelectionRange(nextPos, nextPos)
     })
+  }
+
+  const captureTextareaSelection = () => {
+    const el = textareaRef.current
+    const start = el?.selectionStart ?? markdown.length
+    const end = el?.selectionEnd ?? start
+    selectionRef.current = { start, end }
+  }
+
+  const handleImageFiles = async (files: File[], mode: 'paste' | 'drop') => {
+    if (files.length === 0) return
+    const alt = mode === 'paste' ? '粘贴的图片' : '拖入的图片'
+    setUploadingImage(true)
+    setUploadError(null)
+    try {
+      const results = await Promise.allSettled(files.map((file) => uploadEditorImage(file, alt)))
+      const snippets: string[] = []
+      const errors: string[] = []
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          const media = result.value
+          snippets.push(
+            buildMarkdownFigure({
+              url: media.url,
+              alt: media.alt || alt,
+              caption: media.caption || '',
+              credit: media.credit || '',
+            }),
+          )
+        } else {
+          errors.push(result.reason instanceof Error ? result.reason.message : '图片上传失败')
+        }
+      }
+      if (snippets.length > 0) {
+        insertAtCursor(snippets.join('\n\n'))
+      }
+      if (errors.length > 0) {
+        const unique = Array.from(new Set(errors))
+        setUploadError(
+          unique
+            .map((message) =>
+              message.startsWith('图片上传失败') || message.startsWith('网络异常')
+                ? message
+                : `图片上传失败：${message}`,
+            )
+            .join('；'),
+        )
+      }
+    } finally {
+      setUploadingImage(false)
+    }
   }
 
   const label =
@@ -215,12 +269,54 @@ export const MarkdownEditor: React.FC<TextareaFieldClientProps> = ({ field, path
           从媒体库、免费图库或 AI 生图选择素材，插入到当前光标位置。
         </span>
       </div>
+      {uploadingImage && (
+        <div style={{ fontSize: 12, color: 'var(--theme-elevation-500, #7a7a86)', marginBottom: 8 }}>
+          正在上传图片…
+        </div>
+      )}
+      {uploadError && (
+        <div
+          role="alert"
+          style={{
+            marginBottom: 8,
+            padding: '8px 10px',
+            borderRadius: 6,
+            fontSize: 13,
+            color: 'var(--theme-error-600, #b91c1c)',
+            border: '1px solid var(--theme-error-300, #fca5a5)',
+            background: 'var(--theme-error-50, rgba(239, 68, 68, 0.08))',
+          }}
+        >
+          {uploadError}
+          <button
+            type="button"
+            onClick={() => setUploadError(null)}
+            style={{ marginLeft: 8, textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer' }}
+          >
+            关闭
+          </button>
+        </div>
+      )}
       <textarea
         ref={textareaRef}
         id={`markdown-${path}`}
         name={path}
         value={markdown}
         onChange={(event) => setValue(event.target.value)}
+        onPaste={(event) => {
+          const files = extractImageFiles(event.clipboardData)
+          if (files.length === 0) return
+          event.preventDefault()
+          captureTextareaSelection()
+          void handleImageFiles(files, 'paste')
+        }}
+        onDrop={(event) => {
+          const files = extractImageFiles(event.dataTransfer)
+          if (files.length === 0) return
+          event.preventDefault()
+          captureTextareaSelection()
+          void handleImageFiles(files, 'drop')
+        }}
         disabled={disabled || Boolean(readOnly)}
         rows={22}
         spellCheck={false}

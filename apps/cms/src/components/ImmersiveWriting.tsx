@@ -24,6 +24,10 @@ import {
 } from '../lib/content-text'
 import { lexicalToMarkdown } from '../lib/lexical-to-markdown'
 import {
+  clearEditorUploadError,
+  useEditorUploadState,
+} from '../lib/editor-upload'
+import {
   formatPostSaveError,
   formatUnknownSaveError,
   validatePostContent,
@@ -241,6 +245,10 @@ const ImmersiveWritingOverlay: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null)
   const [previewFallbackUrl, setPreviewFallbackUrl] = useState<string | null>(null)
 
+  const editorUpload = useEditorUploadState()
+  const uploadingImages = editorUpload.active > 0
+  const uploadingImagesRef = useRef(false)
+  uploadingImagesRef.current = uploadingImages
   const savingRef = useRef(false)
   const revisionRef = useRef('')
   const postIdRef = useRef(postId)
@@ -356,6 +364,10 @@ const ImmersiveWritingOverlay: React.FC = () => {
       if (savingRef.current) return false
       if (initializing) {
         if (!options?.auto) setErrorMessage('表单尚未加载完成，请稍后重试')
+        return false
+      }
+      if (uploadingImagesRef.current) {
+        if (!options?.auto) setErrorMessage('图片正在上传，请稍候再保存或发布')
         return false
       }
       const auto = Boolean(options?.auto)
@@ -575,7 +587,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
   // 自动保存：停止输入约 2.5 秒后保存草稿；新建文档只要标题或正文有内容即可自动建草稿。
   // 保存失败后不自动重试同一版本，避免 413/校验错误导致「保存中…」死循环；用户修改或手动重试即可。
   useEffect(() => {
-    if (initializing || saving) return
+    if (initializing || saving || uploadingImages) return
     if (!modified) return
     if (revision === lastSavedRevisionRef.current) return
     if (revision === lastFailedRevisionRef.current) return
@@ -595,6 +607,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
     modified,
     initializing,
     saving,
+    uploadingImages,
     titleValue,
     bodyText,
     performSave,
@@ -615,6 +628,10 @@ const ImmersiveWritingOverlay: React.FC = () => {
   const handlePublish = async () => {
     setErrorMessage(null)
     setPreviewFallbackUrl(null)
+    if (uploadingImagesRef.current) {
+      setErrorMessage('图片正在上传，请稍候再发布')
+      return
+    }
     if (!titleValue) {
       setErrorMessage('发布前请填写标题')
       setDrawerOpen(true)
@@ -698,6 +715,10 @@ const ImmersiveWritingOverlay: React.FC = () => {
   }, [])
 
   const handleBackToList = async () => {
+    if (uploadingImagesRef.current) {
+      setNotice('图片正在上传，请稍候再离开…')
+      return
+    }
     if (savingRef.current) {
       setNotice('正在保存，请稍候…')
       return
@@ -717,6 +738,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
 
   const saveStateLabel = useMemo(() => {
     if (initializing) return '加载中…'
+    if (uploadingImages) return '图片上传中…'
     if (saving || saveState === 'saving') return '保存中…'
     if (saveState === 'error') return '保存失败'
     if (modified) return '未保存更改'
@@ -725,7 +747,16 @@ const ImmersiveWritingOverlay: React.FC = () => {
       return `${prefix} ${formatClockTime(lastSavedAt)}`
     }
     return resolvedPostId ? '已保存' : '尚未保存'
-  }, [initializing, saveState, saving, modified, lastSavedAt, lastSaveKind, resolvedPostId])
+  }, [
+    initializing,
+    uploadingImages,
+    saveState,
+    saving,
+    modified,
+    lastSavedAt,
+    lastSaveKind,
+    resolvedPostId,
+  ])
 
   return (
     <div className="immersive-overlay" role="dialog" aria-modal="true" aria-label="沉浸写作">
@@ -773,15 +804,15 @@ const ImmersiveWritingOverlay: React.FC = () => {
             type="button"
             className="immersive-btn"
             onClick={() => void performSave('draft')}
-            disabled={initializing || saving}
+            disabled={initializing || saving || uploadingImages}
           >
-            {saving ? '保存中…' : '保存草稿'}
+            {saving ? '保存中…' : uploadingImages ? '图片上传中…' : '保存草稿'}
           </button>
           <button
             type="button"
             className="immersive-btn"
             onClick={() => void handlePreview()}
-            disabled={initializing || saving}
+            disabled={initializing || saving || uploadingImages}
           >
             预览
           </button>
@@ -789,7 +820,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
             type="button"
             className="immersive-btn is-primary"
             onClick={() => void handlePublish()}
-            disabled={initializing || saving}
+            disabled={initializing || saving || uploadingImages}
           >
             发布
           </button>
@@ -804,7 +835,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
         </div>
       </header>
 
-      {(errorMessage || notice || previewFallbackUrl) && (
+      {(errorMessage || editorUpload.error || editorUpload.message || notice || previewFallbackUrl) && (
         <div className="immersive-topbar-notices">
           {errorMessage && (
             <div className="immersive-alert is-error" role="alert">
@@ -816,6 +847,23 @@ const ImmersiveWritingOverlay: React.FC = () => {
               >
                 关闭
               </button>
+            </div>
+          )}
+          {editorUpload.error && (
+            <div className="immersive-alert is-error" role="alert">
+              {editorUpload.error}
+              <button
+                type="button"
+                className="immersive-link-btn"
+                onClick={() => clearEditorUploadError()}
+              >
+                关闭
+              </button>
+            </div>
+          )}
+          {editorUpload.message && (
+            <div className="immersive-alert is-notice" role="status">
+              {editorUpload.message}
             </div>
           )}
           {notice && <div className="immersive-alert is-success">{notice}</div>}

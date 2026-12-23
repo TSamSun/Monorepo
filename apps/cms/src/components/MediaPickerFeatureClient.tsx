@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useField } from '@payloadcms/ui'
+import { useField, useForm } from '@payloadcms/ui'
 import {
   $createHorizontalRuleNode,
   $createLinkNode,
@@ -15,6 +15,7 @@ import {
 } from '@payloadcms/richtext-lexical/client'
 import {
   $createParagraphNode,
+  $createRangeSelection,
   $createTextNode,
   $getNodeByKey,
   $getPreviousSelection,
@@ -22,6 +23,7 @@ import {
   $getSelection,
   $isNodeSelection,
   $isRangeSelection,
+  $setSelection,
   FORMAT_ELEMENT_COMMAND,
   FORMAT_TEXT_COMMAND,
   INDENT_CONTENT_COMMAND,
@@ -49,6 +51,13 @@ import {
   normalizeFigureCredit,
 } from '@site/shared'
 
+import {
+  beginEditorUpload,
+  endEditorUpload,
+  extractImageFiles,
+  reportEditorUploadError,
+  uploadEditorImage,
+} from '../lib/editor-upload'
 import { AiFigureAssistant, type AiFigureSelection } from './AiFigureAssistant'
 import {
   AlignCenterIcon,
@@ -72,33 +81,75 @@ import { ImageEditDialog, type EditableImageValue } from './ImageEditDialog'
 import { MediaPicker } from './MediaPicker'
 import type { MediaInsertFields, MediaItem, MediaTab } from './media-types'
 
-function insertMediaNode(
+interface LexicalSelectionBookmark {
+  anchor: { key: string; offset: number; type: 'text' | 'element' }
+  focus: { key: string; offset: number; type: 'text' | 'element' }
+}
+
+function captureLexicalBookmark(editor: LexicalEditor): LexicalSelectionBookmark | null {
+  let bookmark: LexicalSelectionBookmark | null = null
+  editor.getEditorState().read(() => {
+    const selection = $getSelection()
+    if (!$isRangeSelection(selection)) return
+    bookmark = {
+      anchor: {
+        key: selection.anchor.key,
+        offset: selection.anchor.offset,
+        type: selection.anchor.type,
+      },
+      focus: {
+        key: selection.focus.key,
+        offset: selection.focus.offset,
+        type: selection.focus.type,
+      },
+    }
+  })
+  return bookmark
+}
+
+function restoreLexicalBookmark(bookmark: LexicalSelectionBookmark | null | undefined): void {
+  if (!bookmark) return
+  try {
+    const selection = $createRangeSelection()
+    selection.anchor.set(bookmark.anchor.key, bookmark.anchor.offset, bookmark.anchor.type)
+    selection.focus.set(bookmark.focus.key, bookmark.focus.offset, bookmark.focus.type)
+    $setSelection(selection)
+  } catch {
+    // 原位置已失效时使用当前选区插入
+  }
+}
+
+function insertMediaNodes(
   editor: LexicalEditor,
-  media: MediaItem,
-  fields: MediaInsertFields,
+  items: Array<{ media: MediaItem; fields: MediaInsertFields }>,
   onSynced?: (value: unknown) => void,
+  bookmark?: LexicalSelectionBookmark | null,
 ): void {
+  if (items.length === 0) return
   editor.update(
     () => {
-      const node = $createUploadNode({
-        data: {
-          relationTo: 'media',
-          value: media.id,
-          fields: {
-            alt: fields.alt || '',
-            caption: fields.caption || '',
-            credit: fields.credit || '',
-            url: media.url,
-            width: media.width,
-            height: media.height,
+      restoreLexicalBookmark(bookmark)
+      for (const item of items) {
+        const node = $createUploadNode({
+          data: {
+            relationTo: 'media',
+            value: item.media.id,
+            fields: {
+              alt: item.fields.alt || '',
+              caption: item.fields.caption || '',
+              credit: item.fields.credit || '',
+              url: item.media.url,
+              width: item.media.width,
+              height: item.media.height,
+            },
           },
-        },
-      })
-      const selection = $getSelection() || $getPreviousSelection()
-      if ($isRangeSelection(selection)) {
-        $insertNodeToNearestRoot(node)
-      } else {
-        $getRoot().append(node)
+        })
+        const selection = $getSelection() || $getPreviousSelection()
+        if ($isRangeSelection(selection)) {
+          $insertNodeToNearestRoot(node)
+        } else {
+          $getRoot().append(node)
+        }
       }
     },
     { discrete: true },
@@ -107,6 +158,15 @@ function insertMediaNode(
     // 显式把最新 Lexical JSON 写回 Payload 表单，确保自动保存/发布捕获新节点
     onSynced(editor.getEditorState().toJSON())
   }
+}
+
+function insertMediaNode(
+  editor: LexicalEditor,
+  media: MediaItem,
+  fields: MediaInsertFields,
+  onSynced?: (value: unknown) => void,
+): void {
+  insertMediaNodes(editor, [{ media, fields }], onSynced)
 }
 
 interface LexicalSelectionState {
@@ -195,6 +255,7 @@ interface UploadOverlay {
 export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ editor }) => {
   const titleField = useField<string>({ path: 'title' })
   const contentField = useField<unknown>({ path: 'content' })
+  const { setModified } = useForm()
   const [toolbarState, setToolbarState] = useState<EditorToolbarState>({
     blockStyle: 'paragraph',
   })
@@ -445,6 +506,118 @@ export const LexicalCompactToolbar: React.FC<LexicalCompactToolbarProps> = ({ ed
       }
     })
   }
+
+  const handleIncomingImages = useCallback(
+    async (
+      files: File[],
+      mode: 'paste' | 'drop',
+      bookmark: LexicalSelectionBookmark | null,
+    ) => {
+      if (files.length === 0) return
+      const alt = mode === 'paste' ? '粘贴的图片' : '拖入的图片'
+      beginEditorUpload(
+        files.length > 1 ? `正在上传 ${files.length} 张图片…` : '正在上传图片…',
+      )
+      try {
+        const results = await Promise.allSettled(
+          files.map((file) => uploadEditorImage(file, alt)),
+        )
+        const items: Array<{ media: MediaItem; fields: MediaInsertFields }> = []
+        const errors: string[] = []
+        for (const result of results) {
+          if (result.status === 'fulfilled') {
+            const media = result.value
+            items.push({
+              media,
+              fields: {
+                alt: media.alt || alt,
+                caption: media.caption || '',
+                credit: media.credit || '',
+              },
+            })
+          } else {
+            errors.push(
+              result.reason instanceof Error ? result.reason.message : '图片上传失败',
+            )
+          }
+        }
+        if (items.length > 0) {
+          try {
+            insertMediaNodes(
+              editor,
+              items,
+              (value) => {
+                contentField.setValue(value)
+                setModified(true)
+              },
+              bookmark,
+            )
+            focusEditor()
+          } catch (error) {
+            console.error('[lexical] 插入粘贴图片失败', error)
+            errors.push('图片已上传，但插入正文失败，请重试')
+          }
+        }
+        if (errors.length > 0) {
+          const unique = Array.from(new Set(errors))
+          reportEditorUploadError(
+            unique
+              .map((message) =>
+                message.startsWith('图片上传失败') || message.startsWith('网络异常')
+                  ? message
+                  : `图片上传失败：${message}`,
+              )
+              .join('；'),
+          )
+        }
+      } finally {
+        endEditorUpload()
+      }
+    },
+    [editor, contentField, setModified],
+  )
+
+  const incomingImagesHandlerRef = useRef(handleIncomingImages)
+  incomingImagesHandlerRef.current = handleIncomingImages
+
+  useEffect(() => {
+    const attach = (root: HTMLElement | null): (() => void) | null => {
+      if (!root) return null
+      const onPaste = (event: ClipboardEvent) => {
+        const files = extractImageFiles(event.clipboardData)
+        if (files.length === 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        event.stopImmediatePropagation()
+        const bookmark = captureLexicalBookmark(editor)
+        void incomingImagesHandlerRef.current(files, 'paste', bookmark)
+      }
+      const onDrop = (event: DragEvent) => {
+        const files = extractImageFiles(event.dataTransfer)
+        if (files.length === 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        event.stopImmediatePropagation()
+        const bookmark = captureLexicalBookmark(editor)
+        void incomingImagesHandlerRef.current(files, 'drop', bookmark)
+      }
+      root.addEventListener('paste', onPaste, true)
+      root.addEventListener('drop', onDrop, true)
+      return () => {
+        root.removeEventListener('paste', onPaste, true)
+        root.removeEventListener('drop', onDrop, true)
+      }
+    }
+    let cleanup = attach(editor.getRootElement())
+    const unregister = editor.registerRootListener((root) => {
+      cleanup?.()
+      cleanup = attach(root)
+    })
+    return () => {
+      unregister()
+      cleanup?.()
+    }
+  }, [editor])
 
   const setBlockStyle = (style: BlockStyle) => {
     editor.update(() => {

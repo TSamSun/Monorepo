@@ -42,6 +42,13 @@ import {
 } from '@site/shared'
 
 import { buildMarkdownFigure } from '../lib/media-markdown'
+import {
+  beginEditorUpload,
+  endEditorUpload,
+  extractImageFiles,
+  reportEditorUploadError,
+  uploadEditorImage,
+} from '../lib/editor-upload'
 import { AiFigureAssistant, type AiFigureSelection } from './AiFigureAssistant'
 import { ImageEditDialog, type EditableImageValue } from './ImageEditDialog'
 import {
@@ -829,6 +836,116 @@ export const ImmersiveMarkdownEditor: React.FC = () => {
       console.error('[immersive-markdown] 插入内容失败', error)
     }
   }
+
+  const handleIncomingImages = useCallback(
+    async (files: File[], mode: 'paste' | 'drop', targetPos: number) => {
+      if (files.length === 0) return
+      const alt = mode === 'paste' ? '粘贴的图片' : '拖入的图片'
+      beginEditorUpload(
+        files.length > 1 ? `正在上传 ${files.length} 张图片…` : '正在上传图片…',
+      )
+      try {
+        const results = await Promise.allSettled(
+          files.map((file) => uploadEditorImage(file, alt)),
+        )
+        const snippets: string[] = []
+        const errors: string[] = []
+        for (const result of results) {
+          if (result.status === 'fulfilled') {
+            const media = result.value
+            snippets.push(
+              buildMarkdownFigure({
+                url: media.url,
+                alt: media.alt || alt,
+                caption: media.caption || '',
+                credit: media.credit || '',
+              }),
+            )
+          } else {
+            errors.push(
+              result.reason instanceof Error ? result.reason.message : '图片上传失败',
+            )
+          }
+        }
+
+        if (snippets.length > 0) {
+          const editor = editorRef.current
+          if (!editor || !editorReadyRef.current) {
+            errors.push('编辑器尚未就绪，请重试')
+          } else {
+            try {
+              const view = editor.ctx.get(editorViewCtx)
+              const size = view.state.doc.content.size
+              const target = Math.min(Math.max(0, targetPos), size)
+              editor.action(insertPos(snippets.join('\n\n'), target))
+              const nextMarkdown = editor.action(getMarkdown())
+              lastEmittedRef.current = nextMarkdown
+              setValueRef.current(nextMarkdown)
+              focusEditor()
+            } catch (error) {
+              console.error('[immersive-markdown] 插入粘贴图片失败', error)
+              errors.push('图片已上传，但插入正文失败，请重试')
+            }
+          }
+        }
+
+        if (errors.length > 0) {
+          const unique = Array.from(new Set(errors))
+          reportEditorUploadError(
+            unique
+              .map((message) =>
+                message.startsWith('图片上传失败') || message.startsWith('网络异常')
+                  ? message
+                  : `图片上传失败：${message}`,
+              )
+              .join('；'),
+          )
+        }
+      } finally {
+        endEditorUpload()
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    const root = editorRootRef.current
+    if (!root) return
+    const onPaste = (event: ClipboardEvent) => {
+      const files = extractImageFiles(event.clipboardData)
+      if (files.length === 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      const selection = captureSelection()
+      void handleIncomingImages(files, 'paste', selection.to)
+    }
+    const onDrop = (event: DragEvent) => {
+      const files = extractImageFiles(event.dataTransfer)
+      if (files.length === 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      event.stopImmediatePropagation()
+      let targetPos = captureSelection().to
+      const editor = editorRef.current
+      if (editor && (event.clientX || event.clientY)) {
+        try {
+          const view = editor.ctx.get(editorViewCtx)
+          const coords = view.posAtCoords({ left: event.clientX, top: event.clientY })
+          if (coords && typeof coords.pos === 'number') targetPos = coords.pos
+        } catch {
+          // 使用当前光标位置兜底
+        }
+      }
+      void handleIncomingImages(files, 'drop', targetPos)
+    }
+    root.addEventListener('paste', onPaste, true)
+    root.addEventListener('drop', onDrop, true)
+    return () => {
+      root.removeEventListener('paste', onPaste, true)
+      root.removeEventListener('drop', onDrop, true)
+    }
+  }, [handleIncomingImages])
 
   const openPicker = (tab: MediaTab) => {
     pickerRangeRef.current = captureSelection()
