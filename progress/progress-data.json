@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-23T21:25:46+08:00",
+  "generatedAt": "2026-12-23T22:37:54+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -943,6 +943,24 @@
       ],
       "dependencies": [],
       "notes": "复现：Markdown 编辑器直接把截图写成 data:image/png;base64（共享 sanitize 白名单会剥离，预览/前台不可见且正文含 base64）；Lexical 粘贴只插入 Payload 待上传 upload 节点（pending.src=blob:，无上传请求，永久 shimmer）。修复：新增 apps/cms/src/lib/editor-upload.ts 统一上传与上传状态总线；Markdown/Lexical 及传统 MarkdownEditor 在 capture 阶段拦截 paste/drop 图片文件，调用现有 /api/media-tools/upload 上传后按原光标位置插入 Markdown 图片/HTML figure 或 Lexical upload 节点并同步表单/触发自动保存；默认 alt=粘贴的图片；上传中禁用保存/预览/发布并阻止自动/手动保存与离开，失败明确提示且不插入；保存内容不含 data:image/blob:。段间距落在 packages/shared/src/markdown.ts（预览与前台共用），复杂样式样例（代码块/列表/引用/表格/图片/内联 SVG）无误拆；当前生产 3 篇已发布文章改前改后渲染一致，本地 4 篇 Markdown 文档渲染一致；Chrome 真实剪贴板 PNG 验证 Markdown 与 Lexical 各粘贴 2 张截图、预览、发布、前台桌面/390/暗色/灯箱与图片编辑元数据；临时测试文章/媒体已清理。限制：本地无 COS 凭证，上传在本地落盘验证，生产复用同一 /api/media-tools/upload 与 COS 存储插件；生产 3 篇已发布文章均为 Lexical。"
+    },
+    {
+      "id": "M3-26",
+      "title": "首页与博客文章列表一致性",
+      "description": "修复首页「最近写下」与 /blog 文章列表不一致：首页由构建时静态快照改为 Astro SSR，实时读取 CMS 已发布文章（与 /blog 同一排序/数量上限/字段），并在 Nginx 增加 / 反代、清理共享卷旧静态 index.html；发布/取消发布/删除文章后两边秒级同步，无需重新部署。",
+      "status": "done",
+      "category": "前端页面",
+      "milestone": "M3",
+      "priority": "P0",
+      "owner": "林栈",
+      "startedAt": "2026-12-23",
+      "completedAt": "2026-12-23",
+      "evidence": [
+        "commit 551b96b21521b2141cb55195dcbc4aaa43dc7b8f",
+        "https://aicoglab.com"
+      ],
+      "dependencies": [],
+      "notes": "根因：首页 / 为 SSG 静态 snapshot，Nginx 直接返回上次部署的 index.html（构建时含 3 篇旧排版测试文章）；/blog 为 SSR 实时读取 CMS，当前仅「TRAE 年度报告与我的使用感受」1 篇已发布。修复：index.astro 设置 prerender=false 与 Cache-Control no-store，改用 fetchPublishedPostsWithFallback(50)（与 /blog 相同数据源；CMS 不可用回退部署快照）；Nginx 增加 location = / 反代、/index.html 301；web 入口清理共享卷历史 index.html；同步更新部署文档。验证：本地真实 CMS 发布/取消发布/删除临时文章，首页与 /blog 均在秒级同步；临时发布后桌面 1440 两页标题/日期/标签一致，390 暗色无横向溢出、无 console 错误，首屏 TTFB 与 /blog 相当；CMS 不可达时首页回退快照 200 且保留文章，/blog 显示内容服务暂时不可用；生产 3 篇旧排版测试文章已不在已发布集合（公开 API 仅 1 篇，旧 URL 404）。其他入口：当前无 RSS/sitemap/标签页/分页路由（404），文章详情与预览均为 SSR 实时取数。临时文章已清理。"
     },
     {
       "id": "M7-01",
