@@ -64,6 +64,7 @@
   - `6e4154e`（`apps/web` 生产改动，含主题图标化、首页清理、死样式清理）
   - `c847b48`（FEAT-001 文档与原型）
   - 仅回滚生产改动可用 `git revert 6e4154e`；`SiteFooter.astro` 未改动无需处理。
+  - `05c2be8` 为交付记录文档，无代码影响。
 
 ## 门禁
 
@@ -80,9 +81,10 @@
   - `b1d345d` `test(FEAT-001): add Playwright E2E harness and test suites [T-001~T-005]`（`package.json`、`pnpm-lock.yaml`、`tests/**`）
   - `6e4154e` `feat(FEAT-001): theme toggle icons and home cleanup [T-002~T-005]`（`apps/web` 6 个文件）
   - `c847b48` `docs(FEAT-001): add delivery docs and prototype [T-001~T-005]`（`docs/features/FEAT-001/**`、`prototypes/FEAT-001/**`）
+  - `05c2be8` `docs(FEAT-001): record delivery and CI status [T-001~T-005]`（本交付记录）
   - 基线（首个提交的父提交）：`999d23d7e9e6b488c3920639a0a7b397186b9808`
 - 分支：`main`（直接提交，无任务分支、无 PR）
-- 已推送：**否（推送失败，网络不可达 github.com）**；`origin/main` 仍为 `999d23d7e9e6b488c3920639a0a7b397186b9808`，本地领先 3 个提交
+- 已推送：**否（推送失败，网络不可达 github.com）**；`origin/main` 仍为 `999d23d7e9e6b488c3920639a0a7b397186b9808`，本地领先 4 个提交
 - 推送尝试与错误（均为网络层，非权限/认证问题；`gh api` 可正常访问 `api.github.com`，`github.com:443` TCP 不可达）：
   - `git push origin main` → `schannel: failed to receive handshake, SSL/TLS connection failed`
   - `git push origin main` → `Recv failure: Connection was reset`
