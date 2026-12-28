@@ -70,7 +70,7 @@
 
 - [x] 用户已在 `docs/features/FEAT-001/STATUS.md` 确认 G4（2026-12-28）
 - [x] 用户已批准本次精简交付（合并实现、一次验证、通过后提交并推送 `main`；T-006/T-007 waived）
-- [ ] push 后 CI `ci` 通过
+- [x] push 后 CI `ci` 通过（run `52294417471`，`CI` / `Typecheck & Build` = success，head `0b6d0fb`）
 - [ ] 用户已确认 G5 交付（`main` 已推送且 CI 结果已确认）
 
 ---
@@ -83,22 +83,21 @@
   - `c847b48` `docs(FEAT-001): add delivery docs and prototype [T-001~T-005]`（`docs/features/FEAT-001/**`、`prototypes/FEAT-001/**`）
   - `05c2be8` `docs(FEAT-001): record delivery and CI status [T-001~T-005]`（本交付记录）
   - 本交付记录自身的后续纯文档修订提交见 `git log 999d23d..main -- docs/features/FEAT-001/05-delivery/delivery.md`
+  - `0b6d0fb` `chore(workflow): add lightweight change channel /tweak (L0/L1 tiers)`（非 FEAT-001 产物：先前排除的 `.opencode/**` 与 `AGENTS.md` 工作流改动，由用户/并行工作在 FEAT-001 提交之上单独提交并推送；不含 FEAT-001 代码）
   - 基线（首个提交的父提交）：`999d23d7e9e6b488c3920639a0a7b397186b9808`
 - 分支：`main`（直接提交，无任务分支、无 PR）
-- 已推送：**否（推送失败，网络不可达 github.com）**；`origin/main` 仍为 `999d23d7e9e6b488c3920639a0a7b397186b9808`，本地领先 4 个提交
-- 推送尝试与错误（均为网络层，非权限/认证问题；`gh api` 可正常访问 `api.github.com`，`github.com:443` TCP 不可达）：
-  - `git push origin main` → `schannel: failed to receive handshake, SSL/TLS connection failed`
-  - `git push origin main` → `Recv failure: Connection was reset`
-  - `git push origin main` → `Failed to connect to github.com:443 after 13536 ms: Could not connect to server`
-  - `git ls-remote origin HEAD` → `Recv failure: Connection was reset`
-  - `curl https://github.com/TSamSun/Monorepo.git/info/refs` → HTTP 000（连接失败）；`curl https://api.github.com/` → 200
-- CI 状态：**待查看**（未推送，未触发 CI）
-- CI 运行链接：待查看（推送成功后：https://github.com/TSamSun/Monorepo/actions/workflows/ci.yml，workflow `CI`，job `verify` / Typecheck & Build）
-- 未纳入本次提交的工作区文件（与 FEAT-001 无关，按 QA m-1/m-2 保持未提交）：
-  - modified：`.opencode/agents/{delivery-lead,implementer,verifier}.md`、`.opencode/commands/{accept,build,ship,verify}.md`、`.opencode/skills/delivery-workflow/SKILL.md`、`.opencode/skills/delivery-workflow/references/status-template.md`、`AGENTS.md`
-  - untracked：`.opencode/commands/tweak.md`、`apps/cms/AGENTS.md`、`apps/cms/CLAUDE.md`
+- 已推送：**是**。`origin/main` = `0b6d0fb527288484f885796a4cb80a8d68e86d85`（经 `git ls-remote origin main` 核实），包含 FEAT-001 上述全部提交；本地与远端一致
+  - 首次推送（2026-12-28 早前）因本机无法连通 `github.com:443` 失败（`schannel` 握手失败 / 连接重置 / 连接超时；`api.github.com` 可达），已重试 4 次后停止并记录。
+  - 用户要求重试时，本机 `github.com:443` 已恢复可达；核实 `main` == `origin/main` == `0b6d0fb`（FEAT-001 提交已随该提交推送成功），无需再次推送历史提交。
+  - 本交付记录的本次更新为纯文档提交，随后推送 `main`（用户已批准本次交付推送）。
+- CI 状态：**通过（success）** —— workflow `CI`，run `52294417471`（event `push`，branch `main`，head `0b6d0fb`），job `verify` / `Typecheck & Build` = **success**；步骤全部 success：Checkout → Setup pnpm 10.12.4 → Setup Node.js 22.23.4 → Install dependencies (`--frozen-lockfile`) → **Typecheck** → **Build web & cms** → **Validate docker compose config**（耗时约 2m）
+- CI 运行链接：https://github.com/TSamSun/Monorepo/actions/runs/52294417471 （job：https://github.com/TSamSun/Monorepo/actions/runs/52294417471/job/161725619620 ）
+- 其他 workflow：同一推送同时触发 `Build & Deploy`（run `52294417550`），交付时仍为 `in_progress`，非本功能交付门禁（`.github/workflows/ci.yml` 的 `verify` 为 G5 CI 判据）
+- 未纳入 FEAT-001 提交的工作区文件（与 FEAT-001 无关，按 QA m-1/m-2 排除）：
+  - `.opencode/**` 与 `AGENTS.md`：已由 `0b6d0fb` 单独提交（非 FEAT-001 提交）
+  - 仍未跟踪：`apps/cms/AGENTS.md`、`apps/cms/CLAUDE.md`（next dev 自动生成，不入库）
   - 已忽略：`tests/.output/`（由 `tests/.gitignore` 忽略）
 - 下一步：
-  1. 网络恢复后（可访问 `github.com:443`）执行 `git push origin main`（用户已批准本次交付推送；会再次请求批准）。
-  2. 查看 `CI` workflow 的 `verify`（Typecheck & Build）结果并回填本节；CI 失败则回到 `/build` 修复。
-  3. CI 通过后由用户确认 G5 交付，随后进入 `/accept`（用户验收；UAT 需覆盖 T-006 豁免项，`AC-022` 真机矩阵）。
+  1. 用户确认 **G5 交付**（`main` 已推送且 CI 结果已确认：`CI` success）。
+  2. 进入 `/accept`：用户验收（UAT 需覆盖 T-006 豁免项：双视口目视对比、`AC-022` 真机矩阵、限速闪变观察、人工取色、Network 前后比对、屏幕阅读器抽读）。
+  3. 可选后续：T-007（CI 新增加 e2e job 与 `AGENTS.md` §6 更新）按用户需要恢复。
