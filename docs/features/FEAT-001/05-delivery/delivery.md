@@ -82,6 +82,7 @@
   - `6e4154e` `feat(FEAT-001): theme toggle icons and home cleanup [T-002~T-005]`（`apps/web` 6 个文件）
   - `c847b48` `docs(FEAT-001): add delivery docs and prototype [T-001~T-005]`（`docs/features/FEAT-001/**`、`prototypes/FEAT-001/**`）
   - `05c2be8` `docs(FEAT-001): record delivery and CI status [T-001~T-005]`（本交付记录）
+  - 本交付记录自身的后续纯文档修订提交见 `git log 999d23d..main -- docs/features/FEAT-001/05-delivery/delivery.md`
   - 基线（首个提交的父提交）：`999d23d7e9e6b488c3920639a0a7b397186b9808`
 - 分支：`main`（直接提交，无任务分支、无 PR）
 - 已推送：**否（推送失败，网络不可达 github.com）**；`origin/main` 仍为 `999d23d7e9e6b488c3920639a0a7b397186b9808`，本地领先 4 个提交
