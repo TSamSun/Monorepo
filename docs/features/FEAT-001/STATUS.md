@@ -2,8 +2,8 @@
 
 - 功能标题：页面元素标注与改动备注（Astro Web 功能迭代）
 - 创建日期：2026-12-28
-- 当前阶段：5 GitHub 交付已确认（G5 approved）
-- 当前建议命令：`/accept FEAT-001`（可选；或用户直接目视确认验收）
+- 当前阶段：6 用户验收已通过（G6 approved）；FEAT-001 交付完成
+- 当前建议命令：无（如需后续变更使用 `/change FEAT-001 <描述>`）
 
 ## 门禁与阶段
 
@@ -15,7 +15,7 @@
 | 3 技术方案（G3） | `/design` | architect | approved | 用户 / 2026-12-28 | `03-design/` | 用户回复「G3通过」；ADR-001/002 采纳；OI-3 按建议沿用 `system`；OI-1 按建议由用户手工更新 `.github/workflows/ci.yml` 与 `AGENTS.md` §6（或 G4 前明确执行人） |
 | 4 实现计划（G4） | `/plan` | planner | approved | 用户 / 2026-12-28 | `04-plan/` | 用户回复「G4通过」；P-001 git 仓库已核实；P-002 T-007 按建议由用户手工在首次 `/ship` 前完成；P-003 真机矩阵不足时按建议以「桌面 2 组 + 自动化双视口」先行、真机并入 UAT |
 | 5 交付（G5） | `/ship` | release-engineer | approved | 用户 / 2026-12-28 | `05-delivery/`、main 提交、CI | 用户回复「G5通过」；已推送 `origin/main`（`a80719b`），CI success（run 52294874313）；T-001~T-005 已交付 |
-| 6 用户验收（G6） | `/accept` | uat-coordinator | pending |  | `06-acceptance/` | 签收只能由用户完成 |
+| 6 用户验收（G6） | `/accept` | uat-coordinator | approved | 用户 / 2026-12-28 | 用户线上目视确认（未执行 `/accept` 全套文件，按用户指示以线上查看为验收） | 用户原话：「我已经看到了这个效果。是之前要求改动的，效果没问题。」；T-006 waived 的人工项（真机矩阵/限速闪变/对比度等）未单独执行，用户以线上目视结果作最终验收 |
 
 状态取值：`pending`（未开始）、`awaiting_user`（待用户确认）、`approved`（用户确认通过）、`changes_requested`（需返工）、`waived`（用户明确豁免，需备注原因）。
 
@@ -76,3 +76,4 @@
 - 2026-12-28：用户批准后重试 `git push origin main` 成功：`999d23d..0b6d0fb main -> main`（含 FEAT-001 的 6 个提交与工作流提交 `0b6d0fb`）；CI workflow 成功（run 52294417471），`Build & Deploy` 进行中；T-001~T-005 状态 = 已推送，待确认交付；G5 = `awaiting_user`，等待用户确认交付。
 - 2026-12-28：`release-engineer` 回填交付记录并推送 `a80719b`（`docs(FEAT-001): record delivery and CI status`），`origin/main` = `a80719b`；CI run `52294874313`（a80719b）与 `52294840805`（2225765）均 success；与并行会话推送发生过一次 ref 竞争，远端已包含全部提交；T-006/T-007 状态改记 waived。
 - 2026-12-28：用户回复「G5通过」，阶段 5 / G5 = approved；T-001~T-005 状态 = 已交付。
+- 2026-12-28：用户线上查看 https://aicoglab.com 后确认「我已经看到了这个效果。是之前要求改动的，效果没问题。」→ 阶段 6 / G6 = approved（用户验收通过，按用户原话记录）；FEAT-001 交付完成。
