@@ -10,6 +10,7 @@
 - **门禁由人把守**：G1–G4、G5 交付确认（`main` 已推送且 CI 结果已确认）、UAT 签收（G6）必须由用户明确确认。任何代理不得自行宣布门禁通过或进入下一阶段。
 - **不编造事实**：缺少信息就写入待确认问题或报告为阻塞；外部事实必须给出来源链接与访问日期。
 - **最小改动**：只做当前任务范围内的事；不顺手重构无关代码，不修改已批准的需求/设计来迁就实现。
+- **按改动分级**：纯展示层微改动与小范围交互调整走轻量通道 `/tweak`（用户确认档位与 AC 后豁免 G1–G4，直接进入阶段 5）；新页面、新路由、API/数据模型变更或跨模块改动走完整流程 `/feature` → G1–G4。
 
 ## 2. 阶段、命令与门禁
 
@@ -23,16 +24,24 @@
 | 5 开发与测试 | `/build`、`/verify` | implementer、verifier | 代码/测试、`05-delivery/<T>-impl.md`、`05-delivery/<T>-qa.md` | 每个任务 verifier 结论 |
 | 5 GitHub 交付 | `/ship` | release-engineer | `05-delivery/<T>-delivery.md`、`main` 提交、CI 结果 | G5 用户确认交付 |
 | 6 用户验收 | `/accept` | uat-coordinator | `06-acceptance/` | G6 用户签收 |
+| 轻量变更（L0/L1） | `/tweak` | delivery-lead | `07-changes/CR-xxx.md`（轻量 AC + 任务卡）、`STATUS.md` | 用户确认档位与 AC（豁免 G1–G4） |
 | 变更 | `/change` | delivery-lead + analyst | `07-changes/CR-xxx.md` | 重新确认受影响门禁 |
 | 状态 | `/status` | delivery-lead | 只读汇总 | — |
 
 门禁规则：
 
-1. 阶段 1–4 顺序执行；前一门禁未在 `STATUS.md` 标记为 `approved`（或未被用户明确豁免并记录）时，不得启动下一阶段。
-2. 阶段 5 必须先通过 G4，且每个任务实现后必须经 verifier 独立验证；`PASS` 或 `PASS_WITH_NOTES` 才可 `/ship`。
+1. 阶段 1–4 顺序执行；前一门禁未在 `STATUS.md` 标记为 `approved`（或未被用户明确豁免并记录）时，不得启动下一阶段。仅轻量通道（L0/L1）可按规则 6 在用户确认档位与 AC 后将阶段 1–4 记为 `waived`。
+2. 阶段 5 必须先通过 G4（轻量通道为完成档位确认），且每个任务实现后必须经 verifier 独立验证；`PASS` 或 `PASS_WITH_NOTES` 才可 `/ship`。
 3. `git push` 需要用户逐次批准；单人模式直接在 `main` 提交推送，不创建任务分支或 PR；force push 被拒绝。
 4. UAT 清单由 `uat-coordinator` 准备，但实际执行与签收只能由用户完成；`signoff.md` 由用户签字或由 delivery-lead 按用户明确指示记录。
 5. 用户豁免某个门禁时，delivery-lead 必须在 `STATUS.md` 写明「用户豁免、日期、原因」。
+6. **分级与轻量通道**：`/tweak` 时由 delivery-lead 按以下客观标准判定档位，用户可上调档位，不得把 L2 强行降档（除非用户明确要求并在 `STATUS.md` 记录豁免）：
+   - **L0 微改动**：仅文案、样式、图标、静态图片、删除/隐藏现有元素；不改 API、数据模型、路由、交互行为、权限、配置、构建/CI；只影响单个应用；1 个任务。
+   - **L1 小功能**：单页面或单个组件内的交互/行为调整；不新增/修改 API 契约、数据模型、路由或页面；不涉及权限、配置结构、构建/CI；任务 ≤ 3 个。
+   - **L2 完整功能**：其余情况（新页面/路由、API 或数据模型变更、跨应用、多任务或无法判定）走完整流程。
+   - 轻量通道流程：`/tweak` 记录 CR（含轻量 AC 与任务卡）→ 用户确认档位、AC 与任务卡 → 阶段 1–4 记 `waived` → `/build` → `/verify` → `/ship`（G5 不变）→ 验收（L0：用户目检确认即可，`/accept` 可选；L1：走 `/accept` 精简版）。
+   - **升级规则**：implementer/verifier 发现改动超出档位标准时必须停下并报告越界内容，由 delivery-lead 标 `changes_requested` 并建议改走完整流程 `/feature`…；不得为凑合档位删减保护性验证。
+7. 轻量通道同样不得跳过的底线：书面 AC、独立 verifier 验证、push 用户批准 + CI、用户最终签收。
 
 ## 3. 交付物与状态
 
@@ -53,7 +62,7 @@ docs/features/<FEAT-ID>/
 
 - 验收标准编号 `AC-xxx` 从阶段 1 产生后，在原型、设计、测试策略、任务、QA、交付、UAT 中必须使用**同一编号**，保证端到端可追溯。
 - 任务编号 `T-xxx`；缺陷编号 `DEF-xxx`；用户故事 `US-xxx`；待确认问题 `Q-xxx`。
-- `STATUS.md` 是进度真相来源；每次阶段完成或用户确认门禁后由 delivery-lead 更新。
+- `STATUS.md` 是进度真相来源；每次阶段完成或用户确认门禁后由 delivery-lead 更新。`STATUS.md` 顶部记录「档位」（`L0`/`L1`/`L2`）；轻量通道的轻量 AC 与任务卡写在 `07-changes/CR-xxx.md`，不另建 `01-requirements/`–`04-plan/`。
 - `PROGRESS.md` / `progress/progress-data.json` 由 `delivery-lead` 按看板维护说明更新（只改 `progress-data.json` 后运行 `pnpm progress:generate`）。
 - HTML 原型放在 `prototypes/<FEAT-ID>/index.html`，不写入生产代码目录（`apps/`、`packages/`、`scripts/`、`deploy/`）。
 
