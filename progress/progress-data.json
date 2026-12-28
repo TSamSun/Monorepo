@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-23T22:37:54+08:00",
+  "generatedAt": "2026-12-28T16:12:54+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -22,7 +22,7 @@
       "title": "M3 编辑器、媒体、AI 与前端体验",
       "status": "in_progress",
       "date": "2026-12-21",
-      "summary": "已交付媒体库/COS、沉浸写作与 Typora 风格 Markdown/Lexical 编辑器、AI 元数据/配图、多厂商 AI 与图库配置、Markdown 导入、灯箱/暗色模式、图片编辑修复；搜索、多语言 UI、表单后端尚未开始。"
+      "summary": "已交付媒体库/COS、沉浸写作与 Typora 风格 Markdown/Lexical 编辑器、AI 元数据/配图、多厂商 AI 与图库配置、Markdown 导入、灯箱/暗色模式、图片编辑修复；测试文章已清理并上线 5 篇真实文章；搜索、多语言 UI、表单后端尚未开始。"
     },
     {
       "id": "M4",
@@ -693,19 +693,20 @@
       "id": "M3-20",
       "title": "测试文章清理与首发内容运营",
       "description": "与用户确认已发布 5 篇文章（4 篇排版/SVG 测试 + 1 篇架构示例）的保留/下线/删除策略，补齐真实文章与产品内容；文章 34 保持草稿直至用户确认。",
-      "status": "in_progress",
+      "status": "done",
       "category": "内容",
       "milestone": "M3",
       "priority": "P1",
       "owner": "苏原",
       "startedAt": "2026-12-17",
+      "completedAt": "2026-12-28",
       "evidence": [
-        "生产 posts：published 5（id 5 排版测试一、id 6 排版测试二、id 7 排版测试三、id 11 测试 SVG 图、id 14 Astro + Payload 3 个人站架构与支付适配实践）",
-        "生产 posts：draft 1（id 34 如何下载小红书素材，保持 draft）",
+        "用户确认（2026-12-28）：已删除 4 篇排版/SVG 测试文章，上周更新发布 4–5 篇文章",
+        "https://aicoglab.com/blog ：共 5 篇已发布（2026.12.23–2026.12.26），列表中已无『排版测试一/二/三』『测试 SVG 图』",
         "https://aicoglab.com/blog"
       ],
       "dependencies": [],
-      "notes": "本次只读盘点未改动任何内容；测试文章清理需用户确认。"
+      "notes": "用户已删除测试文章并发布新文章；草稿 id 34 是否保留待用户确认。"
     },
     {
       "id": "M3-21",
@@ -744,18 +745,19 @@
       "id": "M3-23",
       "title": "GitHub 分支保护与发布审批策略",
       "description": "确认私有仓库套餐支持的分支保护/rulesets 能力，配置 main 保护、必需检查与部署审批/回滚流程。",
-      "status": "todo",
+      "status": "done",
       "category": "安全",
       "milestone": "M3",
       "priority": "P1",
       "owner": "云舟",
+      "completedAt": "2026-12-28",
       "evidence": [
+        "用户决定（2026-12-28）：个人开发者，暂时不需要分支保护",
         "gh repo view: TSamSun/Monorepo isPrivate=true",
-        "当前 main push 直接触发 Build & Deploy",
-        "私有仓库套餐的 branch protection 能力未核验"
+        "当前 main push 直接触发 Build & Deploy"
       ],
       "dependencies": ["M1-03"],
-      "notes": "若套餐不支持 rulesets，则至少约定 PR 流程并保留 workflow_dispatch git_ref 回滚。"
+      "notes": "不做（用户决定）：个人开发者单人交付，暂时不需要 GitHub 分支保护；保留 main 推送人工门禁与 workflow_dispatch git_ref 回滚。本项按决策关闭。"
     },
     {
       "id": "M3-24",
@@ -1018,11 +1020,6 @@
   ],
   "risks": [
     {
-      "title": "私有仓库分支保护套餐限制",
-      "impact": "无法强制 PR 审批或必需状态检查，push main 直接触发部署，误操作风险高。",
-      "mitigation": "确认 GitHub 私有仓库套餐是否支持 rulesets/branch protection；支持则启用必需检查与审批；不支持则约定 PR 流程并保留 workflow_dispatch 回滚。"
-    },
-    {
       "title": "Napkin 免费版水印/额度",
       "impact": "AI 配图可能带水印或额度耗尽，影响文章视觉与内容生产连续性。",
       "mitigation": "实测当前账号配额与输出水印；评估升级或替代供应商；保留 DeepSeek SVG→PNG 回退。"
@@ -1041,11 +1038,6 @@
       "title": "COS 权限与公网暴露",
       "impact": "媒体桶公网可读、权限/密钥配置不当可能导致滥用、泄露或流量成本。",
       "mitigation": "审计 CAM 子账号最小权限与桶策略；按需启用防盗链/签名 URL；限制上传类型与大小。"
-    },
-    {
-      "title": "测试文章未清理",
-      "impact": "线上 5 篇已发布文章中 4 篇为测试内容，影响站点正式观感与内容可信度。",
-      "mitigation": "与用户确认保留/下线/删除策略；建立发布前审阅流程；文章 34 保持草稿不动。"
     },
     {
       "title": "产品内容为空",
@@ -1110,6 +1102,11 @@
       "options": ["单层切换（已选）", "弹窗叠加并 inert 下层", "页面内联编辑"]
     },
     {
+      "title": "暂不启用 GitHub 分支保护",
+      "why": "个人开发者单人交付，暂时不需要分支保护；保留 main 推送人工门禁与 workflow_dispatch git_ref 回滚。",
+      "options": ["暂不启用分支保护（已选，2026-12-28 用户决定）", "启用分支保护/rulesets"]
+    },
+    {
       "title": "待决策：支付统一使用 PaymentAdapter，是否先落 Stripe 测试模式",
       "why": "统一接口可隔离三渠道差异并保证回调幂等；Stripe 测试模式可先验证完整订单闭环。",
       "options": ["PaymentAdapter + Stripe 先测试（建议）", "先做国内微信/支付宝", "三渠道并行"]
@@ -1133,21 +1130,9 @@
   "nextSteps": [
     {
       "priority": "P0",
-      "title": "确认内容/产品首发范围并整理测试文章",
-      "why": "线上 5 篇已发布文章中 4 篇为测试/排版/SVG 测试内容，产品 0 条，站点观感与内容可信度不足；文章 34 需用户确认后再决定发布节奏。",
-      "owner": "苏原"
-    },
-    {
-      "priority": "P0",
       "title": "建立定时备份、恢复演练与迁移演练基线",
       "why": "当前无自动化备份证据，数据库与 COS 媒体误删风险高；在增加真实内容/会员前先补齐数据安全底线。",
       "owner": "林栈"
-    },
-    {
-      "priority": "P0",
-      "title": "确认 GitHub 私有仓库分支保护/发布审批与部署回滚流程",
-      "why": "当前 push main 直接触发部署，误操作风险高；需确认套餐能力并配置保护或替代流程。",
-      "owner": "云舟"
     },
     {
       "priority": "P1",
