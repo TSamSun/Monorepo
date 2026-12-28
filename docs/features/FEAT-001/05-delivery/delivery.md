@@ -70,8 +70,8 @@
 
 - [x] 用户已在 `docs/features/FEAT-001/STATUS.md` 确认 G4（2026-12-28）
 - [x] 用户已批准本次精简交付（合并实现、一次验证、通过后提交并推送 `main`；T-006/T-007 waived）
-- [x] push 后 CI `ci` 通过（run `52294417471`，`CI` / `Typecheck & Build` = success，head `0b6d0fb`）
-- [ ] 用户已确认 G5 交付（`main` 已推送且 CI 结果已确认）
+- [x] push 后 CI `ci` 通过（run `52294417471`，`CI` / `Typecheck & Build` = success，head `0b6d0fb`；后续 main 提交 `2225765`、`a80719b`、`7b5dffe` 的 `CI` 亦全部 success）
+- [x] 用户已确认 G5 交付（2026-12-28 用户回复「G5通过」；`main` 已推送且 CI 结果已确认；见 `STATUS.md`）
 
 ---
 
@@ -86,7 +86,7 @@
   - `0b6d0fb` `chore(workflow): add lightweight change channel /tweak (L0/L1 tiers)`（非 FEAT-001 产物：先前排除的 `.opencode/**` 与 `AGENTS.md` 工作流改动，由用户/并行工作在 FEAT-001 提交之上单独提交并推送；不含 FEAT-001 代码）
   - 基线（首个提交的父提交）：`999d23d7e9e6b488c3920639a0a7b397186b9808`
 - 分支：`main`（直接提交，无任务分支、无 PR）
-- 已推送：**是**。`origin/main` = `0b6d0fb527288484f885796a4cb80a8d68e86d85`（经 `git ls-remote origin main` 核实），包含 FEAT-001 上述全部提交；本地与远端一致
+- 已推送：**是**。初推时 `origin/main` = `0b6d0fb527288484f885796a4cb80a8d68e86d85`（经 `git ls-remote origin main` 核实），包含 FEAT-001 上述全部提交；后续 `origin/main` 已推进至 `7b5dffe`（见下方「G5 确认与收尾」），本地与远端一致
   - 首次推送（2026-12-28 早前）因本机无法连通 `github.com:443` 失败（`schannel` 握手失败 / 连接重置 / 连接超时；`api.github.com` 可达），已重试 4 次后停止并记录。
   - 用户要求重试时，本机 `github.com:443` 已恢复可达；核实 `main` == `origin/main` == `0b6d0fb`（FEAT-001 提交已随该提交推送成功），无需再次推送历史提交。
   - 本交付记录的本次更新为纯文档提交，随后推送 `main`（用户已批准本次交付推送）。
@@ -95,9 +95,27 @@
 - 其他 workflow：同一推送同时触发 `Build & Deploy`（run `52294417550`），交付时仍为 `in_progress`，非本功能交付门禁（`.github/workflows/ci.yml` 的 `verify` 为 G5 CI 判据）
 - 未纳入 FEAT-001 提交的工作区文件（与 FEAT-001 无关，按 QA m-1/m-2 排除）：
   - `.opencode/**` 与 `AGENTS.md`：已由 `0b6d0fb` 单独提交（非 FEAT-001 提交）
-  - 仍未跟踪：`apps/cms/AGENTS.md`、`apps/cms/CLAUDE.md`（next dev 自动生成，不入库）
+  - `apps/cms/AGENTS.md`、`apps/cms/CLAUDE.md`（next dev 自动生成）：已由 `2225765` 单独提交（非 FEAT-001 提交）
   - 已忽略：`tests/.output/`（由 `tests/.gitignore` 忽略）
+
+### G5 确认与收尾（2026-12-28 晚更新）
+
+- G5：用户回复「G5通过」，`STATUS.md` 已记录 G5 = approved（提交 `7b5dffe` `docs(FEAT-001): record G5 approval and delivery status [T-001~T-005]`）。
+- `origin/main` 进展：`a80719b` → `7b5dffe`（含 `903dbfb` STATUS 更新、`2225765` apps/cms 生成文件、`7b5dffe` G5 记录；均为文档/非生产代码）。
+- CI（`CI` workflow，job `verify` / Typecheck & Build）对 main 最新提交全部 success：
+  - `7b5dffe`：run `52296379209` — success — https://github.com/TSamSun/Monorepo/actions/runs/52296379209
+  - `a80719b`：run `52294874313` — success — https://github.com/TSamSun/Monorepo/actions/runs/52294874313
+  - `2225765`：run `52294840805` — success — https://github.com/TSamSun/Monorepo/actions/runs/52294840805
+  - `0b6d0fb`：run `52294417471` — success — https://github.com/TSamSun/Monorepo/actions/runs/52294417471
+- 自动构建/部署（`Build & Deploy` workflow，job `Deploy to Ubuntu Server`，ubuntu-latest → SSH + `deploy/deploy.sh` 服务器本地 Docker Compose 构建）：
+  - `2225765`（含 FEAT-001 全部生产改动；FEAT-001 之后的唯一代码树一致提交）：run `52294840944` — **success**（`12:35:55Z`–`12:43:29Z`，全程约 7.5 分钟；job：https://github.com/TSamSun/Monorepo/actions/runs/52294840944/job/161727026144 ）
+  - `0b6d0fb`（含 FEAT-001 生产改动）：run `52294417550` — success（约 11 分钟）
+  - 说明：`deploy.yml` 的 `paths-ignore` 含 `docs/**`、`prototypes/**`、`AGENTS.md`、`.opencode/**` 等，故纯文档提交（`a80719b`、`7b5dffe` 及本记录提交）**不会触发** `Build & Deploy`；FEAT-001 生产改动已随上述两次部署上线。
+- 线上抽查（2026-12-28，读取 https://aicoglab.com 首页 HTML / `/products` / `/healthz`）：
+  - `/healthz` 200；首页标题正常
+  - 已删除元素计数均为 0：`hero-topline` 0、`about-facts` 0、`newsletter-meta` 0、`about-by` 0
+  - 主题控件：`theme-switch` 3 处；`data-theme-set="light"` 2、`"dark"` 2、`"system"` **0**；内联 SVG 主题图标 4 个；`/products` 页面主题控件同构（`theme-switch` 3 处）
+  - 结论：FEAT-001 改动已在线上生效（部署提交 `2225765` 的代码树与 `7b5dffe` 一致，仅文档差异）
 - 下一步：
-  1. 用户确认 **G5 交付**（`main` 已推送且 CI 结果已确认：`CI` success）。
-  2. 进入 `/accept`：用户验收（UAT 需覆盖 T-006 豁免项：双视口目视对比、`AC-022` 真机矩阵、限速闪变观察、人工取色、Network 前后比对、屏幕阅读器抽读）。
-  3. 可选后续：T-007（CI 新增加 e2e job 与 `AGENTS.md` §6 更新）按用户需要恢复。
+  1. `/accept`（G6 用户验收）：UAT 需覆盖 T-006 豁免项（双视口目视对比、`AC-022` 真机矩阵、限速闪变观察、人工取色、Network 前后比对、屏幕阅读器抽读）；用户亦可直接刷新 https://aicoglab.com 目视确认。
+  2. 可选后续：T-007（CI 新增 e2e job 与 `AGENTS.md` §6 更新）按用户需要恢复。
