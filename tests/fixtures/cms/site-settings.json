@@ -1,0 +1,25 @@
+{
+  "socialChannels": [
+    {
+      "id": "fixture-wechat",
+      "platform": "wechat",
+      "label": "公众号",
+      "accountName": "AICOGLAB 测试夹具",
+      "qrCodeUrl": "/assets/social/wechat-qrcode.jpg",
+      "description": "夹具渠道：扫码关注公众号。",
+      "enabled": true,
+      "placements": ["footer", "article", "about"],
+      "sortOrder": 1
+    },
+    {
+      "id": "fixture-github",
+      "platform": "github",
+      "label": "GitHub",
+      "accountName": "AICOGLAB",
+      "url": "https://github.com/TSamSun",
+      "enabled": true,
+      "placements": ["about"],
+      "sortOrder": 2
+    }
+  ]
+}

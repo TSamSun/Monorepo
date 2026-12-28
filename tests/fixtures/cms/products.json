@@ -1,0 +1,45 @@
+[
+  {
+    "id": "fixture-product-inknote",
+    "name": "墨记 InkNote",
+    "slug": "inknote",
+    "summary": "本地优先的写作与知识整理工具（测试夹具数据）。",
+    "tags": ["PRODUCTIVITY", "LOCAL-FIRST"],
+    "features": [
+      { "id": "fixture-inknote-f1", "text": "本地优先存储，离线可用" },
+      { "id": "fixture-inknote-f2", "text": "Markdown 导入与导出" },
+      { "id": "fixture-inknote-f3", "text": "全文检索与标签整理" }
+    ],
+    "screenshots": [],
+    "videoUrl": null,
+    "pricingRef": null,
+    "downloadUrl": null,
+    "downloadLabel": null,
+    "seo": { "metaTitle": null, "metaDescription": null, "ogImage": null, "noindex": false },
+    "publishedAt": "2026-12-01T08:00:00.000Z",
+    "_status": "published",
+    "createdAt": "2026-11-20T08:00:00.000Z",
+    "updatedAt": "2026-12-01T08:00:00.000Z"
+  },
+  {
+    "id": "fixture-product-codepath",
+    "name": "码径 CodePath",
+    "slug": "codepath",
+    "summary": "把工程实践整理成可复用路径的笔记工具（测试夹具数据）。",
+    "tags": ["ENGINEERING", "OPEN-SOURCE"],
+    "features": [
+      { "id": "fixture-codepath-f1", "text": "以路径组织学习笔记" },
+      { "id": "fixture-codepath-f2", "text": "代码片段与说明合排" }
+    ],
+    "screenshots": [],
+    "videoUrl": null,
+    "pricingRef": null,
+    "downloadUrl": null,
+    "downloadLabel": null,
+    "seo": { "metaTitle": null, "metaDescription": null, "ogImage": null, "noindex": false },
+    "publishedAt": "2026-11-15T08:00:00.000Z",
+    "_status": "published",
+    "createdAt": "2026-11-01T08:00:00.000Z",
+    "updatedAt": "2026-11-15T08:00:00.000Z"
+  }
+]

@@ -1,0 +1,2 @@
+# Playwright 运行产物：失败 trace/截图（.output/test-results/）、HTML 报告（.output/html-report/）等
+.output/
