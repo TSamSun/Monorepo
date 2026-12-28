@@ -54,13 +54,14 @@ docs/features/<FEAT-ID>/
 - 验收标准编号 `AC-xxx` 从阶段 1 产生后，在原型、设计、测试策略、任务、QA、交付、UAT 中必须使用**同一编号**，保证端到端可追溯。
 - 任务编号 `T-xxx`；缺陷编号 `DEF-xxx`；用户故事 `US-xxx`；待确认问题 `Q-xxx`。
 - `STATUS.md` 是进度真相来源；每次阶段完成或用户确认门禁后由 delivery-lead 更新。
+- `PROGRESS.md` / `progress/progress-data.json` 由 `delivery-lead` 按看板维护说明更新（只改 `progress-data.json` 后运行 `pnpm progress:generate`）。
 - HTML 原型放在 `prototypes/<FEAT-ID>/index.html`，不写入生产代码目录（`apps/`、`packages/`、`scripts/`、`deploy/`）。
 
 ## 4. 代理角色与边界
 
 | 代理 | 模式 | 模型（可改） | 可写范围（权限层面） | 禁止 |
 |---|---|---|---|---|
-| `delivery-lead` | primary | qwen4-max | `docs/features/**`，只读 git 检查命令 | 代替专家做阶段工作；自动推进门禁；改代码 |
+| `delivery-lead` | primary | qwen4-max | `docs/features/**`、`PROGRESS.md`、`progress/**`，只读 git 检查命令与 `pnpm progress:generate` / `pnpm progress:check` | 代替专家做阶段工作；自动推进门禁；改代码 |
 | `analyst` | subagent | qwen3.8-flash | `docs/features/**/01-requirements/**`、`docs/features/**/07-changes/**` | shell、改代码、做技术方案 |
 | `prototype-designer` | subagent | qwen3.8-flash | `docs/features/**/02-prototype/**`、`prototypes/**` | shell、改生产代码、改需求 |
 | `architect` | subagent | qwen4-max | `docs/features/**/03-design/**` | shell、写实现代码、改需求/原型结论 |
