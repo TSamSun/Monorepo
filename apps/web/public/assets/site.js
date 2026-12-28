@@ -372,7 +372,7 @@
   });
 })();
 
-/* ---------- 主题切换（亮 / 暗 / 跟随系统） ---------- */
+/* ---------- 主题切换（亮 / 暗 两态图标；内部 mode 保留 system = 未显式选择，按系统偏好解析并跟随） ---------- */
 (function () {
   'use strict';
 
@@ -406,14 +406,16 @@
     if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0e1412' : '#e8f1eb');
     var buttons = document.querySelectorAll('[data-theme-set]');
     Array.prototype.forEach.call(buttons, function (btn) {
-      var active = btn.getAttribute('data-theme-set') === mode;
+      // 两态图标按钮按「解析后的实际主题」同步选中态（内部 system 模式 = 未显式选择，选中解析结果对应图标）
+      var active = btn.getAttribute('data-theme-set') === resolved;
       btn.setAttribute('aria-pressed', String(active));
       btn.classList.toggle('is-active', active);
     });
   }
 
   function setMode(mode) {
-    if (mode !== 'light' && mode !== 'dark' && mode !== 'system') return;
+    // 写入域收窄为 light / dark（UI 已无 system 入口；存量 system 仍由 getMode 只读兼容）
+    if (mode !== 'light' && mode !== 'dark') return;
     try {
       window.localStorage.setItem(STORAGE_KEY, mode);
     } catch (err) {

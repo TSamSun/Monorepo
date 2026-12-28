@@ -48,8 +48,16 @@ const {
           document.documentElement.dataset.themeMode = mode;
           document.documentElement.style.colorScheme = resolved;
         } catch (error) {
-          document.documentElement.dataset.theme = 'light';
+          // 存储不可用等异常：与 site.js getMode 回退路径一致，尝试按系统偏好解析；mql 不可用才回退 light
+          var fallback = 'light';
+          try {
+            fallback = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          } catch (mqlError) {
+            fallback = 'light';
+          }
+          document.documentElement.dataset.theme = fallback;
           document.documentElement.dataset.themeMode = 'system';
+          document.documentElement.style.colorScheme = fallback;
         }
       })();
     </script>
