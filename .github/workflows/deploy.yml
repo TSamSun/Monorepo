@@ -22,6 +22,11 @@ on:
       - 'progress/**'
       - 'scripts/generate-progress.mjs'
       - '.github/workflows/progress.yml'
+      - 'docs/**'
+      - 'prototypes/**'
+      - 'AGENTS.md'
+      - 'opencode.jsonc'
+      - '.opencode/**'
   workflow_dispatch:
     inputs:
       git_ref:
