@@ -4065,3 +4065,22 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
   border-radius: var(--r-lg);
   background: var(--theme-elevation-0);
 }
+
+/* ---------- AC-008 对比度回补（FEAT-003 T-008） ---------- */
+/* 数组字段「Add …」添加行按钮：Payload 默认 --btn-color: --theme-elevation-400（base-400 #93a29d，
+   白底约 2.66:1）低于 4.5:1；改为辅助文字 token（base-500 #566863，白底约 5.91:1），
+   悬停加深、禁用保持弱化（禁用态豁免）。custom.scss 无层，优先于 @layer payload-default。 */
+.array-field__add-row.btn {
+  --btn-color: var(--theme-elevation-500);
+}
+.array-field__add-row.btn:hover:not(:disabled) {
+  --btn-color: var(--theme-elevation-800);
+}
+.array-field__add-row.btn:disabled {
+  --btn-color: var(--theme-elevation-400);
+}
+/* 必填标记（*）：Payload 默认 --theme-error-500（#da4b48，白底约 4.13:1）略低于 4.5:1；
+   改用 FEAT danger 状态 token（#b91c1c，白底约 6.47:1），仅影响必填标记符号。 */
+.required {
+  color: var(--danger);
+}

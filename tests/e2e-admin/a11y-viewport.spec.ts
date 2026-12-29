@@ -311,7 +311,6 @@ async function collectVisibleTextSamples(page: Page): Promise<TextSample[]> {
       hasImage: boolean
     }
     const samples: Sample[] = []
-    let requiredMarkers = 0
     for (const el of Array.from(document.querySelectorAll('body *'))) {
       if (samples.length >= 800) break
       if (SKIP_TAGS.has(el.tagName)) continue
@@ -321,12 +320,6 @@ async function collectVisibleTextSamples(page: Page): Promise<TextSample[]> {
       }
       directText = directText.replace(/\s+/g, ' ').trim()
       if (!directText) continue
-      // 必填标记（Payload 默认红色 * 符号，--theme-error-500，保留默认 error ramp 的设计口径）：
-      // 属于单字符符号标记而非正文/辅助/按钮/链接文本，不计入对比度样本（观测值见报告）
-      if (el.matches('.required') && /^[*＊]+$/.test(directText)) {
-        requiredMarkers += 1
-        continue
-      }
       if (isExempt(el)) continue
       const style = getComputedStyle(el)
       if (style.display === 'none' || style.visibility === 'hidden') continue
@@ -369,15 +362,15 @@ async function collectVisibleTextSamples(page: Page): Promise<TextSample[]> {
         hasImage,
       })
     }
-    return { samples, requiredMarkers }
+    return samples
   })
 }
 
 async function assertTextContrast(
   page: Page,
   label: string,
-): Promise<{ checked: number; skippedGradient: number; requiredMarkers: number }> {
-  const { samples, requiredMarkers } = await collectVisibleTextSamples(page)
+): Promise<{ checked: number; skippedGradient: number }> {
+  const samples = await collectVisibleTextSamples(page)
   expect(samples.length, `${label} 应至少采集到可见文本`).toBeGreaterThan(0)
 
   const failures: string[] = []
@@ -408,7 +401,7 @@ async function assertTextContrast(
     failures.slice(0, 10),
     `${label} 可见文本对比度不足 ${failures.length} 处：\n${failures.slice(0, 10).join('\n')}`,
   ).toEqual([])
-  return { checked, skippedGradient, requiredMarkers }
+  return { checked, skippedGradient }
 }
 
 type FocusInfo = {
@@ -590,7 +583,7 @@ test.describe('后台关键页可访问性度量（复用 admin-setup 登录态�
       const result = await assertTextContrast(page, `${target.name}（${suffix}）`)
       testInfo.annotations.push({
         type: 'contrast-samples',
-        description: `${target.name}（${suffix}）：检查 ${result.checked} 条文本，跳过渐变背景 ${result.skippedGradient} 条、必填标记 ${result.requiredMarkers} 个`,
+        description: `${target.name}（${suffix}）：检查 ${result.checked} 条文本，跳过渐变背景 ${result.skippedGradient} 条`,
       })
     }
   })
