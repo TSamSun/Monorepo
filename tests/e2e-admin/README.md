@@ -26,6 +26,7 @@ pnpm test:admin
 | `tests/helpers/serve-cms.mjs` | 真实 CMS harness：嵌入式 PostgreSQL（端口 **5433**，数据目录 `tests/.output/pgdata`，库 `site_admin_e2e`）+ `next dev -p 3100 -H 127.0.0.1`（cwd `apps/cms`，dev 模式 `push:true` 自动建 schema） |
 | `tests/e2e-admin/auth.setup.ts` | `admin-setup` 项目：种子测试管理员（`POST /api/users/first-register`，幂等）→ 真实 UI 登录 `/admin/login` → 保存 `storageState` 到 `tests/.output/admin-auth.json` |
 | `tests/e2e-admin/login.spec.ts` | T-001 登录冒烟：未登录访问 `/admin` 重定向登录页；登录表单登录成功进入 `/admin`；`storageState` 复用；`/api/users/me` 会话校验 |
+| `tests/e2e-admin/tokens.spec.ts` | T-002 设计 token 与主题覆盖层（AC-001、AC-008 对比度基础）：FEAT token / Payload 变量覆盖（主色 `#0f766e`、正文 `#1a2623`、辅助文字 `#566863`、圆角 4/8/12px、CJK 字体栈）、登录页/首页/列表页/产品编辑页计算样式与对比度 ≥ 4.5:1、暗色模式冒烟 |
 | `tests/e2e-admin/*.spec.ts`（后续任务） | 导航/Dashboard、列表筛选、编辑保存/预览、媒体、供应商、双视口/对比度/键盘回归 |
 
 ### 测试账号（仅测试库）
@@ -65,6 +66,7 @@ pnpm test:admin
 - 媒体上传使用 `tests/fixtures/` 下小尺寸栅格 PNG（符合 `validateRasterImage`）。
 - 用例必须依赖项目 `storageState`（默认已登录）；新增 setup 逻辑放 `auth.setup.ts`，不要在其他 spec 中重新种子管理员。
 - `workers: 1` 串行执行（共享同一 CMS/测试库）。
+- 文章新建/编辑页会自动进入沉浸写作（`body.immersive-writing-open`，底层后台表单被 `display: none` 隐藏，仅 `.immersive-overlay` 可见）；需要断言标准 Payload 编辑表单（`.doc-header` / `.field-description` / 发布按钮等）时，使用产品新建页 `/admin/collections/products/create`（见 `tokens.spec.ts`）。
 
 ## CI
 
