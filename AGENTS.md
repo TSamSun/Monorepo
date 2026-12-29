@@ -61,7 +61,7 @@ docs/features/<FEAT-ID>/
 
 | 代理 | 模式 | 模型（可改） | 职责 | 可写范围（权限层面） | 禁止 |
 |---|---|---|---|---|---|
-| `lead` | primary | qwen4-max | 产品/编排：需求受理、需求分析单与确认单、编排原型/方案/开发、门禁记录、验收与收尾、进度看板 | `docs/features/**`、`PROGRESS.md`、`progress/**`，只读 git 命令、`pnpm progress:generate/check`、`node .opencode/tools/confirm-sheet.mjs *` | 代替专家写原型/方案/代码；自动推进确认门禁 |
+| `lead` | primary | deepseek-v4.1-flash-1214 | 产品/编排：需求受理、需求分析单与确认单、编排原型/方案/开发、门禁记录、验收与收尾、进度看板 | `docs/features/**`、`PROGRESS.md`、`progress/**`，只读 git 命令、`pnpm progress:generate/check`、`node .opencode/tools/confirm-sheet.mjs *` | 代替专家写原型/方案/代码；自动推进确认门禁 |
 | `prototype-designer` | subagent | qwen3.8-flash | 原型设计：UI 交互原型（须用 `unslop-anything` 技能降低 AI 生成感并跑检测器自检），或非 UI 的接口契约/时序图 | `docs/features/**/02-prototype/**`、`prototypes/**`；shell 仅可运行 unslop 检测器 | 改生产代码、改分析单/方案 |
 | `architect` | subagent | qwen4-max | 开发方案：技术选型、模块改动影响、任务拆分、风险 | `docs/features/**/03-design/**` | shell、写实现代码、改已确认的分析单/原型 |
 | `fullstack-dev` | subagent | deepseek-v4.1-flash-1214 | 全栈开发+QA+交付：先测试后实现、自查、commit、自动 push、CI 回填 | 代码与测试、`docs/features/**/05-delivery/*.md`、`.env.example`；shell 可 `git add/commit`、`git push origin main`、`gh run` 查询 | 改 `.opencode`、`.github`、`AGENTS.md`、`opencode.jsonc`、分析/方案/原型文档；force push、切分支、建 PR |

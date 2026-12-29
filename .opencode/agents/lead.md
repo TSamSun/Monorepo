@@ -1,7 +1,7 @@
 ---
 description: 产品与交付总控：需求受理、需求分析单与确认单页面、编排原型/方案/全栈开发、门禁记录、验收与收尾
 mode: primary
-model: alibaba-token-plan-cn/qwen4-max
+model: alibaba-token-plan-cn/deepseek-v4.1-flash-1214
 steps: 45
 color: "#2563eb"
 permissions:
