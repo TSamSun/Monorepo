@@ -5,7 +5,8 @@
 - 日期：2026-12-29
 - 分支：`main`（单人模式）
 - 代码/测试提交：`b9fba28` `test(FEAT-003): add admin E2E harness and login smoke [T-001]`
-- 本报告提交：`docs(FEAT-003): add T-001 delivery report [T-001]`（见 `git log`）
+- 本报告首次提交：`f90d138` `docs(FEAT-003): add T-001 delivery report [T-001]`
+- CI 收尾提交：`e6233cf`（权限调整，由 lead/用户授权）、`22556f2`（`ci.yml` 新增 `admin-e2e` job）、`8b11bc9`（修复 Linux CI 下 harness teardown 挂起）
 
 ## 1. 实现摘要
 
@@ -25,11 +26,15 @@
 | `tests/helpers/serve-cms.mjs` | 新增 | 真实 CMS harness（嵌入式 PG 5433 + next dev 3100） |
 | `tests/e2e-admin/auth.setup.ts` | 新增 | setup 项目：种子管理员 + UI 登录 + storageState（见 §8 偏差说明） |
 | `tests/e2e-admin/login.spec.ts` | 新增 | 登录冒烟用例（3 个用例 × 2 视口项目） |
-| `tests/e2e-admin/README.md` | 新增 | 运维/约定文档 |
+| `tests/e2e-admin/README.md` | 新增/更新 | 运维/约定文档（CI 收尾时补充 teardown 与首跑说明） |
 | `package.json` | 修改 | 仅新增 `test:admin` script |
+| `.github/workflows/ci.yml` | 修改 | 追加 `admin-e2e` job（`verify` 未改，提交 `22556f2`） |
+| `tests/playwright.admin.config.ts` | 修改 | 增加 `webServer.gracefulShutdown`（提交 `8b11bc9`） |
+| `tests/helpers/serve-cms.mjs` | 修改 | POSIX 不 detached + 优雅 shutdown（提交 `8b11bc9`） |
+| `.opencode/agents/fullstack-dev.md` | 修改（lead 授权调整，本代理提交） | 新增 `.github/workflows/ci.yml` edit allow（提交 `e6233cf`） |
 | `docs/features/FEAT-003/05-delivery/T-001-report.md` | 新增 | 本报告 |
 
-未改：`apps/**`（生产代码）、`prototypes/**`、`.opencode/**`、`AGENTS.md`、`opencode.jsonc`、分析/方案/原型文档、`tests/playwright.config.ts`、现有 `tests/e2e/**`、`.github/workflows/ci.yml`（见 §7 阻塞）。
+未改：`apps/**`（生产代码）、`prototypes/**`、`AGENTS.md`、`opencode.jsonc`、分析/方案/原型文档、`tests/playwright.config.ts`、现有 `tests/e2e/**`、`verify` job。
 
 ## 3. A-1 验证结论（首个管理员 REST 路径）
 
@@ -69,11 +74,21 @@
 - 复用策略：`reuseExistingServer: !process.env.CI`（本地复用 3100 上已有 harness；CI 为 `false`）；harness 启动时若 5433 已有 PG 监听则复用该实例（不负责停止它）。
 - 清理验证：两次运行结束后均无残留监听 3100/5433 与 postgres 进程；`tests/.output/pgdata` 保留供下次快速启动，删除该目录即可重置测试库。
 
-## 7. CI 集成（admin-e2e job）——被权限阻塞，需 lead 处理
+## 7. CI 集成（admin-e2e job）——已落地并首跑通过
 
-- **现状**：`.github/workflows/ci.yml` **未修改**（仍是原 `verify` job）。用户 D-1 豁免已记录在 `STATUS.md`/`plan.md`/`details.md`，但 `.opencode/agents/fullstack-dev.md` 的权限规则仍为 `action: edit, resource: ".github/*", effect: deny`；本代理尝试编辑 `ci.yml` 被工具权限层直接拒绝（`Permission denied: edit`）。按安全底线未通过 shell 等方式绕过权限拒绝，也未修改 `.opencode/`（同样禁止）。因此 **admin-e2e job 未落地、CI 侧未运行后台 E2E**，属本任务唯一未完成项（阻塞在权限配置，而非实现）。
-- **需 lead 执行其一**：①（或更新 `.opencode/agents/fullstack-dev.md` 对 `.github/workflows/ci.yml` 的 edit 权限/移除 deny 后由后续 `/build` 修订提交）；②直接由 lead 应用下述补丁（与 `details.md §6.1` 规格一致，现有 `verify` job 原样保留）。
-- **待应用补丁**（追加到 `.github/workflows/ci.yml` 的 `jobs:` 下，`verify` job 之后）：
+- **状态**：`.github/workflows/ci.yml` 已在 `verify` job 之后追加独立 `admin-e2e` job（提交 `22556f2`），与 `details.md §6.1` 规格一致；既有 `verify` job 与 `pull_request` 触发未改动。用户就 D-1 授权后，lead 调整 `.opencode/agents/fullstack-dev.md` 权限（新增 `.github/workflows/ci.yml` 的 edit allow，提交 `e6233cf`，由本代理按用户/lead 指示如实提交）。
+- **首次运行（run [52466233437](https://github.com/TSamSun/Monorepo/actions/runs/52466233437)，commit `22556f2`）**：
+  - `verify`（Typecheck & Build）：**success**（2m01s）。
+  - `admin-e2e`（Admin E2E (Playwright)）：**cancelled** —— 7 个用例约 1.2 分钟即全部跑完且无失败，但测试结束后的 teardown 挂起，直到 `timeout-minutes: 25` 被取消（起止 06:40:19Z → 07:05:34Z）。
+  - 日志定位：Playwright 未配置 `webServer.gracefulShutdown` 时，POSIX 下直接对 webServer 进程组 `SIGKILL`；harness 以 `detached: true` 启动的 `next dev` 不在该进程组内而存活，且继承了 webServer 的 stdout/stderr 管道 → 子进程 `close` 事件不触发、Playwright 等待清理卡死；同时 PG 被强杀，next 日志出现 `terminating connection due to unexpected postmaster exit`（`code 57P01`）。
+- **CI 修复（提交 `8b11bc9`）**：不弱化 job、不跳过/不改断言，仅修 harness/config teardown：
+  - `tests/playwright.admin.config.ts`：`webServer` 增加 `gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 }`（先向进程组发 SIGTERM，超时再回退 SIGKILL 整组）。
+  - `tests/helpers/serve-cms.mjs`：POSIX 下 `next dev` 不再 `detached`（与 harness/Playwright webServer 同进程组，整组信号可一并终止）；`shutdown()` 改为 `SIGTERM` → 等 `next dev` 退出（3s）→ 必要时 `SIGKILL`（1s）→ 停嵌入式 PG（同时处理 PG 已自行退出的竞态，`stop()` 与进程退出竞速 5s）→ 退出，并设 12s 强制退出兜底定时器；Windows 仍 `taskkill /T /F`。
+  - `tests/e2e-admin/README.md`：同步清理/CI 说明与首跑记录。
+  - 本地回归：`pnpm test:admin` 7 passed (1.6m)、`pnpm typecheck` exit 0。
+- **复跑（run [52470592691](https://github.com/TSamSun/Monorepo/actions/runs/52470592691)，commit `8b11bc9`）**：`verify` **success**（2m04s，07:11:30Z → 07:13:34Z）；`admin-e2e` **success**（2m16s，07:11:29Z → 07:13:45Z），日志 `7 passed (1.0m)`（07:12:43Z → 07:13:36Z），teardown 正常结束、无残留孤儿进程；CI 上 Playwright Chromium 缓存命中（安装步骤约 30s）、嵌入式 PG 初始化/启动约 1.4s、next dev 冷编译与健康检查约 8s。
+- 首跑失败的 job 链接：job [162306803766](https://github.com/TSamSun/Monorepo/actions/runs/52466233437/job/162306803766)；复跑通过 job：verify [162321045823](https://github.com/TSamSun/Monorepo/actions/runs/52470592691/job/162321045823)、admin-e2e [162321046301](https://github.com/TSamSun/Monorepo/actions/runs/52470592691/job/162321046301)。
+- 最终落地在 `ci.yml` 的 job 定义（供参考，与 `details.md §6.1` 一致）：
 
 ```yaml
   admin-e2e:
@@ -116,7 +131,7 @@
         run: pnpm test:admin
 ```
 
-- 说明：不新增 npm 依赖；无需预构建 `@site/shared`（exports 直指 TS 源码）；harness 自行注入测试 env，job 无需预置 `PAYLOAD_SECRET`/`DATABASE_URL`；嵌入式 PG 的 Linux 平台包（`@embedded-postgres/linux-x64`，已在 `pnpm-lock.yaml` optionalDependencies）若因 pnpm 构建脚本白名单跳过 `postinstall` 符号链接，harness 的 `autoRehydrateSymlinks: true` 会在运行时自动重建，无需新增依赖或修改白名单；ubuntu runner 为非 root 用户，满足 PostgreSQL 不以 root 运行的要求。该 job 尚未在 CI 真实运行，首跑结果需回填。
+- 说明：不新增 npm 依赖；无需预构建 `@site/shared`（exports 直指 TS 源码）；harness 自行注入测试 env，job 无需预置 `PAYLOAD_SECRET`/`DATABASE_URL`；嵌入式 PG 的 Linux 平台包（`@embedded-postgres/linux-x64`，已在 `pnpm-lock.yaml` optionalDependencies）实测在 ubuntu 可用（`autoRehydrateSymlinks: true` 生效，无需改 `onlyBuiltDependencies` 白名单）；ubuntu runner 为非 root 用户，满足 PostgreSQL 不以 root 运行的要求。首跑与复跑结果见上。
 
 ## 8. 偏差与超范围说明
 
@@ -125,18 +140,27 @@
   2. A-1：方案写「优先验证 `POST /api/users/create-first-user`，不可用则回退 UI `/admin/create-first-user`」；实测该路径 404，而实际 REST 路径 `POST /api/users/first-register` 可用（Payload 3.93 源码与运行时均证实），因此直接使用 `/api/users/first-register`，无需 UI 回退（已完成 plan 要求的「验证 + 记录」）。
   3. 本地运行 `pnpm test:admin` 会令 `apps/cms/next-env.d.ts` 被 `next dev` 改写；已还原且未提交/未改 `apps/` 生产代码，README 已记录。
   4. 本地清理了一处 2026-12-28 遗留的挂起 `next dev`（端口 3000，`/api/health` 超时、占用 `apps/cms/.next/dev/lock` 且无 5432 数据库监听），以解除与后台 E2E dev 构建目录的锁冲突；不影响仓库文件。
-- **超出方案范围**：无（唯一未完成项是 CI job 因权限被阻塞，属任务范围内的阻塞项，见 §7）。
+- **超出方案范围**：无。CI 收尾（`ci.yml` 新增 `admin-e2e` job、Linux teardown 修复、`.opencode` 权限调整提交）均在用户 D-1 授权与 T-001 范围内；未新增依赖/改 `apps/`。
 
 ## 9. 提交、推送与 CI 状态
 
-- 代码/测试提交：`b9fba28`（`main`）
-- 推送：`git push origin main` 成功（`f3219ea..b9fba28`）。
-- CI run（对应 `b9fba28`）：[run 52463468050](https://github.com/TSamSun/Monorepo/actions/runs/52463468050)，工作流 `CI`；推送后检查时状态 `in_progress`，仅 `verify` job（`Typecheck & Build`，job [162297726081](https://github.com/TSamSun/Monorepo/actions/runs/52463468050/job/162297726081)）在运行；**无 `admin-e2e` job**（ci.yml 未改，见 §7）。后续结论（本报告提交后）以 `gh run list --branch main --limit 3` 为准，待 lead/下一位 fullstack-dev 回填。
-- 本报告提交：`docs(FEAT-003): add T-001 delivery report [T-001]`，推送后同样触发 `verify`。
+- 提交（均在 `main`，已推送 `origin/main`）：
+  - `b9fba28` `test(FEAT-003): add admin E2E harness and login smoke [T-001]`（已推送）
+  - `f90d138` `docs(FEAT-003): add T-001 delivery report [T-001]`（已推送）
+  - `e6233cf` `chore(FEAT-003): allow fullstack-dev to edit ci workflow [T-001]`（lead/用户授权调整，原样提交；推送 `f90d138..22556f2`）
+  - `22556f2` `ci(FEAT-003): add admin-e2e workflow job [T-001]`（同上推送）
+  - `8b11bc9` `fix(FEAT-003): graceful teardown of admin E2E webServer on Linux CI [T-001]`（推送 `22556f2..8b11bc9`）
+- 推送：`git push origin main` 均成功；未 force push、未切分支/建 PR。
+- CI 状态（`gh run list --branch main --limit 3` / `gh run view`）：
+  - run [52466233437](https://github.com/TSamSun/Monorepo/actions/runs/52466233437)（`22556f2`）：`verify` success；`admin-e2e` cancelled（首跑 teardown 挂起至 25 分钟超时，原因与修复见 §7）。
+  - run [52470592691](https://github.com/TSamSun/Monorepo/actions/runs/52470592691)（`8b11bc9`）：整体 **success**；`verify`（Typecheck & Build）success 2m04s；`admin-e2e`（Admin E2E (Playwright)）success 2m16s（`7 passed (1.0m)`）。
+  - 另有 `Build & Deploy` 工作流随 push 触发（非本任务范围；`22556f2` 对应 run 52466233338 已 success）。
+- 本报告更新提交：`docs(FEAT-003): update T-001 report with CI results [T-001]`（见 `git log`）；推送后会再触发 `CI`，因仅改报告不涉及代码，按同一 workflow 预期仍为成功，最新结果以 `gh run list --branch main --limit 3` 为准。
 
 ## 10. 已知限制与后续建议
 
-- **CI admin-e2e 首跑未验证**：job 尚未加入 ci.yml/未在 ubuntu 运行；加入后需关注首跑耗时（浏览器安装 + initdb + next dev 编译）与 `@embedded-postgres/linux-x64` 符号链接自愈是否正常，必要时按 CI 日志调整（不弱化 job）。
+- **CI admin-e2e 已验证**：ubuntu 首跑/复跑均 7 passed（复跑 job 2m16s），`@embedded-postgres/linux-x64` 与 `autoRehydrateSymlinks` 正常。注意：Playwright 浏览器缓存步骤命中时安装约 30s；若缓存失效（Playwright 升级），chromium 安装会额外增加约 1–2 分钟，仍远低于 25 分钟 job 超时。
+- **teardown 行为**：POSIX 下 harness 依赖 Playwright 的 `webServer.gracefulShutdown`（SIGTERM → 10s 级优雅退出，超时回退 SIGKILL 整组）与本进程的强制退出兜底；如后续调整 webServer 启动方式（例如再给 `next dev` 加 `detached`）需保持同进程组，否则会复现 teardown 挂起。
 - 本地 `reuseExistingServer: !CI` 复用 3100 旧 harness：改动 `apps/cms` 后若残留旧进程会复用旧代码，应先结束残留 `serve-cms.mjs`（与前台 `tests/playwright.config.ts` 的 R-010 同性质；README 已注明）。
 - `workers: 1` 串行：后续 T-004～T-008 用例增多后总时长上升；如需并行需先评估共享测试库写入隔离（当前约定 `e2e-<stamp>` 前缀 + afterAll 清理）。
 - 测试库持久化在 `tests/.output/pgdata`：本地多次运行会积累历史数据；需要纯净基线时删除该目录（README 已注明）。CI 每次全新。
