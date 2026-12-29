@@ -49,8 +49,12 @@ function BoolBadge({ value, trueText, falseText }: { value: boolean; trueText: s
   )
 }
 
-function Tag({ children }: { children: React.ReactNode }) {
-  return <span className="provider-list__tag">{children}</span>
+function Tag({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span className={className ? `provider-list__tag ${className}` : 'provider-list__tag'}>
+      {children}
+    </span>
+  )
 }
 
 export const ProviderListView: React.FC<ListViewClientProps> = (props) => {
@@ -173,7 +177,11 @@ export const ProviderListView: React.FC<ListViewClientProps> = (props) => {
       return <BoolBadge value={doc.enabled !== false} trueText="已启用" falseText="已停用" />
     }
     if (key === 'isDefault') {
-      return <BoolBadge value={Boolean(doc.isDefault)} trueText="默认" falseText="否" />
+      return (
+        <span className={`provider-list__badge ${doc.isDefault ? 'is-default' : 'is-off'}`}>
+          {doc.isDefault ? '默认' : '否'}
+        </span>
+      )
     }
     if (key === 'defaults') {
       const defaults: string[] = []
@@ -183,7 +191,9 @@ export const ProviderListView: React.FC<ListViewClientProps> = (props) => {
       return defaults.length > 0 ? (
         <span className="provider-list__tags">
           {defaults.map((item) => (
-            <Tag key={item}>{item}</Tag>
+            <Tag key={item} className="is-default">
+              {item}
+            </Tag>
           ))}
         </span>
       ) : (
@@ -191,7 +201,9 @@ export const ProviderListView: React.FC<ListViewClientProps> = (props) => {
       )
     }
     if (key === 'apiKeyLast4') {
-      return <code className="provider-list__mask">{maskKey(doc.apiKeyLast4)}</code>
+      const last4 = typeof doc.apiKeyLast4 === 'string' ? doc.apiKeyLast4.trim() : ''
+      const className = last4 ? 'provider-list__mask' : 'provider-list__mask is-missing'
+      return <code className={className}>{maskKey(doc.apiKeyLast4)}</code>
     }
     if (key === 'sortOrder') {
       return String(doc.sortOrder ?? 0)
