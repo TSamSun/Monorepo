@@ -1,6 +1,6 @@
 {
   "project": "AICOGLAB 个人站",
-  "generatedAt": "2026-12-28T16:12:54+08:00",
+  "generatedAt": "2026-12-29T11:10:00+08:00",
   "productionUrl": "https://aicoglab.com",
   "milestones": [
     {
@@ -963,6 +963,28 @@
       ],
       "dependencies": [],
       "notes": "根因：首页 / 为 SSG 静态 snapshot，Nginx 直接返回上次部署的 index.html（构建时含 3 篇旧排版测试文章）；/blog 为 SSR 实时读取 CMS，当前仅「TRAE 年度报告与我的使用感受」1 篇已发布。修复：index.astro 设置 prerender=false 与 Cache-Control no-store，改用 fetchPublishedPostsWithFallback(50)（与 /blog 相同数据源；CMS 不可用回退部署快照）；Nginx 增加 location = / 反代、/index.html 301；web 入口清理共享卷历史 index.html；同步更新部署文档。验证：本地真实 CMS 发布/取消发布/删除临时文章，首页与 /blog 均在秒级同步；临时发布后桌面 1440 两页标题/日期/标签一致，390 暗色无横向溢出、无 console 错误，首屏 TTFB 与 /blog 相当；CMS 不可达时首页回退快照 200 且保留文章，/blog 显示内容服务暂时不可用；生产 3 篇旧排版测试文章已不在已发布集合（公开 API 仅 1 篇，旧 URL 404）。其他入口：当前无 RSS/sitemap/标签页/分页路由（404），文章详情与预览均为 SSR 实时取数。临时文章已清理。"
+    },
+    {
+      "id": "M3-27",
+      "title": "首页国学名句 ticker 在减少动态效果下不滚动修复",
+      "description": "修复首页国学名句 ticker 在浏览器 prefers-reduced-motion: reduce 下被降级为静态居中换行、不滚动的问题：reduced-motion 媒体查询中保留 ticker 横向滚动动画（通配降速规则排除 .ticker-track），其余非 ticker 动效降级不变；新增 Playwright 回归测试覆盖默认与 reducedMotion reduce 上下文。",
+      "status": "done",
+      "category": "前端",
+      "milestone": "M3",
+      "priority": "P1",
+      "owner": "林栈",
+      "startedAt": "2026-12-29",
+      "completedAt": "2026-12-29",
+      "evidence": [
+        "commit bcf3b6c",
+        "commit a1dc463",
+        "apps/web/src/styles/style-07b.css",
+        "tests/e2e/home-ticker.spec.ts",
+        "docs/features/FEAT-002/07-changes/CR-001.md",
+        "docs/features/FEAT-002/05-delivery/T-001-report.md"
+      ],
+      "dependencies": [],
+      "notes": "根因：style-07b.css 的 @media (prefers-reduced-motion: reduce) 将 .ticker-track 设为 animation:none 并改为居中换行，用户环境命中该偏好导致固定不动。采用用户确认的方案 A：reduced-motion 下 ticker 仍保持滚动（84s 不变），移除静态换行降级；其余动效降级保留。验证：home-ticker 8 passed、全量 82 passed/2 skipped、typecheck/build 通过；已推送 main 并经 Build & Deploy 上线，2026-12-29 用户线上验证回复「通过」。"
     },
     {
       "id": "M7-01",
