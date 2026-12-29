@@ -56,7 +56,7 @@ TDD 例外：本任务为纯文档落档，**无可测代码**、不涉及测试
 | 6 | `git add docs/features/FEAT-003/05-delivery/roadmap.md; git diff --cached --name-only; git commit ...` | 仅暂存 1 个文件；提交 `ae88363`（`docs(FEAT-003): add phased roadmap document [T-009]`，1 file changed, 109 insertions(+)） |
 | 7 | `git push origin main` | 成功：`0b2e9a3..ae88363  main -> main`（未 force push、未绕行） |
 | 8 | `gh run list --branch main --limit 5 --json name,status,conclusion,headSha,displayTitle,url,createdAt` | 最新 run `52565656327`（`CI`，head `ae88363`）状态 `in_progress`；此前 `52562900612`（`0b2e9a3`）success |
-| 9 | `git log --oneline -1` / `git status --short`（提交后核实） | HEAD `ae88363`；无本任务遗留未提交文件（报告提交后复核见 §6） |
+| 9 | `git log --oneline -3` / `git status --short`（roadmap 与报告提交后核实） | 提交 `ae88363`、`9cc365e`；`git status --short` 仅剩不属本任务的未追踪 FEAT-003 文档与 `prototypes/`，无本任务遗留文件（回填提交后复核见 §6） |
 
 未运行 `pnpm test` / `pnpm test:admin` / `pnpm typecheck` / `pnpm build`：本任务无代码/测试/依赖改动（暂存 diff 仅 `roadmap.md`，后续仅追加本报告），这些命令的结果与 T-008 交付时一致（见 `T-008-report.md`：`pnpm test:admin` 79 passed、`pnpm test` 前台 82 passed、`pnpm typecheck`/`pnpm build` 通过），不做重复运行与结果虚报；本次 docs-only 推送仍触发完整 CI（`verify` + `admin-e2e`），其结果见 §6。
 
@@ -70,13 +70,15 @@ TDD 例外：本任务为纯文档落档，**无可测代码**、不涉及测试
 
 - 提交（`main` 分支，仅暂存本任务文件）：
   - `ae88363` `docs(FEAT-003): add phased roadmap document [T-009]`（`docs/features/FEAT-003/05-delivery/roadmap.md`，1 file changed, 109 insertions(+)）
-  - 本报告提交：`docs(FEAT-003): add T-009 delivery report [T-009]`（docs-only，随后推送；哈希见最终汇报）
-- 推送：`git push origin main` 成功，`0b2e9a3..ae88363  main -> main`。
-- CI（`gh run list --branch main --limit 5` 于 2026-12-30 查询）：
-  - 最新 run **`52565656327`**（`CI`，head `ae88363`，标题 `docs(FEAT-003): add phased roadmap document [T-009]`）：查询时 `in_progress`（docs-only 提交仍会触发完整工作流），链接 https://github.com/TSamSun/Monorepo/actions/runs/52565656327 ；结论以 GitHub Actions 页面为准（按流程不长时间阻塞等待）。
-  - 上一 run `52562900612`（`0b2e9a3`，T-008 报告回填）：`success`。
-  - 本报告提交（docs-only）推送后将另起 CI run；如 lead 需要最终结论，请以 Actions 页面最新 run 为准（或由 `/build FEAT-003 T-009` 续派回填）。
-- 核实：推送前 `git log --oneline -1` = `ae88363`；`git status --short` 显示本任务是新建、待报告提交后仅追加报告。
+  - `9cc365e` `docs(FEAT-003): add T-009 delivery report [T-009]`（`docs/features/FEAT-003/05-delivery/T-009-report.md`，1 file changed, 93 insertions(+)）
+  - 本报告回填提交：`docs(FEAT-003): update T-009 report with CI results [T-009]`（docs-only，随后推送）
+- 推送：`git push origin main` 两次均成功：`0b2e9a3..ae88363  main -> main`、`ae88363..9cc365e  main -> main`（未 force push、未绕行；PowerShell 因 stderr 输出显示为 RemoteException，但推送结果行确认成功）。
+- CI（`gh run list --branch main --limit 4` 于 2026-12-30 查询）：
+  - 最新 run **`52565864262`**（`CI`，head `9cc365e`，标题 `docs(FEAT-003): add T-009 delivery report [T-009]`）：查询时 `queued`，链接 https://github.com/TSamSun/Monorepo/actions/runs/52565864262
+  - run **`52565656327`**（`CI`，head `ae88363`，标题 `docs(FEAT-003): add phased roadmap document [T-009]`）：查询时 `in_progress`，链接 https://github.com/TSamSun/Monorepo/actions/runs/52565656327
+  - 上一 run `52562900612`（`0b2e9a3`，T-008 报告回填）：`success`
+  - 两次 T-009 docs-only 提交仍触发完整 CI 工作流（`verify` + `admin-e2e`）；按流程不长时间阻塞等待，最终结论以 GitHub Actions 页面最新 run 为准（本报告回填提交为 docs-only，亦会另起 run）。
+- 核实：`git log --oneline -3` = `9cc365e`（报告）、`ae88363`（roadmap）、`0b2e9a3`（T-008 回填）；`git status --short` 仅剩不属本任务的未追踪 FEAT-003 文档与 `prototypes/`，无本任务遗留文件。
 
 ## 7. 偏差与超范围
 
