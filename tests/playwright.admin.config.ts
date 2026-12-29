@@ -77,6 +77,10 @@ export default defineConfig({
     timeout: 240_000,
     // 本地复用 3100 上已在运行的 harness（由本脚本启动）；CI 不复用（CI=true 时 false），避免残留状态干扰。
     reuseExistingServer: !process.env.CI,
+    // 测试结束后优雅关闭 harness：向 webServer 进程组发 SIGTERM，让 serve-cms 依次停止 next dev 与嵌入式 PG
+    // （不配置时 Playwright 默认对 POSIX 进程组直接 SIGKILL，PG 异常退出且 detached 的 next dev 会残留并占住管道，
+    //  CI 首跑实测导致 teardown 挂起直到 job 超时）。超时后 Playwright 回退为 SIGKILL 整组兜底。
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 },
     stdout: 'pipe',
     stderr: 'pipe',
   },

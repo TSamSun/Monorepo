@@ -138,43 +138,74 @@ function buildCmsEnv() {
   return env
 }
 
-function killCmsTree() {
+// 等待子进程退出，最多 timeoutMs；返回是否在超时前退出。
+function waitForExit(child, timeoutMs) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (exited) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(exited)
+    }
+    const timer = setTimeout(() => finish(false), timeoutMs)
+    child.once('exit', () => finish(true))
+  })
+}
+
+function killCmsTree(signal = 'SIGTERM') {
   if (!cmsChild || cmsChild.exitCode !== null || !cmsChild.pid) return
   if (process.platform === 'win32') {
     spawn('taskkill', ['/pid', String(cmsChild.pid), '/T', '/F'], { stdio: 'ignore' })
-  } else {
-    try {
-      // detached 启动后子进程为进程组组长，负 PID 可整组终止（含 next dev 的 server 子进程）
-      process.kill(-cmsChild.pid, 'SIGTERM')
-    } catch {
-      try {
-        cmsChild.kill('SIGTERM')
-      } catch {
-        // 进程已退出
-      }
-    }
+    return
   }
+  // POSIX：next dev 与 harness 同处一个进程组（未 detached），Playwright 关闭 webServer 时整组都会收到
+  // SIGTERM；此处先向 next dev 发送 signal，未及时退出再由 shutdown 用 SIGKILL 兜底。
+  try {
+    cmsChild.kill(signal)
+  } catch {
+    // 进程已退出
+  }
+}
+
+async function stopEmbeddedPg() {
+  if (!embeddedPg || !ownsPg) return
+  const pgProcess = embeddedPg.process
+  const alreadyExited = !pgProcess || pgProcess.exitCode !== null || pgProcess.signalCode !== null
+  if (alreadyExited) {
+    log('嵌入式 PostgreSQL 已停止')
+    return
+  }
+  // PG 可能已收到同一进程组的 SIGTERM（智能关停）并在客户端断开后自行退出，此时 embedded-postgres 的
+  // stop() Promise 不会 resolve；因此同时等待 stop() 或 PG 进程自身退出，避免清理链路无限挂起。
+  const stopPromise = embeddedPg.stop().catch((error) => {
+    console.error('[serve-cms] 停止嵌入式 PostgreSQL 失败：', error)
+  })
+  await Promise.race([stopPromise, waitForExit(pgProcess, 5_000)])
+  log('嵌入式 PostgreSQL 已停止')
 }
 
 async function shutdown(exitCode = 0) {
   if (shuttingDown) return
   shuttingDown = true
 
-  killCmsTree()
-  if (cmsChild && cmsChild.exitCode === null) {
-    // 等待子进程断开数据库连接，避免关闭时出现连接被终止的报错
-    await new Promise((resolve) => setTimeout(resolve, 500))
-  }
+  // 兜底：清理链路任何一步卡住都强制退出，避免 Playwright 等待 webServer 退出时一直挂起。
+  const forceExit = setTimeout(() => process.exit(exitCode), 12_000)
 
-  if (embeddedPg && ownsPg) {
-    try {
-      await embeddedPg.stop()
-      log('嵌入式 PostgreSQL 已停止')
-    } catch (error) {
-      console.error('[serve-cms] 停止嵌入式 PostgreSQL 失败：', error)
+  killCmsTree('SIGTERM')
+  if (cmsChild && cmsChild.exitCode === null) {
+    // 先给 next dev 时间正常退出并断开数据库连接，避免关闭 PG 时刷出连接被终止的报错
+    const exited = await waitForExit(cmsChild, 3_000)
+    if (!exited) {
+      killCmsTree('SIGKILL')
+      await waitForExit(cmsChild, 1_000)
     }
   }
 
+  await stopEmbeddedPg()
+
+  clearTimeout(forceExit)
   process.exit(exitCode)
 }
 
@@ -191,8 +222,11 @@ function startCms() {
       cwd: CMS_DIR,
       env: buildCmsEnv(),
       stdio: 'inherit',
-      // POSIX 下自成进程组，便于整组清理；Windows 用 taskkill /T。
-      detached: process.platform !== 'win32',
+      // 不脱离进程组：POSIX 下 Playwright 关闭 webServer 时对 harness 进程组发 SIGTERM/SIGKILL，
+      // next dev 必须留在同一组内才能被一并终止（detached 会生成新进程组，SIGKILL 杀不到它，
+      // 残留的 next 会占住 webServer 的 stdout/stderr 管道，导致 Playwright teardown 挂起）。
+      // Windows 清理仍由 taskkill /T /F 处理。
+      detached: false,
     },
   )
 

@@ -50,7 +50,7 @@ pnpm test:admin
   - `reuseExistingServer: !process.env.CI`：本地若 3100 上已有上次运行的 harness 会复用（残留进程可能复用旧代码，改动 `apps/cms` 后建议先停掉残留 `serve-cms.mjs`）；**CI 下为 `false`**。
   - harness 启动时若 5433 已有残留 PostgreSQL 在监听（上次被强杀遗留），复用该实例而不重新启动（退出时也不停止它）。
 - 启动耗时（Windows 参考）：harness 约 30–60s（PG 启动 + next dev 首次按需编译 `/api/*` 与 `/admin*`），`webServer.timeout` 设 240s；单次完整 `pnpm test:admin` 冷启动约 1.5–2 分钟。
-- 清理：Playwright 结束/中断时终止 harness；harness 收到 `SIGINT`/`SIGTERM` 或 CMS 子进程异常退出时终止 `next dev` 进程树并停止嵌入式 PG（Windows 用 `taskkill /T /F`，POSIX 用进程组 `SIGTERM`）。
+- 清理：Playwright 结束/中断时终止 harness（`webServer.gracefulShutdown` 在 POSIX 向 harness 进程组发 `SIGTERM`，15s 超时后回退 `SIGKILL` 整组；Windows 用 `taskkill /T /F`）；harness 收到 `SIGINT`/`SIGTERM` 或 CMS 子进程异常退出时向 `next dev` 发 `SIGTERM`（3s 未退则 `SIGKILL`）并等待嵌入式 PG 停止后退出。POSIX 下 `next dev` **不脱离进程组**（与 harness/Playwright webServer 同组），确保整组信号能一起终止，避免残留 `next` 占住 webServer 管道导致 Playwright teardown 挂起（CI 首跑曾出现）。
 
 ## 登录态（storageState）与视口项目
 
@@ -70,6 +70,9 @@ pnpm test:admin
 
 `.github/workflows/ci.yml` 的独立 job `admin-e2e`（与 `verify` 并行）：ubuntu-latest、pnpm 10.12.4、Node 22.23.4、`pnpm install --frozen-lockfile`、缓存/安装 Playwright Chromium（`--with-deps`）、`pnpm test:admin`，`timeout-minutes: 25`。
 
+- 实测首跑（2026-12-29，run 52466233437）：安装/初始化/7 个用例约 1.2 分钟即跑完；首次因 teardown 挂起被 25 分钟 job 超时取消，修复见下：
+  - 根因：Playwright 默认对 webServer 进程组 `SIGKILL`，`detached` 的 `next dev` 不在组内且继承/占住 webServer 的 stdout/stderr 管道，导致 `close` 不触发、Playwright 等待挂起；同时 PG 被强杀出现 `unexpected postmaster exit`。
+  - 修复：`tests/playwright.admin.config.ts` 增加 `webServer.gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 }`；`serve-cms.mjs` 在 POSIX 不再 `detached`，按 `SIGTERM` → 等 `next dev` 退出（3s）→ 必要时 `SIGKILL` → 停嵌入式 PG（含 PG 自行退出时的竞态兜底）→ 退出，并设强制退出兜底定时器。
 - `@site/shared` 无需预构建（exports 直指 TS 源码，Next dev 直接转译）。
 - `embedded-postgres` 的 Linux 平台包（`@embedded-postgres/linux-x64`）由 optionalDependencies 提供；其 `postinstall` 符号链接脚本可能被 pnpm 构建脚本白名单跳过，harness 以 `autoRehydrateSymlinks: true` 在运行时自动重建符号链接，无需修改依赖或白名单；GitHub ubuntu runner 以非 root 用户运行，满足 PostgreSQL 不能以 root 运行的要求。
 
