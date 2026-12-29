@@ -3858,3 +3858,98 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
     overflow-wrap: anywhere;
   }
 }
+
+/* ---------- 列表状态筛选 tab 与状态徽标（FEAT-003 T-005：AC-004） ---------- */
+.status-tabs-wrap {
+  padding: var(--sp-4) var(--gutter-h) 0;
+}
+.status-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.status-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--gray-700);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+.status-tabs__tab:hover {
+  border-color: var(--brand-500);
+  color: var(--brand-800);
+}
+.status-tabs__tab:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.status-tabs__tab[aria-selected='true'] {
+  background: var(--brand-700);
+  border-color: var(--brand-700);
+  color: var(--surface);
+  font-weight: 600;
+}
+.status-tabs__tab[aria-selected='true']:hover {
+  background: var(--brand-800);
+  border-color: var(--brand-800);
+  color: var(--surface);
+}
+.status-tabs__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  background: var(--gray-100);
+  color: var(--gray-600);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.status-tabs__tab[aria-selected='true'] .status-tabs__count {
+  background: transparent;
+  color: inherit;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--neutral-border);
+  border-radius: var(--r-full);
+  background: var(--neutral-bg);
+  color: var(--neutral);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.status-badge__dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.status-badge.is-published {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success);
+}
+.status-badge.is-draft {
+  background: var(--neutral-bg);
+  border-color: var(--neutral-border);
+  color: var(--neutral);
+}

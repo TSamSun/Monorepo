@@ -23,6 +23,8 @@ export const Posts: CollectionConfig = {
     defaultColumns: ['title', 'slug', '_status', 'publishedAt', 'updatedAt'],
     description: '文章支持草稿与发布；发布后无需重建，前台 SSR 页面立即生效。',
     components: {
+      // 列表状态筛选 tab（FEAT-003 T-005 / AC-004）
+      beforeList: ['/components/StatusTabs#StatusTabs'],
       edit: {
         beforeDocumentControls: ['/components/ImmersiveWriting#ImmersiveWritingLauncher'],
       },
@@ -263,6 +265,18 @@ export const Posts: CollectionConfig = {
           ],
         },
       ],
+    },
+    {
+      // 复用 Payload drafts 自动生成的 _status 字段（sanitize 时按 name 深度合并，options 等沿用基线），
+      // 仅追加列表 Cell 徽标（StatusBadge）；不改字段校验/hooks/access。
+      name: '_status',
+      type: 'select',
+      options: [],
+      admin: {
+        components: {
+          Cell: '/components/StatusBadge#StatusBadge',
+        },
+      },
     },
   ],
 }

@@ -106,6 +106,31 @@ export default buildConfig({
       },
     },
   },
+  // 后台 UI 语言策略（FEAT-003 / D-4）：英文 UI + 中文实体名 + 列表空态/分页/搜索/批量选择等关键文案中文覆盖。
+  // Payload 3.93 在 initI18n 中把 config.i18n.translations[language] 与内置 en 语言包深度合并（deepMergeSimple），
+  // 仅覆盖所列键，不整体切换后台 UI 语言。键名核实来源（本地 3.93 源码，2026-12-29）：
+  // - @payloadcms/translations/dist/languages/en.js（general:* 键名与占位符）
+  // - @payloadcms/ui/dist/views/List/index.js、elements/NoListResults、elements/PageControls、elements/PerPage、
+  //   elements/ListControls、elements/SelectAll、views/List/ListSelection（实际使用的键）
+  i18n: {
+    translations: {
+      en: {
+        general: {
+          noResultsFound: '未找到结果',
+          noResultsDescription: '请调整筛选条件或搜索关键词后重试。',
+          noResults: '未找到{{label}}',
+          perPage: '每页 {{limit}} 条',
+          of: '共',
+          searchBy: '搜索 {{label}}',
+          columns: '列',
+          selectAll: '选择全部 {{count}} {{label}}',
+          selectAllRows: '选择全部行',
+          deselectAllRows: '取消选择全部行',
+          selectedCount: '已选 {{count}} 个{{label}}',
+        },
+      },
+    },
+  },
   // 导航分组顺序 = 集合数组首次出现顺序（@payloadcms/ui groupNavItems）：
   // 内容（文章/产品）→ 素材（媒体库）→ 配置（AI 供应商/图库供应商 + 站点设置全局）→ 系统（用户管理）
   collections: [Posts, Products, Media, AiProviders, StockProviders, Users],

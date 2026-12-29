@@ -18,6 +18,10 @@ export const Products: CollectionConfig = {
     useAsTitle: 'name',
     defaultColumns: ['name', 'slug', '_status', 'publishedAt', 'updatedAt'],
     description: '软件产品信息；产品页在构建时静态生成。',
+    components: {
+      // 列表状态筛选 tab（FEAT-003 T-005 / AC-004）
+      beforeList: ['/components/StatusTabs#StatusTabs'],
+    },
   },
   versions: {
     drafts: true,
@@ -239,6 +243,18 @@ export const Products: CollectionConfig = {
           ],
         },
       ],
+    },
+    {
+      // 复用 Payload drafts 自动生成的 _status 字段（sanitize 时按 name 深度合并，options 等沿用基线），
+      // 仅追加列表 Cell 徽标（StatusBadge）；不改字段校验/hooks/access。
+      name: '_status',
+      type: 'select',
+      options: [],
+      admin: {
+        components: {
+          Cell: '/components/StatusBadge#StatusBadge',
+        },
+      },
     },
   ],
 }
