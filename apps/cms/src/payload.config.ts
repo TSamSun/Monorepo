@@ -17,6 +17,7 @@ import { Users } from './collections/Users'
 import { aiFigureEndpoints } from './endpoints/ai-figure'
 import { aiMetadataEndpoints } from './endpoints/ai-metadata'
 import { aiProviderEndpoints } from './endpoints/ai-providers'
+import { dashboardStatsEndpoint } from './endpoints/dashboard-stats'
 import { importMarkdownEndpoint } from './endpoints/import-markdown'
 import { mediaToolsEndpoints } from './endpoints/media-tools'
 import { stockProviderEndpoints } from './endpoints/stock-providers'
@@ -84,7 +85,19 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
     components: {
-      // 侧边导航「概览」分组 + 仪表盘链接（当前 /admin 为默认首页，T-004 替换为自定义 Dashboard）
+      // 自定义首页 Dashboard（FEAT-003 T-004 / AC-003）：替换 Payload 默认首页。
+      // 注：Payload 3.93 DashboardView 会把 req 的 locale 对象（含 toString 方法，不可跨 RSC 序列化）
+      // 作为 clientProps 传给自定义视图；这里用 clientProps.locale = undefined 覆盖并在发送前剔除，
+      // 避免「Functions cannot be passed directly to Client Components」错误（客户端用 useConfig/i18n 即可）。
+      views: {
+        dashboard: {
+          Component: {
+            path: '/components/AdminDashboard#AdminDashboard',
+            clientProps: { locale: undefined },
+          },
+        },
+      },
+      // 侧边导航「概览」分组 + 仪表盘链接（/admin 由自定义 Dashboard 渲染）
       beforeNavLinks: ['/components/DashboardNav#DashboardNav'],
       // 品牌标识：登录页 Logo 与后台顶栏图标（纯 CSS，无外部图片）
       graphics: {
@@ -126,6 +139,7 @@ export default buildConfig({
     },
   },
   endpoints: [
+    dashboardStatsEndpoint,
     ...mediaToolsEndpoints,
     importMarkdownEndpoint,
     ...aiMetadataEndpoints,

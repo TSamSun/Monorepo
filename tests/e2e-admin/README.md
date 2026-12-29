@@ -28,6 +28,7 @@ pnpm test:admin
 | `tests/e2e-admin/login.spec.ts` | T-001 登录冒烟：未登录访问 `/admin` 重定向登录页；登录表单登录成功进入 `/admin`；`storageState` 复用；`/api/users/me` 会话校验 |
 | `tests/e2e-admin/tokens.spec.ts` | T-002 设计 token 与主题覆盖层（AC-001、AC-008 对比度基础）：FEAT token / Payload 变量覆盖（主色 `#0f766e`、正文 `#1a2623`、辅助文字 `#566863`、圆角 4/8/12px、CJK 字体栈）、登录页/首页/列表页/产品编辑页计算样式与对比度 ≥ 4.5:1、暗色模式冒烟 |
 | `tests/e2e-admin/navigation.spec.ts` | T-003 导航分组与品牌（AC-002）：侧边栏 5 分组标题与顺序（概览/内容/素材/配置/系统）、各分组实体中文名与归属（文章/产品、媒体库、AI 供应商/图库供应商/站点设置、用户管理）、「概览 → 仪表盘」链接与 `aria-current`、从首页经侧边导航到 7 个功能页点击次数 ≤2（视口 ≤1440 时展开菜单 1 击 + 导航项 1 击）、后台顶栏品牌图标（`graphics.Icon`）、登录页 AICOGLAB 品牌标识（`graphics.Logo`，纯 CSS 渐变方块，无 `<img>`） |
+| `tests/e2e-admin/dashboard.spec.ts` | T-004 Dashboard 统计端点与首页视图（AC-003、AC-002 快捷入口）：未登录 `GET /api/dashboard-stats` → 401 且 `no-store`；`/admin` 自定义 Dashboard 统计数与 REST 实际计数一致（`/api/posts?limit=0&draft=true` 等）；API 新建草稿后刷新首页总数/草稿数 +1、待处理草稿数同步、最近更新含新草稿；待处理深链落到已筛选列表（草稿 `where[_status][equals]=draft`、缺 alt 媒体列表、未配 Key 供应商页）；快捷入口 1 击直达新建/列表/设置页 + 从 Dashboard 经侧边导航到 7 个功能页 ≤2 击；加载骨架、mock 500 错误重试、mock 全 0 空态渲染不崩（用例数据前缀 `e2e-dash-`，`afterEach` 经 API 清理） |
 | `tests/e2e-admin/*.spec.ts`（后续任务） | 列表筛选、编辑保存/预览、媒体、供应商、双视口/对比度/键盘回归 |
 
 ### 测试账号（仅测试库）
@@ -69,6 +70,7 @@ pnpm test:admin
 - `workers: 1` 串行执行（共享同一 CMS/测试库）。
 - 文章新建/编辑页会自动进入沉浸写作（`body.immersive-writing-open`，底层后台表单被 `display: none` 隐藏，仅 `.immersive-overlay` 可见）；需要断言标准 Payload 编辑表单（`.doc-header` / `.field-description` / 发布按钮等）时，使用产品新建页 `/admin/collections/products/create`（见 `tokens.spec.ts`）。
 - 侧边导航在视口宽度 ≤1440px（`admin-desktop` 1440×900 与 `admin-laptop` 1280×800 都命中 Payload 的 `l: (max-width: 1440px)` 断点）时默认折叠且 `aside.nav` 带 `inert`：断言/点击导航项前需先等 `aside.nav` 出现 `nav--nav-hydrated`，未带 `nav--nav-open` 时点击 `.template-default__nav-toggler-wrapper button.nav-toggler` 展开（见 `navigation.spec.ts` 的 `openAdminHome`）。导航结构：分组容器 `#nav-group-<分组名>`（含 `.nav-group__label`），分组内链接 `.nav__link` / `.nav__link-label`；「概览」分组由 `components/DashboardNav.tsx`（`beforeNavLinks`）渲染，其余分组由 Payload `groupNavItems` 按 collections 数组顺序生成。
+- `/admin` 首页已由 T-004 替换为自定义 Dashboard（`components/AdminDashboard.tsx`，`admin.components.views.dashboard`）：根容器 `.dash-view`，加载骨架 `.dash-skeleton`，错误态 `.dash-error` + `.dash-retry`，统计卡 `.dash-stat[data-stat="posts|products|media|providers"]`，待处理 `.dash-todo [data-todo="drafts|media-alt|ai-keys"]`，快捷入口 `.dash-quick .quick-link[data-quick]`，最近更新 `.dash-recent .recent-item`。数据来自 `GET /api/dashboard-stats`（仅登录管理员，`Cache-Control: no-store`，真实计数，禁止静态占位）。Payload 3.93 `DashboardView` 会把含 `toString` 的 `locale` 对象作为 `clientProps` 传给自定义视图，`payload.config.ts` 中以 `clientProps: { locale: undefined }` 覆盖剔除以避免 RSC 序列化错误；客户端用 `useConfig`/`useAuth` 取配置与用户。
 
 ## CI
 
