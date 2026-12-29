@@ -1,0 +1,80 @@
+# 后台 E2E（`tests/e2e-admin/`）
+
+FEAT-003 第一期新增的后台管理界面 E2E 套件：**真实 Payload CMS + 嵌入式 PostgreSQL**，与前台套件（`tests/e2e/`，stub CMS + Astro dist）完全独立。
+
+## 快速开始
+
+```bash
+# 首次需安装 Playwright Chromium（仓库已有 @playwright/test 1.66.1）
+pnpm exec playwright install chromium
+
+# 运行后台 E2E（自动拉起嵌入式 PG + next dev，无需先 pnpm dev）
+pnpm test:admin
+```
+
+- 只运行登录冒烟：`pnpm exec playwright test --config tests/playwright.admin.config.ts login.spec.ts`
+- 只运行某个视口项目：追加 `--project admin-desktop` / `--project admin-laptop`
+- 查看 HTML 报告：`tests/.output/admin-html-report/index.html`（失败 trace 在 `tests/.output/admin-test-results/`）
+
+无需任何环境变量即可运行：harness 自行注入测试专用配置，不会读写根 `.env` 中的真实凭据（见「测试隔离」）。
+
+## 架构
+
+| 文件 | 作用 |
+|---|---|
+| `tests/playwright.admin.config.ts` | 独立 Playwright 配置：`testDir: tests/e2e-admin`、`baseURL: http://127.0.0.1:3100`、三项目（`admin-setup` / `admin-desktop` 1440×900 / `admin-laptop` 1280×800）、`webServer` 指向 harness |
+| `tests/helpers/serve-cms.mjs` | 真实 CMS harness：嵌入式 PostgreSQL（端口 **5433**，数据目录 `tests/.output/pgdata`，库 `site_admin_e2e`）+ `next dev -p 3100 -H 127.0.0.1`（cwd `apps/cms`，dev 模式 `push:true` 自动建 schema） |
+| `tests/e2e-admin/auth.setup.ts` | `admin-setup` 项目：种子测试管理员（`POST /api/users/first-register`，幂等）→ 真实 UI 登录 `/admin/login` → 保存 `storageState` 到 `tests/.output/admin-auth.json` |
+| `tests/e2e-admin/login.spec.ts` | T-001 登录冒烟：未登录访问 `/admin` 重定向登录页；登录表单登录成功进入 `/admin`；`storageState` 复用；`/api/users/me` 会话校验 |
+| `tests/e2e-admin/*.spec.ts`（后续任务） | 导航/Dashboard、列表筛选、编辑保存/预览、媒体、供应商、双视口/对比度/键盘回归 |
+
+### 测试账号（仅测试库）
+
+- 邮箱 `admin@e2e.local` / 密码 `E2eTest123456!`（可用 `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` 覆盖）。
+- 仅写入 `tests/.output/pgdata`（gitignored）中的测试库，不是真实凭据，不写入仓库其他位置。
+
+### A-1 验证结论（首个管理员 REST 路径）
+
+方案阶段待验证假设 A-1 已在本任务实测：
+
+- `POST /api/users/create-first-user` → **404 Route not found**（不是有效路径）。
+- 实际路径为 **`POST /api/users/first-register`**，请求体 `{ "email": "...", "password": "..." }`，成功返回 200（含 `user`/`token` 与 `Set-Cookie`）。`@payloadcms/next` 的 CreateFirstUser 表单 action 同样指向 `/api/users/first-register`，可作为旁证。
+- `auth.setup.ts` 采用先 `first-register`、失败（如重复运行用户已存在）再 `/api/users/login` 校验的幂等策略；无需回退 UI `/admin/create-first-user` 流程。
+
+## 端口、隔离与复用策略
+
+- 端口：CMS `3100`、嵌入式 PostgreSQL `5433`（避开 `pnpm dev` 的 `3000`/`4321`/`5432`）。
+- 数据目录：`tests/.output/pgdata` 持久化，首次需 initdb（约 5–10s），后续重启更快。**彻底重置测试库**：先确认无残留 harness/next/postgres 进程，再删除 `tests/.output/pgdata`。
+- 测试隔离（harness 注入子进程 env）：`DATABASE_URL` 指向测试库、`PAYLOAD_SECRET` 为测试专用固定值、`SITE_URL`/`CORS_ORIGINS`/`CMS_PUBLIC_URL`/`PUBLIC_CMS_URL` 为 `http://127.0.0.1:3100`；`COS_*` 置空强制本地磁盘媒体（`apps/cms/media/`，gitignored）；`AI_TEXT_PROVIDER=mock`，外部 AI/图库 Key 置空。
+- 复用策略：
+  - `reuseExistingServer: !process.env.CI`：本地若 3100 上已有上次运行的 harness 会复用（残留进程可能复用旧代码，改动 `apps/cms` 后建议先停掉残留 `serve-cms.mjs`）；**CI 下为 `false`**。
+  - harness 启动时若 5433 已有残留 PostgreSQL 在监听（上次被强杀遗留），复用该实例而不重新启动（退出时也不停止它）。
+- 启动耗时（Windows 参考）：harness 约 30–60s（PG 启动 + next dev 首次按需编译 `/api/*` 与 `/admin*`），`webServer.timeout` 设 240s；单次完整 `pnpm test:admin` 冷启动约 1.5–2 分钟。
+- 清理：Playwright 结束/中断时终止 harness；harness 收到 `SIGINT`/`SIGTERM` 或 CMS 子进程异常退出时终止 `next dev` 进程树并停止嵌入式 PG（Windows 用 `taskkill /T /F`，POSIX 用进程组 `SIGTERM`）。
+
+## 登录态（storageState）与视口项目
+
+1. `admin-setup` 先运行一次：`POST /api/users/first-register`（幂等）→ 浏览器 UI 登录 `/admin/login` → 保存 `tests/.output/admin-auth.json`。
+2. `admin-desktop`（1440×900）与 `admin-laptop`（1280×800）依赖 `admin-setup`，`use.storageState` 复用登录态。
+3. 需要未登录上下文的用例用 `test.use({ storageState: { cookies: [], origins: [] } })`（见 `login.spec.ts` 第一个 describe），不要直接访问 `/admin`（已登录会被重定向）。
+4. API 级断言可经 `request` fixture（与浏览器 context 共享 cookie，已带登录态）或 `POST /api/users/login` 取 `payload-token`（同 `scripts/regression-immersive-save.mjs`）。
+
+## 给后续任务的约定
+
+- 每个用例数据统一前缀 `e2e-<stamp>`（如 `e2e-${Date.now().toString(36)}`），`afterAll` 经 API `DELETE` 清理，避免污染持久化测试库。
+- 媒体上传使用 `tests/fixtures/` 下小尺寸栅格 PNG（符合 `validateRasterImage`）。
+- 用例必须依赖项目 `storageState`（默认已登录）；新增 setup 逻辑放 `auth.setup.ts`，不要在其他 spec 中重新种子管理员。
+- `workers: 1` 串行执行（共享同一 CMS/测试库）。
+
+## CI
+
+`.github/workflows/ci.yml` 的独立 job `admin-e2e`（与 `verify` 并行）：ubuntu-latest、pnpm 10.12.4、Node 22.23.4、`pnpm install --frozen-lockfile`、缓存/安装 Playwright Chromium（`--with-deps`）、`pnpm test:admin`，`timeout-minutes: 25`。
+
+- `@site/shared` 无需预构建（exports 直指 TS 源码，Next dev 直接转译）。
+- `embedded-postgres` 的 Linux 平台包（`@embedded-postgres/linux-x64`）由 optionalDependencies 提供；其 `postinstall` 符号链接脚本可能被 pnpm 构建脚本白名单跳过，harness 以 `autoRehydrateSymlinks: true` 在运行时自动重建符号链接，无需修改依赖或白名单；GitHub ubuntu runner 以非 root 用户运行，满足 PostgreSQL 不能以 root 运行的要求。
+
+## 常见问题
+
+- **3100/5433 被占用**：`netstat -ano | findstr :3100`（或 `:5433`）查 PID；残留的 `node tests/helpers/serve-cms.mjs` / `next dev` / `postgres` 结束掉后重跑。
+- **`apps/cms/next-env.d.ts` 被 `next dev` 改写**（`./.next/types` ↔ `./.next/dev/types`）：这是 Next dev 的自动生成行为，属开发期噪声；**不要提交该改动**，本地跑完 `pnpm test:admin` 后 `git restore -- apps/cms/next-env.d.ts` 即可。
+- **想复现 A-1 红测**：把 `auth.setup.ts` 的 `FIRST_REGISTER_PATH` 改回 `/api/users/create-first-user` 会看到 404 与注册失败（记录见 `docs/features/FEAT-003/05-delivery/T-001-report.md`）。

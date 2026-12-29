@@ -19,6 +19,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "playwright test --config tests/playwright.config.ts",
     "test:e2e": "playwright test --config tests/playwright.config.ts",
+    "test:admin": "playwright test --config tests/playwright.admin.config.ts",
     "test:regression:save": "node scripts/regression-immersive-save.mjs",
     "progress:generate": "node scripts/generate-progress.mjs",
     "progress:check": "node scripts/generate-progress.mjs --check",
