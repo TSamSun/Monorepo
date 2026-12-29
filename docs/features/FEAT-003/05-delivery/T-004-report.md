@@ -96,6 +96,7 @@ CI run `52490689953`（commit `f4592d0`）：`Typecheck & Build` success；`admi
 - 根因：Dashboard 加载骨架的占位面板此前使用了 `.card` 类（`card dash-panel dash-panel--skeleton`）；`tokens.spec` 先断言 `.card` 可见（此时为骨架），随后在 dashboard 数据就绪、骨架被 React 卸载的瞬间 `inspectElement` 对已脱离文档的旧节点调用 `getComputedStyle`，得到空字符串。属加载态过渡导致的偶发断言脆弱（本地全量跑未命中，CI 命中）。
 - 修复（commit `18dde97`）：骨架占位面板去掉 `.card` 类（改用 `.dash-panel dash-panel--skeleton` 并在 `custom.scss` 补背景/描边/圆角），使 `.card` 仅在就绪面板出现，`tokens.spec` 的 `.card` 断言会等待就绪卡片且后续无节点卸载；未修改/弱化既有 `tokens.spec.ts` 断言。
 - 修复后本地回归：`pnpm.cmd exec playwright test --config tests/playwright.admin.config.ts tokens.spec.ts dashboard.spec.ts` → **21 passed (9.8m)，EXIT=0**（双视口：tokens 4×2 + dashboard 6×2 + setup）；`pnpm.cmd typecheck` / `pnpm.cmd build` 重跑均 EXIT=0。
+- 修复后 CI（run `52494251839`，commit `af7c15e`）：`Typecheck & Build` 与 `Admin E2E (Playwright)` 均 **success**（见 §7）。
 
 实现期发现的其他运行时问题（非测试弱化）：
 
@@ -132,9 +133,13 @@ CI run `52490689953`（commit `f4592d0`）：`Typecheck & Build` success；`admi
 - CI run `52490689953`（commit `f4592d0`）：https://github.com/TSamSun/Monorepo/actions/runs/52490689953
   - job `Typecheck & Build`（verify）：**success** — https://github.com/TSamSun/Monorepo/actions/runs/52490689953/job/162387799516
   - job `Admin E2E (Playwright)`（admin-e2e）：**failure**（38 passed, 1 failed：`[admin-laptop] tokens.spec.ts:129`，修复见 §4.4）— https://github.com/TSamSun/Monorepo/actions/runs/52490689953/job/162387800231
-- 修复提交：`18dde97` `fix(FEAT-003): avoid detached .card match during dashboard loading [T-004]`（`AdminDashboard.tsx` 骨架去 `.card` + `custom.scss` 补骨架面板样式；已本地提交并本地回归通过）
-- **修复提交推送状态**：推送时 GitHub 连接失败（`Recv failure: Connection was reset` / `Failed to connect to github.com:443`，多次重试仍失败），**`18dde97` 尚在本地 main，未推送成功**；网络恢复后需执行 `git push origin main`，随后查看新 CI run 的 `verify` 与 `admin-e2e` 结果。
-- 报告提交：本报告以 `docs(FEAT-003): add T-004 delivery report [T-004]` 单独追加（docs-only）；与 `18dde97` 一并待推送（若推送成功后续 CI 以 GitHub Actions 页面为准）。
+- 修复提交：`18dde97` `fix(FEAT-003): avoid detached .card match during dashboard loading [T-004]`（`AdminDashboard.tsx` 骨架去 `.card` + `custom.scss` 补骨架面板样式；本地回归 21 passed）
+- 报告提交：`af7c15e` `docs(FEAT-003): add T-004 delivery report [T-004]`
+- 推送：修复 + 报告首次推送遇到 GitHub 网络错误（`Connection was reset` / `Failed to connect to github.com:443` / `Empty reply from server`），重试后成功：`f4592d0..af7c15e  main -> main`（`main...origin/main` 同步）。
+- **最终 CI run `52494251839`（commit `af7c15e`，含 `18dde97` 修复 + 报告）：success** — https://github.com/TSamSun/Monorepo/actions/runs/52494251839
+  - job `Typecheck & Build`（verify）：**success** — https://github.com/TSamSun/Monorepo/actions/runs/52494251839/job/162399830924
+  - job `Admin E2E (Playwright)`（admin-e2e）：**success** — https://github.com/TSamSun/Monorepo/actions/runs/52494251839/job/162399830440
+- 另：`Build & Deploy` workflow（run `52494251995`）随后触发，非本任务门禁。
 
 ## 8. 已知限制与后续建议
 
