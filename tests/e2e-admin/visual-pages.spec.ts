@@ -375,6 +375,8 @@ test.describe('AC-001 视觉统一：用户管理 / 媒体库 / 站点设置页'
     // 用户新建页：保存主按钮品牌色 + 字段标签/说明 token 色
     await page.goto('/admin/collections/users/create')
     await expect(page.locator('.doc-header')).toBeVisible({ timeout: 60_000 })
+    // 表单初始化完成前 Save 按钮处于 disabled（背景为 base-200），等待初始化完成再断言主按钮品牌色
+    await expect(page.locator('#action-save')).toBeEnabled({ timeout: 30_000 })
     await expectBrandPrimary(page, '#action-save', '用户新建页保存按钮')
     const userLabel = await inspect(page, '.field-label')
     expectColor(userLabel.color, TEXT_BODY, '用户新建页字段标签色')
