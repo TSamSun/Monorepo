@@ -175,7 +175,8 @@ export const AdminDashboard: React.FC = () => {
               </div>
             ))}
           </div>
-          <div className="card dash-panel dash-panel--skeleton">
+          {/* 骨架不使用 .card 类：避免加载态卡片在数据就绪时被卸载造成 tokens 等用例读到已脱离文档的元素 */}
+          <div className="dash-panel dash-panel--skeleton">
             <span className="dash-skel dash-skel--row" />
             <span className="dash-skel dash-skel--row" />
             <span className="dash-skel dash-skel--row" />

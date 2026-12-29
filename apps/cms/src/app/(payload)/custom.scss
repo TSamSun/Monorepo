@@ -3778,6 +3778,9 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
   display: grid;
   gap: var(--sp-3);
   padding: var(--sp-4) var(--sp-5);
+  background: var(--theme-elevation-50);
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--r-lg);
 }
 .dash-skel--row {
   width: 100%;
