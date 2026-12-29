@@ -13,7 +13,7 @@
 
 | 阶段 | 命令 | 负责代理 | 状态 | 确认人 / 日期 / 方式 | 主要产物 | 备注 |
 |---|---|---|---|---|---|---|
-| 0 需求受理 | `/intake` | lead | awaiting_user |  | `00-intake/intake-sheet.md`、`intake-sheet.json`、`answers.json` | 用户在确认单页面做题提交 |
+| 0 需求受理 | `/intake` | lead | awaiting_user |  | `00-intake/intake-sheet.md`（>4 题另有 `intake-sheet.json`、`answers.json`） | ≤4 题：输入框卡片确认；>4 题：确认单页面做题提交 |
 | 1 原型（按需） | `/proto` | prototype-designer | pending |  | `02-prototype/`、`prototypes/<ID>/` | 分析单判定无需原型时记 `waived` 并写原因 |
 | 2 开发方案 | `/design` | architect | pending |  | `03-design/plan.md`、`details.md` | 用户只确认核心：技术栈、功能改动、任务计划、风险 |
 | 3 开发与测试 | `/build` | fullstack-dev | pending | — | 代码/测试、`05-delivery/<T>-report.md`、main 提交与 CI | 无用户门禁；自查 + CI |
@@ -48,9 +48,9 @@
 
 | 时机 | 更新 |
 |---|---|
-| `/intake` 生成分析单与确认单页面 | 阶段 0 = `awaiting_user`；事件日志记录确认单地址 |
-| 用户在确认单页面提交并确认通过 | 阶段 0 = `approved`（确认人：用户、日期、方式：确认单页面提交）；按需设置阶段 1 = `pending` 或 `waived` |
-| 用户选择「需修正」/补充意见 | 阶段 0 保持 `awaiting_user`，更新分析单与确认单后重新提交 |
+| `/intake` 生成分析单与确认题目 | 阶段 0 = `awaiting_user`；≤4 题用 `question` 输入框卡片，>4 题写 `intake-sheet.json` 并在事件日志记录确认单地址 |
+| 用户确认通过（卡片选择 / 页面提交 / 对话确认） | 阶段 0 = `approved`（确认人：用户、日期、方式：输入框卡片确认 / 确认单页面提交 / 对话确认）；按需设置阶段 1 = `pending` 或 `waived` |
+| 用户选择「需修正」/补充意见 | 阶段 0 保持 `awaiting_user`，更新分析单与确认题目后重新确认 |
 | `/proto` 完成 | 阶段 1 = `awaiting_user` |
 | 用户确认原型 | 阶段 1 = `approved`（日期、确认人、方式）；无需原型时直接记 `waived` 并写原因 |
 | `/design` 完成 | 阶段 2 = `awaiting_user`，任务表同步 `plan.md` 任务（状态 `todo`） |
@@ -107,17 +107,18 @@
 
 - Q-001：<问题、为何重要、是否阻塞>
 
-## 用户确认结果（用户提交确认单后由 lead 填写）
+## 用户确认结果（用户确认后由 lead 填写）
 
-- 提交时间：<answers.json 的 submittedAt>
+- 确认方式：输入框卡片确认 / 确认单页面提交 / 对话确认
+- 提交时间：<answers.json 的 submittedAt 或对话/卡片确认时间>
 - Q-001：<用户选择 / 其他输入>
 - 补充说明：<用户 extra 内容>
 - 结论：通过 / 需修正（及修正内容）
 ```
 
-## 确认单 JSON（`00-intake/intake-sheet.json`）与本地服务
+## 确认单 JSON（`00-intake/intake-sheet.json`）与本地服务（仅当确认题 > 4 题时使用；≤ 4 题直接用 `question` 输入框卡片）
 
-- 服务脚本：`.opencode/tools/confirm-sheet.mjs`（零依赖、仅监听 `127.0.0.1`）。
+- 服务脚本：`.opencode/tools/confirm-sheet.mjs`（零依赖、仅监听 `127.0.0.1`；页面含选项说明/推荐标记/进度条/本地草稿/清空草稿/Ctrl+Enter 提交）。
 - 启动：`node .opencode/tools/confirm-sheet.mjs docs/features/<FEAT-ID>/00-intake/intake-sheet.json --port 4322`（后台运行；端口占用会自动尝试下一个并打印实际地址；用户提交后自动退出）。
 - 答案输出：同目录 `answers.json`（结构化）与 `answers.md`（可读摘要）。
 - 详细 schema 与出题规则见技能 `intake-analysis`。

@@ -15,7 +15,7 @@ agent: lead
    - 回归测试点（要新增/修改哪些测试、需跑哪些命令）；
    - 验收标准（`AC-xxx`，接续功能已有编号；新工作区从 AC-001 起）；
    - 修复任务（`T-xxx`，接续编号；每张含标题、范围、覆盖 AC、依赖、DoD、验证方式）；阶段豁免说明（跳过原型；需求分析如已有本地 CR 则不需要单独原型确认）。
-3. 更新 `STATUS.md`：任务表追加修复任务行（状态 `todo`，备注 `CR-xxx`），追加事件日志（若为新建工作区则按 status-template 创建并写明阶段 0/确认项）。向用户展示分析结论与修复方案，**停下等待用户确认修复方案**（对话中明确回复即可；需要时可生成确认单 JSON 并用 `node .opencode/tools/confirm-sheet.mjs` 让用户做题确认）。
+3. 更新 `STATUS.md`：任务表追加修复任务行（状态 `todo`，备注 `CR-xxx`），追加事件日志（若为新建工作区则按 status-template 创建并写明阶段 0/确认项）。向用户展示分析结论与修复方案，**停下等待用户确认修复方案**：需要确认的题目 ≤ 4 题时直接用 `question` 工具在输入框弹出选择卡片（如「同意该修复方案 / 需调整 / 其他」）；> 4 题时生成确认单 JSON 并用 `node .opencode/tools/confirm-sheet.mjs` 让用户在页面确认；也可由用户在对话中明确回复。
 4. 用户确认后：在 CR 与 `STATUS.md` 记录「修复方案确认 = `approved`」（日期、确认人、确认方式；用户补充意见写入 CR），当前阶段「3 开发与测试（bug 修复）」，建议命令 `/build <FEAT-ID> <T-xxx>`；追加事件日志。到此停下，不要自动启动 `fullstack-dev`（除非用户在同一消息中明确要求继续）。
 5. 修复由 `fullstack-dev` 通过 `/build` 完成（先写/补回归测试再修复、自查 `pnpm test` / `pnpm typecheck` / `pnpm build`、commit、`git push origin main`、回填 CI 状态）。之后引导用户验证：
    - 用户回复「验证通过」：在 `STATUS.md` 记录用户验证 = `approved`（日期、原话要点）并收尾（同 `/accept` 第 5 步：收尾记录、progress 看板、收尾文档提交）；
