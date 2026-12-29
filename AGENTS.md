@@ -17,7 +17,7 @@
 | 阶段 | 命令 | 负责代理 | 主要产出（`docs/features/<ID>/`） | 用户确认 |
 |---|---|---|---|---|
 | 0 需求受理 | `/intake` | lead | `00-intake/intake-sheet.md`、`intake-sheet.json`、`answers.json`、`STATUS.md` | 用户在确认单页面做题提交（需求确认） |
-| 1 原型（按需） | `/proto` | prototype-designer | `02-prototype/`（UI：HTML 原型 + 交互说明；非 UI：接口契约 + 时序图） | 用户确认原型（非 UI 可轻量确认） |
+| 1 原型（按需） | `/proto` | prototype-designer | `02-prototype/`（UI：HTML 原型 + 交互说明，须用 `unslop-anything` 技能自检降低 AI 生成感；非 UI：接口契约 + 时序图） | 用户确认原型（非 UI 可轻量确认） |
 | 2 开发方案 | `/design` | architect | `03-design/plan.md`（核心：技术栈、功能改动影响、任务拆分、风险）、`details.md`（接口/数据模型等细节留档） | 用户只确认核心：技术栈、功能改动、任务计划 |
 | 3 开发与测试 | `/build` | fullstack-dev | 代码/测试、`05-delivery/<T>-report.md`、`main` 提交与推送、CI 结果 | **不需要用户确认**（commit + push 自动） |
 | 4 用户验收与收尾 | `/accept` | lead（用户执行验收） | `06-acceptance/`、STATUS 收尾、`progress/` 更新 | 用户运行验收并回复通过/不通过 |
@@ -62,7 +62,7 @@ docs/features/<FEAT-ID>/
 | 代理 | 模式 | 模型（可改） | 职责 | 可写范围（权限层面） | 禁止 |
 |---|---|---|---|---|---|
 | `lead` | primary | qwen4-max | 产品/编排：需求受理、需求分析单与确认单、编排原型/方案/开发、门禁记录、验收与收尾、进度看板 | `docs/features/**`、`PROGRESS.md`、`progress/**`，只读 git 命令、`pnpm progress:generate/check`、`node .opencode/tools/confirm-sheet.mjs *` | 代替专家写原型/方案/代码；自动推进确认门禁 |
-| `prototype-designer` | subagent | qwen3.8-flash | 原型设计：UI 交互原型，或非 UI 的接口契约/时序图 | `docs/features/**/02-prototype/**`、`prototypes/**` | shell、改生产代码、改分析单/方案 |
+| `prototype-designer` | subagent | qwen3.8-flash | 原型设计：UI 交互原型（须用 `unslop-anything` 技能降低 AI 生成感并跑检测器自检），或非 UI 的接口契约/时序图 | `docs/features/**/02-prototype/**`、`prototypes/**`；shell 仅可运行 unslop 检测器 | 改生产代码、改分析单/方案 |
 | `architect` | subagent | qwen4-max | 开发方案：技术选型、模块改动影响、任务拆分、风险 | `docs/features/**/03-design/**` | shell、写实现代码、改已确认的分析单/原型 |
 | `fullstack-dev` | subagent | deepseek-v4.1-flash-1214 | 全栈开发+QA+交付：先测试后实现、自查、commit、自动 push、CI 回填 | 代码与测试、`docs/features/**/05-delivery/*.md`、`.env.example`；shell 可 `git add/commit`、`git push origin main`、`gh run` 查询 | 改 `.opencode`、`.github`、`AGENTS.md`、`opencode.jsonc`、分析/方案/原型文档；force push、切分支、建 PR |
 | `reviewer` | all | qwen4-max | 可选：只读完整 diff 审查，输出 Markdown 审查报告 | 无（只读） | 编辑任何文件、commit/push |
@@ -74,7 +74,7 @@ docs/features/<FEAT-ID>/
 - **启动子代理的提示必须自包含**：功能 ID、阶段/任务、必读文件路径、要加载的 skill、产出路径、约束、汇报格式。不要只写「按之前说的做」。
 - **调用子代理后先验收产物**：检查目标文件是否存在、是否满足当前 skill 的 DoD，再向用户汇报；缺失或失败不得进入下一阶段。
 - **汇报要短**：只给结论、修改文件、测试命令与结果、风险/待确认项；不要把大段日志贴回主会话。
-- **技能加载**：使用 `skill` 工具按 ID 加载；ID 为 `.opencode/skills/` 下的目录名，例如 `intake-analysis`、`prototype-design`、`tech-design`、`tdd-implementation`、`user-acceptance`、`delivery-workflow`、`verification-and-review`。
+- **技能加载**：使用 `skill` 工具按 ID 加载；ID 为 `.opencode/skills/` 下的目录名，例如 `intake-analysis`、`prototype-design`、`unslop-anything`、`tech-design`、`tdd-implementation`、`user-acceptance`、`delivery-workflow`、`verification-and-review`。其中所有 UI 原型设计必须加载 `unslop-anything` 技能，按其规则减少 AI 生成感并运行检测器自检。
 - **状态更新**：`lead` 在阶段完成、用户确认/拒绝、任务状态变化、验收签收、收尾时更新 `STATUS.md`。
 
 ## 6. 代码与测试约定

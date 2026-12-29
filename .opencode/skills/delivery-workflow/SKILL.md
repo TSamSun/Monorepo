@@ -55,7 +55,7 @@ description: 交付总控方法论：需求受理→原型（按需）→开发�
 | 阶段 | 必须存在的文件（在 `docs/features/<ID>/` 下） | 快速校验点 |
 |---|---|---|
 | 0 需求受理 | `00-intake/intake-sheet.md`、`STATUS.md`；> 4 题时另有 `intake-sheet.json`、`answers.json` | 分析单含需求复述/现状/影响面/根因/验收标准/是否需要原型/待确认问题；≤ 4 题用 `question` 卡片确认并记录结论；> 4 题确认单为选择题且允许「其他」，用户提交结果已记录 |
-| 1 原型（按需） | UI：`prototypes/<ID>/index.html` + `02-prototype/flow.md`、`interaction-spec.md`、`design-notes.md`；非 UI：`02-prototype/interface.md`、`design-notes.md` | 覆盖全部 P0 AC；是否如实记录未做浏览器验证 |
+| 1 原型（按需） | UI：`prototypes/<ID>/index.html` + `02-prototype/flow.md`、`interaction-spec.md`、`design-notes.md`；非 UI：`02-prototype/interface.md`、`design-notes.md` | 覆盖全部 P0 AC；UI 原型已通过 `unslop-anything` 自检（`design-notes.md` 含「unslop 自检」检测器命令与 findings 处理摘要，记录在 `02-prototype/unslop/`）；是否如实记录未做浏览器验证 |
 | 2 开发方案 | `03-design/plan.md`、`details.md` | `plan.md` 含技术栈/选型、功能改动影响、任务拆分（ID/范围/AC/依赖/DoD/规模）、开发计划、风险；`AC → 任务` 覆盖全部 P0 AC；`details.md` 含接口/数据模型/测试策略（或不适用） |
 | 3 开发与测试 | 代码/测试 + `05-delivery/<T>-report.md` | 报告含测试红→绿证据、自查命令与结果（`pnpm test`/`pnpm typecheck`/`pnpm build`）、提交哈希、推送状态、CI 状态；无越界受保护文件改动 |
 | 4 用户验收与收尾 | `06-acceptance/uat-checklist.md`、`signoff.md`、STATUS 收尾记录 | 每条 P0 AC 被清单覆盖；`signoff.md` 未预填通过；用户明确回复通过后才记录 approved 并收尾 |
