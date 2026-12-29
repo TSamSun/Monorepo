@@ -726,13 +726,9 @@ img, svg { max-width: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .ticker-track { display: block; width: 100%; animation: none; }
-  .ticker-group[aria-hidden="true"] { display: none; }
-  .ticker-group { display: flex; flex-wrap: wrap; justify-content: center; white-space: normal; padding: 0 var(--gutter); gap: 6px 0; }
-  .ticker-entry { flex-wrap: wrap; }
-  .ticker-item { flex-wrap: wrap; }
-  .ticker-source { white-space: nowrap; }
+  /* 通配降速排除 .ticker-track：首页国学名句 ticker 在减少动态效果下仍保持横向滚动（FEAT-002 / CR-001 方案 A） */
+  *:not(.ticker-track), *:not(.ticker-track)::before, *:not(.ticker-track)::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .ticker-track { animation: ticker var(--ticker-duration, 84s) linear infinite; }
 }
 
 /* ============================================================
