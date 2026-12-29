@@ -40,7 +40,7 @@ export const Media: CollectionConfig = {
     plural: '媒体库',
   },
   admin: {
-    group: '内容',
+    group: '素材',
     useAsTitle: 'filename',
     defaultColumns: ['filename', 'alt', 'source', 'credit', 'width', 'height', 'updatedAt'],
     description:

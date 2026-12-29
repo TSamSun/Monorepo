@@ -83,8 +83,19 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    components: {
+      // 侧边导航「概览」分组 + 仪表盘链接（当前 /admin 为默认首页，T-004 替换为自定义 Dashboard）
+      beforeNavLinks: ['/components/DashboardNav#DashboardNav'],
+      // 品牌标识：登录页 Logo 与后台顶栏图标（纯 CSS，无外部图片）
+      graphics: {
+        Logo: '/components/BrandLogo#BrandLogo',
+        Icon: '/components/BrandLogo#BrandIcon',
+      },
+    },
   },
-  collections: [Posts, Products, Media, Users, AiProviders, StockProviders],
+  // 导航分组顺序 = 集合数组首次出现顺序（@payloadcms/ui groupNavItems）：
+  // 内容（文章/产品）→ 素材（媒体库）→ 配置（AI 供应商/图库供应商 + 站点设置全局）→ 系统（用户管理）
+  collections: [Posts, Products, Media, AiProviders, StockProviders, Users],
   globals: [SiteSettings],
   onInit: async (payload) => {
     await ensureAiProvidersFromEnv(payload)

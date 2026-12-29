@@ -101,7 +101,7 @@ export const StockProviders: CollectionConfig = {
   disableBulkEdit: true,
   disableBulkDelete: true,
   admin: {
-    group: '设置',
+    group: '配置',
     components: {
       views: {
         list: {

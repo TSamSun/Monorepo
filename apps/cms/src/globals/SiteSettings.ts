@@ -9,7 +9,7 @@ export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
   label: '站点设置',
   admin: {
-    group: '设置',
+    group: '配置',
     description: '管理全站展示的社交渠道、二维码与关注入口。',
   },
   access: {

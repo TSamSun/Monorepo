@@ -191,6 +191,62 @@
   color: var(--brand-800);
 }
 
+/* 导航「概览」分组（beforeNavLinks 注入，与原生 nav-group 观感一致，AC-002） */
+.dashboard-nav__label {
+  margin-bottom: 5px;
+  color: var(--theme-elevation-500);
+}
+.dashboard-nav__link .nav__link-indicator {
+  background: var(--brand-700);
+}
+
+/* 品牌标识（BrandLogo 登录页 / BrandIcon 顶栏，照首版原型 .brand__mark，AC-002） */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.brand__mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
+  background: linear-gradient(135deg, var(--brand-600), var(--brand-800));
+  color: var(--surface);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  line-height: 1;
+}
+.brand__text {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.brand__name {
+  color: var(--gray-900);
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+.brand__sub {
+  color: var(--gray-600);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+/* 顶栏 StepNav 首页图标位为 18×18 */
+.step-nav__home .brand__mark,
+.brand__mark--icon {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--r-sm);
+  font-size: 9px;
+  letter-spacing: 0;
+}
+
 /* 媒体选择抽屉（Markdown / Lexical 共用） */
 .media-picker-overlay {
   position: fixed;

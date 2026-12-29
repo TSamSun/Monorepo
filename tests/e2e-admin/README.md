@@ -27,7 +27,8 @@ pnpm test:admin
 | `tests/e2e-admin/auth.setup.ts` | `admin-setup` 项目：种子测试管理员（`POST /api/users/first-register`，幂等）→ 真实 UI 登录 `/admin/login` → 保存 `storageState` 到 `tests/.output/admin-auth.json` |
 | `tests/e2e-admin/login.spec.ts` | T-001 登录冒烟：未登录访问 `/admin` 重定向登录页；登录表单登录成功进入 `/admin`；`storageState` 复用；`/api/users/me` 会话校验 |
 | `tests/e2e-admin/tokens.spec.ts` | T-002 设计 token 与主题覆盖层（AC-001、AC-008 对比度基础）：FEAT token / Payload 变量覆盖（主色 `#0f766e`、正文 `#1a2623`、辅助文字 `#566863`、圆角 4/8/12px、CJK 字体栈）、登录页/首页/列表页/产品编辑页计算样式与对比度 ≥ 4.5:1、暗色模式冒烟 |
-| `tests/e2e-admin/*.spec.ts`（后续任务） | 导航/Dashboard、列表筛选、编辑保存/预览、媒体、供应商、双视口/对比度/键盘回归 |
+| `tests/e2e-admin/navigation.spec.ts` | T-003 导航分组与品牌（AC-002）：侧边栏 5 分组标题与顺序（概览/内容/素材/配置/系统）、各分组实体中文名与归属（文章/产品、媒体库、AI 供应商/图库供应商/站点设置、用户管理）、「概览 → 仪表盘」链接与 `aria-current`、从首页经侧边导航到 7 个功能页点击次数 ≤2（视口 ≤1440 时展开菜单 1 击 + 导航项 1 击）、后台顶栏品牌图标（`graphics.Icon`）、登录页 AICOGLAB 品牌标识（`graphics.Logo`，纯 CSS 渐变方块，无 `<img>`） |
+| `tests/e2e-admin/*.spec.ts`（后续任务） | 列表筛选、编辑保存/预览、媒体、供应商、双视口/对比度/键盘回归 |
 
 ### 测试账号（仅测试库）
 
@@ -67,6 +68,7 @@ pnpm test:admin
 - 用例必须依赖项目 `storageState`（默认已登录）；新增 setup 逻辑放 `auth.setup.ts`，不要在其他 spec 中重新种子管理员。
 - `workers: 1` 串行执行（共享同一 CMS/测试库）。
 - 文章新建/编辑页会自动进入沉浸写作（`body.immersive-writing-open`，底层后台表单被 `display: none` 隐藏，仅 `.immersive-overlay` 可见）；需要断言标准 Payload 编辑表单（`.doc-header` / `.field-description` / 发布按钮等）时，使用产品新建页 `/admin/collections/products/create`（见 `tokens.spec.ts`）。
+- 侧边导航在视口宽度 ≤1440px（`admin-desktop` 1440×900 与 `admin-laptop` 1280×800 都命中 Payload 的 `l: (max-width: 1440px)` 断点）时默认折叠且 `aside.nav` 带 `inert`：断言/点击导航项前需先等 `aside.nav` 出现 `nav--nav-hydrated`，未带 `nav--nav-open` 时点击 `.template-default__nav-toggler-wrapper button.nav-toggler` 展开（见 `navigation.spec.ts` 的 `openAdminHome`）。导航结构：分组容器 `#nav-group-<分组名>`（含 `.nav-group__label`），分组内链接 `.nav__link` / `.nav__link-label`；「概览」分组由 `components/DashboardNav.tsx`（`beforeNavLinks`）渲染，其余分组由 Payload `groupNavItems` 按 collections 数组顺序生成。
 
 ## CI
 
