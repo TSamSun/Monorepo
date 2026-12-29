@@ -1,15 +1,17 @@
 ---
-description: 阶段 6 用户验收准备（uat-coordinator）并等待用户执行与签收（G6）
-agent: delivery-lead
+description: 阶段 4 用户验收与收尾：lead 准备验收清单与运行方式，用户自己执行验收；通过后 lead 收尾
+agent: lead
 ---
 
-为功能准备用户验收（UAT）：$ARGUMENTS
+准备并记录用户验收与收尾：$ARGUMENTS
 
-1. 解析 `FEAT-ID`（若用户随命令说明了验收范围或特殊要求，一并传给子代理）。缺少 FEAT-ID 时用 `question` 询问。
-2. 读取 `docs/features/<FEAT-ID>/STATUS.md` 与 `04-plan/tasks.md`（轻量通道为 `07-changes/CR-xxx.md` 的任务卡与轻量 AC）、`05-delivery/`：确认 G4 已通过（轻量通道为档位已确认）、各任务 QA 结论、main 推送与 CI 状态。轻量通道 L0 可省 `/accept`（push 后由用户按 CR 的 AC 目检并回复确认，在 `STATUS.md` 记录阶段 6 = `approved`）；L1 走精简版 UAT，以轻量 AC 为覆盖清单。如果仍有任务未验证、QA 为 FAIL、交付被阻塞、G5 未确认或 CI 未通过，不要假装完成：用 `question` 列出实际缺口，询问用户是以当前状态先准备验收（并说明这些缺口会进入验收前置条件/已知问题），还是先回去修复/确认交付。用户决定后把原话摘要写入 `STATUS.md` 事件日志。若用户在本条消息中已明确说明可继续，按其指示执行。
-3. 加载技能 `delivery-workflow`，用 `subagent` 启动 `uat-coordinator`。提示必须自包含：功能 ID、阶段 6、档位、必读文件（完整流程：`AGENTS.md`、`00-brief.md`、`STATUS.md`、`01-requirements/` 全部、`02-prototype/` 全部与原型 HTML、`03-design/architecture.md`、`04-plan/tasks.md`、`05-delivery/*-qa.md` 与 `*-delivery.md`、`README.md`、项目配置；轻量通道：`AGENTS.md`、`00-brief.md`、`STATUS.md`、`07-changes/CR-xxx.md`（轻量 AC 与任务卡）、`05-delivery/*-qa.md` 与 `*-delivery.md`、`README.md`、项目配置，缺失的 `01-requirements/`–`04-plan/` 不要求），要求加载技能 `user-acceptance`，产出 `docs/features/<FEAT-ID>/06-acceptance/` 下 `uat-plan.md`、`uat-checklist.md`、`demo-script.md`、`signoff.md`，约束（只写 `06-acceptance/`；不改代码、配置、需求/设计/计划、`STATUS.md`；不预填通过、不代替用户签收；不直接向用户提问；运行方式只写可确认的命令，否则标「待用户确认」），以及汇报格式。
-4. 子代理返回后校验四个文件存在且非空，抽查：P0 AC 是否全部有 `UAT-xxx` 对应、清单的「实际结果/结论」与 `signoff.md` 结论是否留空、是否列出已知缺陷与阻塞项、运行方式是否注明前置条件。不合格时如实报告并按需重新启动子代理补齐。
-5. 更新 `STATUS.md`：阶段 6 状态改为 `awaiting_user`，当前阶段改为「6 用户验收：待用户执行并签收 G6」，备注 UAT 入口文件与已知阻塞/缺陷，追加事件日志。若用户在本次消息中已明确给出验收结论（如「验收通过」），按第 6 步记录。
-6. 按「汇报模板」向用户简报：产出文件与验收入口（先读 `uat-plan.md`，按 `demo-script.md` 与 `uat-checklist.md` 执行，最后填 `signoff.md`）、P0 AC 覆盖与缺口、前置条件与已知风险、G6 准备自检。**不得替用户签收**：到此停下，等待用户执行并给出结论。
-   - 用户明确表示「验收通过」后：在 `STATUS.md` 阶段 6 写 `approved`、日期、确认人（用户），记录用户原话要点，追加事件日志；如用户明确要求，按其原话代录到 `signoff.md`（注明由 delivery-lead 按用户指示记录），否则提醒用户在 `signoff.md` 签字确认。
-   - 用户表示「验收不通过」或提出缺陷：在 `STATUS.md` 记录 `changes_requested` 与用户原话要点，建议执行 `/change <FEAT-ID> <变更或缺陷描述>`。
+1. 解析 `FEAT-ID`。缺少时用 `question` 询问。
+2. 读取 `docs/features/<FEAT-ID>/STATUS.md`、`00-intake/intake-sheet.md`（验收标准 `AC-xxx`）、`03-design/plan.md`、`05-delivery/*-report.md`、`07-changes/CR-xxx.md`（如有）：确认任务均已提交/推送、CI 状态已记录。若仍有任务未完成、失败或推送阻塞，如实指出并用 `question` 询问用户是否仍以当前状态验收（记录用户原话），不要假装完成。
+3. 加载技能 `delivery-workflow` 与 `user-acceptance`，直接撰写 `docs/features/<FEAT-ID>/06-acceptance/`：
+   - `uat-checklist.md`：逐条 `AC-xxx` 对应的验收项（`UAT-xxx`），含前置条件、操作步骤、预期结果（来自分析单/原型，不篡改）、实际结果（留空）、结论（留空：通过/不通过/阻塞）、备注（留空）；另加回归/探索性检查建议；
+   - `signoff.md`：签收单（功能 ID、验收日期、环境/提交版本、通过/有条件通过/不通过三选一留空、未关闭缺陷、备注、验收人留空）。不得预填通过。
+4. 更新 `STATUS.md`：阶段 4 = `awaiting_user`，当前阶段「4 用户验收：待用户执行」，备注验收入口与已知问题，追加事件日志。按「汇报模板」向用户简报：验收清单入口、运行方式（只写能从仓库确认的命令，如 `pnpm dev`/`pnpm build`，否则标「待用户确认」）、已知风险/缺陷。**到此停下等待用户自己执行验收并回复通过/不通过**，不得替用户签收。
+5. 用户回复「验收通过」后：
+   - 在 `STATUS.md` 记录阶段 4 = `approved`（日期、确认人：用户、用户原话要点）；若用户明确要求，按其原话代录到 `signoff.md`（注明由 lead 按用户指示记录），否则提醒用户在 `signoff.md` 签字确认。
+   - 收尾：在 `STATUS.md` 追加「收尾记录」（验收结论、交付摘要、遗留事项/后续建议）；按 `progress/README.md` 更新 `progress/progress-data.json` 并运行 `pnpm progress:generate` 与 `pnpm progress:check`（涉及项目看板时）；随后启动 `fullstack-dev` 做纯文档收尾提交（仅暂存本次文档改动，`git add` → `git commit` → `git push origin main`，不改代码与测试）。
+6. 用户表示「验收不通过」或提出缺陷：在 `STATUS.md` 记录阶段 4 = `changes_requested` 与用户原话要点，建议执行 `/bug <FEAT-ID> <缺陷描述>`（轻量分析 → 修复方案确认 → 修复与回归 → 用户再验证）。

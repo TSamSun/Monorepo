@@ -5,7 +5,7 @@
   // alibaba-token-plan-cn；先在 TUI 执行 /connect 选择 Alibaba Token Plan (China)，
   // 或在启动 OpenCode 前设置环境变量 ALIBABA_TOKEN_PLAN_API_KEY。
   "model": "alibaba-token-plan-cn/qwen4-max",
-  "default_agent": "delivery-lead",
+  "default_agent": "lead",
 
   // 全局安全底线（最后匹配的规则生效）。
   // 注意：agent 级规则会追加在全局规则之后；本仓库的 agent 没有使用宽泛的 shell allow，
