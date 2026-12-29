@@ -182,7 +182,7 @@ export interface Post {
    */
   tags?: string[] | null;
   /**
-   * 首次发布时自动填充，可手动调整
+   * 首次发布自动填充，可手动调整
    */
   publishedAt?: string | null;
   seo?: {
@@ -271,6 +271,9 @@ export interface Product {
    * 可选。留空默认显示「下载」。
    */
   downloadLabel?: string | null;
+  /**
+   * 首次发布自动填充，可手动调整
+   */
   publishedAt?: string | null;
   seo?: {
     metaTitle?: string | null;

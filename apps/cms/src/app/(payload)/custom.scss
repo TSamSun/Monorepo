@@ -3953,3 +3953,57 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
   border-color: var(--neutral-border);
   color: var(--neutral);
 }
+
+/* ---------- 编辑页 tabs / 校验错误 / 操作区微调（FEAT-003 T-006：AC-005） ---------- */
+/* 仅 token 化原生组件外观；不改校验逻辑，不覆盖 .card 与 .doc-controls 主按钮规则。 */
+.tabs-field__tabs {
+  border-bottom-color: var(--gray-200);
+}
+.tabs-field__tab-button {
+  color: var(--gray-600);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  opacity: 1;
+}
+.tabs-field__tab-button:hover {
+  color: var(--gray-800);
+  opacity: 1;
+}
+.tabs-field__tab-button:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.tabs-field__tab-button--active {
+  color: var(--brand-700);
+  opacity: 1 !important;
+}
+.tabs-field__tab-button--active::after {
+  background: var(--brand-700);
+  opacity: 1 !important;
+}
+.tabs-field__tab-button--has-error {
+  color: var(--danger);
+}
+.tabs-field__tab-button--has-error::after {
+  background: var(--danger);
+}
+.error-pill {
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.field-error.tooltip {
+  border: 1px solid var(--danger-border);
+  border-radius: var(--r-sm);
+  background-color: var(--danger-bg);
+  color: var(--danger);
+}
+.field-error.tooltip::after {
+  border-top-color: var(--danger-bg);
+  border-bottom-color: var(--danger-bg);
+}
+.doc-controls__controls {
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}

@@ -206,6 +206,12 @@ export const Posts: CollectionConfig = {
                 description: '输入后按回车添加标签',
               },
             },
+          ],
+        },
+        {
+          // FEAT-003 T-006（AC-005）：发布相关字段独立分区（纯 admin UI 重组，无 DB 迁移）
+          label: '发布',
+          fields: [
             {
               name: 'publishedAt',
               label: '发布时间',
@@ -214,7 +220,7 @@ export const Posts: CollectionConfig = {
                 date: {
                   pickerAppearance: 'dayAndTime',
                 },
-                description: '首次发布时自动填充，可手动调整',
+                description: '首次发布自动填充，可手动调整',
               },
             },
           ],
