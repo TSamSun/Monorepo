@@ -82,6 +82,7 @@ docs/features/<FEAT-ID>/
 - 技术栈：pnpm 10.12.4 workspace（`apps/web`、`apps/cms`、`packages/shared`），TypeScript 5.7.3，Node.js 22.23.4（`.nvmrc`）；`apps/web` 为 Astro 7.5.2 + React 19 + Tailwind CSS 4；`apps/cms` 为 Payload 3.93 + Next 16.3.3 + PostgreSQL；本地用 `pnpm dev`（`scripts/dev.mjs` 启动嵌入式 PostgreSQL）；部署为 Nginx + Docker Compose（`deploy/`）；CI 为 `.github/workflows/ci.yml`（`pnpm typecheck`、`pnpm build`、compose 配置校验）。
 - 测试：Playwright E2E 位于仓库根 `tests/`，命令 `pnpm test`（`tests/playwright.config.ts`）；类型检查 `pnpm typecheck`；构建 `pnpm build`。每个 P0 验收标准必须有自动化测试或明确的人工验证步骤；先写失败测试再实现（TDD），除非任务说明记录合理例外。
 - 提交：Conventional Commits，格式 `<type>(<FEAT-ID>): <summary> [<T-ID>]`；由 `fullstack-dev` 在 `main` 上自动 commit 并 `git push origin main`（用户已授权自动提交推送）；禁止 force push、禁止创建任务分支/PR、禁止 `gh pr merge`/`gh release`。
+- 测试执行与等待纪律：E2E 只跑受影响的 spec/项目（2 核环境 workers ≤2，需要全量回归时只跑一次，复用 dev server）；禁止长时间空等（`Wait-Process -Timeout 570`、`while` 截止时间循环等）和本地循环轮询 CI（push 后只查一次 run 状态并记录链接，仍在进行中即记录链接结束）；依赖源使用项目 `.npmrc` 的 npmmirror 镜像。
 - `fullstack-dev` 自查：目标测试、相关回归测试、`pnpm typecheck`、`pnpm build` 必须真实运行并写入报告；push 后查看一次 `gh run list --branch main --limit 3` 记录 CI 状态，不长时间阻塞等待。
 - 本机环境（Windows）：OpenCode V2 与 GitHub CLI（`gh`）已安装，登录状态以本机 `gh auth status` 为准；Node.js 22.23.4 与 pnpm 10.12.4（`corepack enable`）；仓库 `TSamSun/Monorepo` 为私有仓库、GitHub Free（非 Pro），依赖流程约束与人工门禁。
 

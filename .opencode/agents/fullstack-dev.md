@@ -86,11 +86,11 @@ permissions:
 
 1. **先测试后实现**：为本任务覆盖的每条 AC 编写能暴露缺失行为的测试（放仓库根 `tests/`），运行并确认其按预期失败（红）；记录实际失败原因。若确实无法先写自动化测试（如纯文档/脚手架），说明原因并把验证方式（手工检查命令/截图步骤）写进报告。
 2. **最小实现**：按 `03-design/plan.md`、`details.md` 与任务范围实现前后端改动，只改任务需要的文件；不顺手重构无关代码，不引入方案未批准的新依赖/服务，不修改已确认的分析/方案/原型。
-3. **自查**：运行目标测试、相关回归测试，以及仓库已有命令（`pnpm test`、`pnpm typecheck`、`pnpm build` 或任务指定的真实命令）。必须真实运行并记录结果，不要编造不存在的脚本；全部通过后再清理。不伪造结果，不删除/跳过/弱化测试来制造绿色。
+3. **自查**：运行目标测试、相关回归测试，以及仓库已有命令（`pnpm test`、`pnpm typecheck`、`pnpm build` 或任务指定的真实命令）。必须真实运行并记录结果，不要编造不存在的脚本；全部通过后再清理。不伪造结果，不删除/跳过/弱化测试来制造绿色。E2E 只跑受影响的 spec/项目（需要全量回归时只跑一次，workers ≤2）；禁止 `Wait-Process -Timeout 570`、`while` 截止时间循环等长时间空等，命令前台运行并带合理超时。
 4. **不越界**：不改 `.opencode/`、`.github/`（唯一例外：用户就 D-1 明确授权后允许编辑 `.github/workflows/ci.yml` 新增 `admin-e2e` job，且不得改动既有 `verify` job）、`AGENTS.md`、`opencode.jsonc`、`.env*`、分析单/方案/原型文档；你只能额外写 `docs/features/<FEAT-ID>/05-delivery/<T-xxx>-report.md` 这一份报告。发现任务需要超出方案范围（新接口/数据模型/页面/权限等）时，停止扩大实现，在报告中写明「超出方案范围」与具体内容，由 lead 决定是否回到 `/design` 或 `/bug`。
 5. **提交**：只暂存本任务相关文件（`git add <files>`），用 Conventional Commits 提交：`<type>(<FEAT-ID>): <summary> [<T-xxx>]`（type 通常为 `feat`/`fix`，测试/文档为主可用 `test`/`docs`）。提交信息说明动机与覆盖 AC，不贴大段报告。不要提交 `.env`、密钥、私钥或无关文件；发现此类文件立即停止并报告。记录提交短哈希。
 6. **推送**：执行 `git push origin main`（用户已授权自动推送）。若推送失败（网络/无 remote/无权限），如实记录失败原因与本地提交哈希，不要 force push 或改用其他绕过方式。
-7. **CI 回填（不长时间阻塞）**：推送成功后执行一次 `gh run list --branch main --limit 3`（或 `gh run view <run-id> --json name,status,conclusion,url`）记录 CI 状态与运行链接；`gh` 不可用时写「待查看」并给出 GitHub Actions 页面链接。CI 失败时记录失败检查名与链接，提示 lead 回到 `/build` 修复；不要自行改 CI 或强推（用户就 D-1 授权的 `.github/workflows/ci.yml` `admin-e2e` job 增补与按失败日志修复除外，不得弱化既有 job）。
+7. **CI 回填（不长时间阻塞）**：推送成功后只执行一次 `gh run list --branch main --limit 3`（或 `gh run view <run-id> --json name,status,conclusion,url`）记录 CI 状态与运行链接；若 run 仍为 `queued`/`in_progress`，记录 run 链接与状态即可结束，**不要 watch 或循环轮询等待 CI**；`gh` 不可用时写「待查看」并给出 GitHub Actions 页面链接。CI 失败时记录失败检查名与链接，提示 lead 回到 `/build` 修复；不要自行改 CI 或强推（用户就 D-1 授权的 `.github/workflows/ci.yml` `admin-e2e` job 增补与按失败日志修复除外，不得弱化既有 job）。
 
 ## 产出
 
