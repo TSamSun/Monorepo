@@ -5,12 +5,14 @@ import { useListQuery } from '@payloadcms/ui'
 import type { Where } from 'payload'
 
 /**
- * 文章/产品列表状态筛选 tab（FEAT-003 T-005 / AC-004）。
- * 经 Posts/Products 的 `admin.components.beforeList` 注入，保留 Payload 默认列表（搜索/分页/批量）。
+ * 文章/产品列表状态筛选 tab（FEAT-003 T-005 / AC-004；CR-001 T-012 / AC-014 起注册在 beforeListTable，
+ * 位于列表卡片工具栏内，与搜索框同行）。
  * - 全部 / 草稿 / 已发布：点击经 useListQuery().handleWhereChange 写入/清除 `_status` 条件，
  *   保留其他 where 条件与 search（mergeQuery 仅替换 where，search 原样保留）。
  * - tab 计数：REST `GET /api/{slug}?limit=0&depth=0&draft=true` 的 totalDocs（必须 draft=true，
  *   与列表默认 draft 口径及行数一致）；请求失败时隐藏计数，不阻塞筛选。
+ * - 结果数（T-012）：`.status-tabs__result` 显示「筛选出 N 条」（useListQuery().data.totalDocs，
+ *   随状态 tab / 搜索 / 筛选变化，aria-live=polite）。
  * - 无障碍：role=tablist/tab + aria-selected + 方向键/Home/End 切换（roving tabindex）。
  * 契约见 docs/features/FEAT-003/03-design/details.md §2.3 / ADR-005。
  */
@@ -66,8 +68,12 @@ export type StatusTabsProps = {
 }
 
 export const StatusTabs: React.FC<StatusTabsProps> = ({ collectionSlug: slugFromProps }) => {
-  const { query, handleWhereChange, collectionSlug: slugFromContext } = useListQuery()
+  const { query, handleWhereChange, collectionSlug: slugFromContext, data } = useListQuery()
   const collectionSlug = slugFromProps || slugFromContext
+  const totalDocs =
+    typeof (data as { totalDocs?: unknown } | undefined)?.totalDocs === 'number'
+      ? (data as { totalDocs: number }).totalDocs
+      : null
   const active: StatusKey = readStatusFromWhere(query?.where) ?? 'all'
   const [counts, setCounts] = useState<Counts | null>(null)
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -164,6 +170,11 @@ export const StatusTabs: React.FC<StatusTabsProps> = ({ collectionSlug: slugFrom
           )
         })}
       </div>
+      {totalDocs !== null ? (
+        <span className="status-tabs__result" aria-live="polite">
+          筛选出 {totalDocs} 条
+        </span>
+      ) : null}
     </div>
   )
 }

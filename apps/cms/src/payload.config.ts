@@ -133,6 +133,18 @@ export default buildConfig({
           selectAllRows: '选择全部行',
           deselectAllRows: '取消选择全部行',
           selectedCount: '已选 {{count}} 个{{label}}',
+          // CR-001 T-012（AC-014 / AC-015）：列表头部新建按钮与筛选工具栏关键文案中文化
+          // - createNew / createNewLabel：默认 ListCreateNewButton（已由中文品牌 CTA 取代并隐藏）与
+          //   NoListResults 空态操作按钮（`createNewLabel`）
+          // - filters / filterWhere / noFiltersSet / addFilter / or / and：ListControls「筛选」按钮与 WhereBuilder 面板
+          createNew: '新建',
+          createNewLabel: '新建{{label}}',
+          filters: '筛选',
+          filterWhere: '筛选{{label}}',
+          noFiltersSet: '未设置筛选条件',
+          addFilter: '添加筛选条件',
+          or: '或',
+          and: '且',
         },
       },
     },

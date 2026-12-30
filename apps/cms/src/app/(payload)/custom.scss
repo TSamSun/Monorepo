@@ -4345,3 +4345,545 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
 .popup-button-list__button:has(#copy-locale-data__button) {
   display: none !important;
 }
+
+/* ---------- 列表页头部与筛选/搜索工具栏原型化（CR-001 T-012 / AC-014、AC-015） ---------- */
+/* 视觉基线：prototypes/FEAT-003/styles.css（.page-head/.page-title/.page-desc/.card/.toolbar/.filter-tabs/.search/
+   table.data/.pagination）。仅作用于文章/产品主列表（.template-default 内的 .collection-list--posts|--products），
+   不影响媒体/用户/供应商列表与抽屉内列表（抽屉经 portal 渲染在 .template-default 之外）。
+   DOM 说明（Payload 3.93 核实）：
+   - admin.components.Description → components/ListPageHeader.tsx 渲染 .list-page-head__desc 与 .list-page-head__create，
+     位于 .list-header__after-header-content > .collection-list__sub-header 内；.list-header 保留可见盒子，
+     其内部容器 flatten 到网格区域（title / desc / cta / bulk）实现原型 page-head；
+   - StatusTabs 注册在 beforeListTable（卡片内），.list-controls 设 display:contents 后 .search-bar 与
+     .status-tabs-wrap 成为 .collection-list__wrap 网格同一行工具栏；::before 绘制卡片背景（网格第 2～6 行）。 */
+
+.template-default :is(.collection-list--posts, .collection-list--products) {
+  padding-top: var(--sp-5);
+}
+
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto auto auto;
+  align-items: stretch;
+  min-width: 0;
+  margin: 0 var(--gutter-h) var(--sp-6);
+  padding: 0;
+}
+
+/* 撤销 Payload `.collection-list__wrap > *:not(:last-child) { margin-bottom: var(--base) }` */
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__wrap > * {
+  margin-bottom: 0;
+}
+
+/* 卡片容器（工具栏～分页）：白底、1px --gray-200、12px 圆角、轻阴影（原型 .card） */
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__wrap::before {
+  content: '';
+  grid-column: 1 / -1;
+  grid-row: 2 / 7;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ----- 头部（原型 .page-head：左标题+说明，右品牌主色中文 CTA） ----- */
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'title cta'
+    'desc cta'
+    'bulk bulk';
+  align-items: start;
+  column-gap: var(--sp-4);
+  row-gap: var(--sp-1);
+  width: 100%;
+  margin: 0 0 var(--sp-4);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__content,
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__title-and-actions,
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__after-header-content,
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header .collection-list__sub-header {
+  display: contents;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__title {
+  grid-area: title;
+  margin: 0;
+  color: var(--gray-900);
+  font-family: inherit;
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+}
+/* 默认英文/旧 pill Create New 隐藏（由中文品牌 CTA 取代；仍保留在 DOM 与 Payload 权限逻辑内） */
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__title-actions {
+  display: none;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-page-head__desc {
+  grid-area: desc;
+  margin: 0;
+  max-width: 72ch;
+  color: var(--gray-600);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  overflow-wrap: anywhere;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-page-head__create {
+  grid-area: cta;
+  justify-self: end;
+  align-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  height: 40px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--brand-700);
+  border-radius: var(--r-md);
+  background: var(--brand-700);
+  color: var(--surface);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-page-head__create:hover {
+  border-color: var(--brand-800);
+  background: var(--brand-800);
+  color: var(--surface);
+  text-decoration: none;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-page-head__create:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-page-head__plus {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* 批量选择条（选中行时出现）：原型 .bulkbar 风格，位于头部下方 */
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__actions {
+  grid-area: bulk;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  margin: var(--sp-2) 0 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--brand-200);
+  border-radius: var(--r-md);
+  background: var(--brand-50);
+  color: var(--brand-900);
+  font-size: var(--fs-sm);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__actions .list-selection {
+  margin-bottom: 0;
+  color: var(--brand-900);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__actions .list-selection__button {
+  color: var(--brand-900);
+}
+
+/* ----- 工具栏：状态 tab（左）+ 搜索框/列/筛选（右）同一行 ----- */
+.template-default :is(.collection-list--posts, .collection-list--products) .list-controls {
+  display: contents;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .status-tabs-wrap {
+  grid-column: 1;
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  align-self: stretch;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5);
+  border-bottom: 1px solid var(--gray-100);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .status-tabs__result {
+  color: var(--gray-600);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar {
+  --search-bg: transparent;
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 480px;
+  max-width: 100%;
+  min-height: 0;
+  align-self: stretch;
+  padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--sp-3);
+  border-bottom: 1px solid var(--gray-100);
+  border-radius: 0;
+  background: transparent;
+  isolation: auto;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar > .icon--search {
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  color: var(--gray-500);
+  pointer-events: none;
+  z-index: 1;
+  align-self: auto;
+  justify-self: auto;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar > .icon--search .stroke {
+  fill: none;
+  stroke: var(--gray-500);
+  stroke-width: 1.6;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-filter {
+  position: relative;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 320px;
+  height: 36px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: none;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-filter:focus-within {
+  border-color: var(--brand-600);
+  box-shadow: 0 0 0 3px var(--brand-100);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-filter__input {
+  width: 100%;
+  height: 100%;
+  padding: 0 10px 0 32px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  box-shadow: none;
+  color: var(--gray-900);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  line-height: 1.4;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-filter__input::placeholder {
+  color: var(--gray-500);
+  font-size: var(--fs-md);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-filter__input:focus,
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-filter__input:active {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+  padding: 0;
+}
+/* 「列 / 筛选」触发按钮重绘为次级描边按钮（保留 Pill 原有 DOM / aria-expanded / 面板逻辑） */
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-bar__actions .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 36px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-700);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1;
+  overflow: visible;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-bar__actions .pill:hover,
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-bar__actions .pill:focus-visible {
+  border-color: var(--brand-500);
+  background: var(--surface);
+  color: var(--brand-800);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-bar__actions .pill[aria-expanded='true'] {
+  border-color: var(--brand-700);
+  background: var(--brand-50);
+  color: var(--brand-800);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-bar__actions .pill:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-bar__actions .pill__icon {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .search-bar .search-bar__actions .pill__icon .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* 列选择器 / 筛选条件面板（AnimateHeight，关闭时 height:0 且内容 display:none） */
+.template-default :is(.collection-list--posts, .collection-list--products) .list-controls__columns,
+.template-default :is(.collection-list--posts, .collection-list--products) .list-controls__where {
+  grid-column: 1 / -1;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-controls__columns {
+  grid-row: 3;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-controls__where {
+  grid-row: 4;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .list-controls__columns .pill-selector,
+.template-default :is(.collection-list--posts, .collection-list--products) .list-controls__where .where-builder {
+  margin: 0;
+  padding: var(--sp-4) var(--sp-5);
+  border-top: 1px solid var(--gray-100);
+  border-radius: 0;
+  background: var(--gray-50);
+}
+
+/* ----- 表格（原型 table.data：灰底表头、分隔线、悬浮品牌浅底） ----- */
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables {
+  grid-column: 1 / -1;
+  grid-row: 5;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  isolation: auto;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table table {
+  min-width: 100%;
+  border-collapse: collapse;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table thead {
+  background: var(--gray-50);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table thead th {
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--gray-200);
+  background: transparent;
+  color: var(--theme-elevation-500);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table td {
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--gray-100);
+  vertical-align: middle;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table tbody tr,
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table tbody tr:nth-child(odd) {
+  background: transparent;
+  border-radius: 0;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table tbody tr:hover {
+  background: var(--brand-50);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables .table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* 空态（.no-results）：卡片内居中（保留 .btn--style-primary 空态新建按钮） */
+.template-default :is(.collection-list--posts, .collection-list--products) .no-results {
+  grid-column: 1 / -1;
+  grid-row: 5;
+  position: relative;
+  z-index: 1;
+  align-items: center;
+  padding: var(--sp-8) var(--sp-5);
+  text-align: center;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .no-results h3 {
+  color: var(--gray-800);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .no-results p {
+  color: var(--gray-600);
+  font-size: var(--fs-sm);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .no-results__actions {
+  justify-content: center;
+}
+
+/* 分页（原型 .pagination / .page-btn）：卡片底部，当前页品牌主色 + 白字（对比度 ≥4.5） */
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls {
+  grid-column: 1 / -1;
+  grid-row: 6;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--gray-100);
+  color: var(--gray-600);
+  font-size: var(--fs-sm);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .paginator {
+  width: auto;
+  margin: 0;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls__page-info {
+  color: var(--gray-600);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .paginator__page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-700);
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .paginator__page:hover {
+  border-color: var(--brand-500);
+  color: var(--brand-800);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .paginator__page--is-current,
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .paginator__page--is-current:hover {
+  border-color: var(--brand-700);
+  background: var(--brand-700);
+  color: var(--surface);
+  font-weight: 600;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .paginator__page:focus-visible,
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .clickable-arrow:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .clickable-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-700);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .clickable-arrow:not(.clickable-arrow--is-disabled):hover {
+  border-color: var(--brand-500);
+  background: var(--surface);
+  color: var(--brand-800);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .clickable-arrow--is-disabled {
+  opacity: 0.45;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .clickable-arrow .icon {
+  width: 14px;
+  height: 14px;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .page-controls .per-page__base-button {
+  color: var(--gray-700);
+  font-weight: 500;
+}
+
+/* 响应式：≤1024px 工具栏折为两行（tab 一行、搜索/操作一行），卡片与行号顺延 */
+@media (max-width: 1024px) {
+  .template-default :is(.collection-list--posts, .collection-list--products) .collection-list__wrap {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto auto;
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .collection-list__wrap::before {
+    grid-row: 2 / 8;
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .status-tabs-wrap {
+    grid-column: 1;
+    grid-row: 2;
+    padding: var(--sp-3) var(--sp-5);
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .search-bar {
+    grid-column: 1;
+    grid-row: 3;
+    width: 100%;
+    padding: var(--sp-3) var(--sp-5);
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .list-controls__columns {
+    grid-row: 4;
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .list-controls__where {
+    grid-row: 5;
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables,
+  .template-default :is(.collection-list--posts, .collection-list--products) .no-results {
+    grid-row: 6;
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .page-controls {
+    grid-row: 7;
+  }
+}
+/* 响应式：≤768px 头部 CTA 换行至说明下方（原型 .page-head flex-wrap） */
+@media (max-width: 768px) {
+  .template-default :is(.collection-list--posts, .collection-list--products) .list-header {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'title'
+      'desc'
+      'cta'
+      'bulk';
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .list-page-head__create {
+    justify-self: start;
+    margin-top: var(--sp-2);
+  }
+}

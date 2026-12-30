@@ -19,8 +19,11 @@ export const Products: CollectionConfig = {
     defaultColumns: ['name', 'slug', '_status', 'publishedAt', 'updatedAt'],
     description: '软件产品信息；产品页在构建时静态生成。',
     components: {
-      // 列表状态筛选 tab（FEAT-003 T-005 / AC-004）
-      beforeList: ['/components/StatusTabs#StatusTabs'],
+      // 列表头部说明 + 品牌主色中文「新建产品」CTA（FEAT-003 CR-001 T-012 / AC-015）：
+      // 替换默认 Description 渲染位置；custom.scss 将 .list-header 内部重排为原型 .page-head
+      Description: '/components/ListPageHeader#ListPageHeader',
+      // 列表状态筛选 tab（FEAT-003 T-005 / AC-004；T-012 移入列表卡片工具栏 beforeListTable，与搜索框同行）
+      beforeListTable: ['/components/StatusTabs#StatusTabs'],
     },
   },
   versions: {

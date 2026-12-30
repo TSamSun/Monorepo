@@ -30,6 +30,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { MarkdownEditor as MarkdownEditor_7e4962b583a334bb4eb99f1c8266abd3 } from '../../../components/MarkdownEditor'
 import { StatusBadge as StatusBadge_d165e26876ba3b6c4209bd1e6d3f34a6 } from '../../../components/StatusBadge'
 import { StatusTabs as StatusTabs_e45d66e5478b20b918c9b67d2e946c26 } from '../../../components/StatusTabs'
+import { ListPageHeader as ListPageHeader_e1a7db2f91bdd6d77436404d4921aac2 } from '../../../components/ListPageHeader'
 import { ImmersiveWritingLauncher as ImmersiveWritingLauncher_dff0a9b7215f7bd4342a788ee290a9ee } from '../../../components/ImmersiveWriting'
 import { AiProviderKeyField as AiProviderKeyField_dd76ac6a90f0cd974c918bd19d3ac6a8 } from '../../../components/AiProviderKeyField'
 import { AiProviderKeyCell as AiProviderKeyCell_98c0247c2e41d71c1b225629c9f33e7a } from '../../../components/AiProviderKeyCell'
@@ -79,6 +80,7 @@ export const importMap = {
   "/components/MarkdownEditor#MarkdownEditor": MarkdownEditor_7e4962b583a334bb4eb99f1c8266abd3,
   "/components/StatusBadge#StatusBadge": StatusBadge_d165e26876ba3b6c4209bd1e6d3f34a6,
   "/components/StatusTabs#StatusTabs": StatusTabs_e45d66e5478b20b918c9b67d2e946c26,
+  "/components/ListPageHeader#ListPageHeader": ListPageHeader_e1a7db2f91bdd6d77436404d4921aac2,
   "/components/ImmersiveWriting#ImmersiveWritingLauncher": ImmersiveWritingLauncher_dff0a9b7215f7bd4342a788ee290a9ee,
   "/components/AiProviderKeyField#AiProviderKeyField": AiProviderKeyField_dd76ac6a90f0cd974c918bd19d3ac6a8,
   "/components/AiProviderKeyCell#AiProviderKeyCell": AiProviderKeyCell_98c0247c2e41d71c1b225629c9f33e7a,
