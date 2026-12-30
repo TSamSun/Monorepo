@@ -291,3 +291,57 @@ docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-site}" "${POSTGRES_
 - **健康检查超时**：执行 `docker compose logs --tail=200 cms web nginx` 查看原因；首次启动需等待 `cms` 完成迁移与 Next.js 启动。
 - **首页 404**：确认 `web` 容器已运行、Nginx 配置包含 `location = /` 反代（首页为 SSR），并确认 `web` 启动时已把静态资源复制到共享卷；稍等几秒刷新。
 - **后台样式/脚本丢失**：确认 `nginx.conf` 中 `/_next/` 已反代到 `cms:3000`。
+
+## 12. 子站接入（FEAT-004 / navalism）
+
+子站 `https://navalism.aicoglab.com` 为独立静态站（独立仓库维护），复用本服务器与共享 Nginx：主站仅通过 include 目录加载子站 vhost，不改动主站 server/location 逻辑。
+
+### 宿主机目录与容器挂载
+
+```text
+/opt/navalism/
+├─ releases/<sha>/          # 每次部署的完整静态产物（dist 内容）
+├─ site -> releases/<sha>   # 当前发布（符号链接，原子切换，nginx 请求时解析，切换无需 reload）
+└─ nginx/navalism.conf      # 子站 vhost（由子站部署脚本幂等安装到 include 目录）
+```
+
+`deploy/docker-compose.yml` 中 nginx 服务只读挂载：
+
+| 宿主机路径 | 容器路径 | 用途 |
+|---|---|---|
+| `/opt/navalism` | `/opt/navalism:ro` | 子站静态产物（vhost `root /opt/navalism/site`） |
+| `/opt/navalism/nginx` | `/etc/nginx/sites-enabled:ro` | 共享 vhost include 目录，由 `nginx.conf` 的 `include /etc/nginx/sites-enabled/*.conf;` 加载 |
+
+- 宿主机目录不存在时 Docker 会自动创建挂载目录（root 属主），include 通配无匹配合法，**目录为空或不存在时主站不受影响**；子站写入前需按子站部署手册创建目录并 `chown` 给部署用户。
+- 子站证书独立签发：`/etc/letsencrypt/live/navalism.aicoglab.com/`（已由 `/etc/letsencrypt` 整体只读挂载）。
+- 子站 vhost 放在 `/opt/navalism/nginx/*.conf`，新建/修改后需 `docker compose exec -T nginx nginx -t` 通过再 `nginx -s reload` 生效。
+
+### 启用顺序
+
+1. **主站 include 挂载上线**（本仓库改动部署并确认主站正常）：重启 nginx 容器使挂载与 `include` 生效；须先于子站 vhost 启用，避免主站后续重新部署丢挂载导致子站掉线。
+2. **DNS**：为 `navalism` 添加 A 记录指向服务器公网 IP（与主站一致），`dig navalism.aicoglab.com` 验证生效。
+3. **签发证书**：复用主站 ACME webroot `/var/www/aicoglab.com`（80 端口 `default_server` 已暴露 `/.well-known/acme-challenge/`，无需新增挂载）：
+
+   ```bash
+   sudo certbot certonly --webroot -w /var/www/aicoglab.com \
+     -d navalism.aicoglab.com --agree-tos --register-unsafely-without-email
+   sudo certbot renew --dry-run   # 验证新证书纳入续期
+   ```
+
+4. **子站首次部署安装 vhost**：部署脚本先确认宿主机证书 `/etc/letsencrypt/live/navalism.aicoglab.com/fullchain.pem` 存在（不存在则不安装 conf 并报错退出），再复制 `navalism.conf` 到 `/opt/navalism/nginx/`，执行 `docker compose exec -T nginx nginx -t`，通过后 `docker compose exec -T nginx nginx -s reload`。
+5. **HTTPS 验证**：`curl -I https://navalism.aicoglab.com/` 返回 200、HTTP 301 跳转 HTTPS、证书有效；同时确认主站 `https://aicoglab.com/` 与 `/products` 正常。
+
+### 回滚 / 紧急下线
+
+子站下线不影响主站，任选其一：
+
+```bash
+cd /opt/personal-site/deploy
+# 移除或重命名 vhost（二选一）
+sudo mv /opt/navalism/nginx/navalism.conf /opt/navalism/nginx/navalism.conf.disabled
+# 或：sudo rm /opt/navalism/nginx/navalism.conf
+docker compose exec -T nginx nginx -t
+docker compose exec -T nginx nginx -s reload
+```
+
+主站自身回滚仍按 §8 处理；子站版本回滚由子站仓库部署流程（切换 `site` 符号链接 / 重跑旧提交部署）负责。

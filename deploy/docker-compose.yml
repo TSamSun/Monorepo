@@ -94,6 +94,9 @@ services:
       - /etc/letsencrypt:/etc/letsencrypt:ro
       # ACME HTTP-01 challenge webroot（只暴露 /.well-known/acme-challenge/）
       - /var/www/aicoglab.com:/var/www/aicoglab.com:ro
+      # FEAT-004 子站（navalism）：静态产物 + 共享 vhost include 目录（只读）
+      - /opt/navalism:/opt/navalism:ro
+      - /opt/navalism/nginx:/etc/nginx/sites-enabled:ro
     networks:
       - internal
 
