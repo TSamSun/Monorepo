@@ -85,9 +85,9 @@
 |---|---|
 | 代码/测试提交 | **`a8a72b6`**（`fix(FEAT-003): hide empty bulk bar and tighten CR-001 regression coverage [T-013]`，4 files，+82/-2） |
 | 推送 | `git push origin main` 成功（`ce14df6..a8a72b6  main -> main`；`HEAD` 与 `origin/main` 均 `a8a72b6a1c9999ef0dee7dd7420f4850dc9b9ec7`） |
-| T-013 CI run（`a8a72b6`） | 推送后查询 `gh run list --branch main --limit 4` 时该提交的 run **尚未列出**（CI 刚触发）；待查看：https://github.com/TSamSun/Monorepo/actions（以 `a8a72b6` 对应 `CI` run 的 `verify` + `admin-e2e` 结论为准，按纪律不轮询等待） |
+| T-013 CI run（`a8a72b6`） | `52676005326`（https://github.com/TSamSun/Monorepo/actions/runs/52676005326）查询时 **in_progress**（`Typecheck & Build`、`Admin E2E (Playwright)` 均 in_progress）；`Build & Deploy` run `52676005312` 查询时 in_progress。按纪律不等待/不轮询，最终结论待查看；如 `admin-e2e` 失败请回 `/build` 按日志处理 |
 | T-012 CI（回填） | `52672414300`（`7dc831d`）completed/success（verify + admin-e2e）；`52672538074`（`ce14df6`）success |
-| 报告提交 | `docs(FEAT-003): add T-013 delivery report [T-013]`（仅文档变更；推送后 CI 状态以实际 run 列表为准） |
+| 报告提交 | `aa438f2` `docs(FEAT-003): add T-013 delivery report [T-013]`（仅文档变更，已推送 `a8a72b6..aa438f2`；推送后查询时 run 列表尚未列出该提交 run） |
 
 ## 6. 已知限制与给 lead 的结论
 
