@@ -53,5 +53,7 @@
 
 - 提交：`0ad718f` `feat(FEAT-004): add shared nginx include for navalism subdomain [T-002]`（3 个 deploy 文件，+60 行）
 - 推送：`git push origin main` 成功（`7c08a5c..0ad718f`）；未 force push、未切分支/建 PR。
-- CI：push 后查询一次 `gh run list --branch main --limit 3`，当时最新可见为 `7c08a5c` 的 CI run（[52708663819](https://github.com/TSamSun/Monorepo/actions/runs/52708663819)，success），`0ad718f` 的 run 尚未列出；待查看入口：<https://github.com/TSamSun/Monorepo/actions/workflows/ci.yml>（本次改动涉及 compose 校验 `verify` job）。
+- CI：push 后查询 `gh run list --branch main --limit 4`（不轮询）：
+  - `0ad718f`（代码提交）对应 CI run [52728135085](https://github.com/TSamSun/Monorepo/actions/runs/52728135085)：**in_progress**（含 compose 校验 `verify` job）；同提交 `Build & Deploy` run [52728135117](https://github.com/TSamSun/Monorepo/actions/runs/52728135117)：**in_progress**（主站部署将随该 workflow 上线，重启 nginx 使新挂载/`include` 生效）。最终结论待 GitHub Actions 页面查看：<https://github.com/TSamSun/Monorepo/actions/workflows/ci.yml>。
+  - 前一次 `7c08a5c` 的 CI run [52708663819](https://github.com/TSamSun/Monorepo/actions/runs/52708663819)：success（基线）。
 - 本报告提交：`docs(FEAT-004): add T-002 main-site delivery report [T-002]`（见 `git log`）；仅含文档，按同一 workflow 预期不影响 CI 结论。
