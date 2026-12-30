@@ -38,6 +38,7 @@ import { ProviderListView as ProviderListView_4e2012842889a5cbc465e6e657fc83eb }
 import { StockProviderKeyField as StockProviderKeyField_3329097805c8b55e4ff2f4f0aa7829f6 } from '../../../components/StockProviderKeyField'
 import { BrandIcon as BrandIcon_8cc48bfb0097012b84282a716ad46c70 } from '../../../components/BrandLogo'
 import { BrandLogo as BrandLogo_8cc48bfb0097012b84282a716ad46c70 } from '../../../components/BrandLogo'
+import { SidebarBrand as SidebarBrand_a408d6c1371c72aa0be9654369f4d2a7 } from '../../../components/SidebarBrand'
 import { DashboardNav as DashboardNav_45c8987b81d64bb278d5cc9e04012fab } from '../../../components/DashboardNav'
 import { AdminDashboard as AdminDashboard_23ec33776346719f737fb9ed0745e7e8 } from '../../../components/AdminDashboard'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -85,6 +86,7 @@ export const importMap = {
   "/components/StockProviderKeyField#StockProviderKeyField": StockProviderKeyField_3329097805c8b55e4ff2f4f0aa7829f6,
   "/components/BrandLogo#BrandIcon": BrandIcon_8cc48bfb0097012b84282a716ad46c70,
   "/components/BrandLogo#BrandLogo": BrandLogo_8cc48bfb0097012b84282a716ad46c70,
+  "/components/SidebarBrand#SidebarBrand": SidebarBrand_a408d6c1371c72aa0be9654369f4d2a7,
   "/components/DashboardNav#DashboardNav": DashboardNav_45c8987b81d64bb278d5cc9e04012fab,
   "/components/AdminDashboard#AdminDashboard": AdminDashboard_23ec33776346719f737fb9ed0745e7e8,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,

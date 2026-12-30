@@ -97,6 +97,8 @@ export default buildConfig({
           },
         },
       },
+      // 侧边导航顶部品牌块（CR-001 T-010 / AC-011）：渲染在 nav__wrap 之前、nav__scroll 顶部
+      beforeNav: ['/components/SidebarBrand#SidebarBrand'],
       // 侧边导航「概览」分组 + 仪表盘链接（/admin 由自定义 Dashboard 渲染）
       beforeNavLinks: ['/components/DashboardNav#DashboardNav'],
       // 品牌标识：登录页 Logo 与后台顶栏图标（纯 CSS，无外部图片）

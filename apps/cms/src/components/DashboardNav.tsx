@@ -23,6 +23,7 @@ export const DashboardNav: React.FC = () => {
         <Link
           className="nav__link dashboard-nav__link"
           href={adminRoute}
+          id="nav-dashboard"
           prefetch={false}
           aria-current={isActive ? 'page' : undefined}
         >
