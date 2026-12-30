@@ -4298,3 +4298,50 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
     --nav-width: 84vw;
   }
 }
+
+/* ---------- 顶栏默认头像与隐藏 Locale 切换（CR-001 T-011 / AC-012、AC-013） ---------- */
+/* 账号链接（Payload AppHeader 默认 a.app-header__account）+ 自定义默认头像（components/UserAvatar.tsx）：
+   对齐首版原型 .avatar / .account__btn：30px 圆形、--brand-500 → --brand-800 渐变、白色粗体首字母，纯 CSS 无外链 */
+.app-header__account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  border-radius: var(--r-full);
+  transition: background-color 120ms ease;
+}
+.app-header__account:hover {
+  background: var(--gray-100);
+}
+.app-header__account .avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-full);
+  background: linear-gradient(135deg, var(--brand-500), var(--brand-800));
+  color: #fff;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+/* 单语言（仅 zh）下隐藏 Payload 仍会渲染的顶栏 Localizer 与占位 label：
+   只隐藏不卸载 DOM，避免 React 水合/状态报错（用户确认 Q-002：移除 Locale 切换、保留中文） */
+.app-header > .localizer,
+.app-header__localizer,
+.app-header__localizer-spacing,
+.localizer,
+.localizer-button {
+  display: none !important;
+}
+
+/* 编辑页操作菜单（dots 菜单）中的「复制到其他语言」入口（CopyLocaleData，documentation 仅在 localization 为真时渲染）：
+   单语言下无意义，隐藏入口但保留 DOM 与功能逻辑，不残留语言相关操作入口 */
+#copy-locale-data__button,
+.popup-button-list__button:has(#copy-locale-data__button) {
+  display: none !important;
+}

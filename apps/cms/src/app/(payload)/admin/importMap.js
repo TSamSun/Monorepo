@@ -36,6 +36,7 @@ import { AiProviderKeyCell as AiProviderKeyCell_98c0247c2e41d71c1b225629c9f33e7a
 import { ProviderSaveButton as ProviderSaveButton_52b06dfe7ff1ab3f79495988aa2bbdc5 } from '../../../components/ProviderSaveButton'
 import { ProviderListView as ProviderListView_4e2012842889a5cbc465e6e657fc83eb } from '../../../components/ProviderListView'
 import { StockProviderKeyField as StockProviderKeyField_3329097805c8b55e4ff2f4f0aa7829f6 } from '../../../components/StockProviderKeyField'
+import { UserAvatar as UserAvatar_95cb60021f5b2813685ad3effe825f2f } from '../../../components/UserAvatar'
 import { BrandIcon as BrandIcon_8cc48bfb0097012b84282a716ad46c70 } from '../../../components/BrandLogo'
 import { BrandLogo as BrandLogo_8cc48bfb0097012b84282a716ad46c70 } from '../../../components/BrandLogo'
 import { SidebarBrand as SidebarBrand_a408d6c1371c72aa0be9654369f4d2a7 } from '../../../components/SidebarBrand'
@@ -84,6 +85,7 @@ export const importMap = {
   "/components/ProviderSaveButton#ProviderSaveButton": ProviderSaveButton_52b06dfe7ff1ab3f79495988aa2bbdc5,
   "/components/ProviderListView#ProviderListView": ProviderListView_4e2012842889a5cbc465e6e657fc83eb,
   "/components/StockProviderKeyField#StockProviderKeyField": StockProviderKeyField_3329097805c8b55e4ff2f4f0aa7829f6,
+  "/components/UserAvatar#UserAvatar": UserAvatar_95cb60021f5b2813685ad3effe825f2f,
   "/components/BrandLogo#BrandIcon": BrandIcon_8cc48bfb0097012b84282a716ad46c70,
   "/components/BrandLogo#BrandLogo": BrandLogo_8cc48bfb0097012b84282a716ad46c70,
   "/components/SidebarBrand#SidebarBrand": SidebarBrand_a408d6c1371c72aa0be9654369f4d2a7,

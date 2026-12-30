@@ -94,14 +94,14 @@ export interface Config {
   db: {
     defaultIDType: number;
   };
-  fallbackLocale: ('false' | 'none' | 'null') | false | null | ('zh' | 'en') | ('zh' | 'en')[];
+  fallbackLocale: ('false' | 'none' | 'null') | false | null | 'zh' | 'zh'[];
   globals: {
     'site-settings': SiteSetting;
   };
   globalsSelect: {
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
   };
-  locale: 'zh' | 'en';
+  locale: 'zh';
   widgets: {
     collections: CollectionsWidget;
   };

@@ -81,6 +81,10 @@ export default buildConfig({
     meta: {
       titleSuffix: ` | ${SITE_NAME}`,
     },
+    // 后台顶栏默认头像（CR-001 T-011 / AC-012）：自定义品牌渐变圆形头像（UserAvatar），不加载 Gravatar 外链图片
+    avatar: {
+      Component: '/components/UserAvatar#UserAvatar',
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },
@@ -142,12 +146,13 @@ export default buildConfig({
     await ensureStockProvidersFromEnv(payload)
   },
   plugins: [mediaStoragePlugin],
-  // 为 M3 多语言预留：内容字段已标记 localized，本轮前端仅使用默认语言 zh
+  // 仅保留简体中文单语言（CR-001 T-011 / AC-013，用户确认 Q-002：移除 Locale 切换、保留中文）。
+  // 说明：各集合已有 localized 字段配置与数据库结构保持不变、不新增迁移；Payload 3.93 在
+  // sanitizeConfig 中按 locales 生成 localeCodes，请求未包含的 locale（如 ?locale=en）在
+  // fallback:true 时回落 defaultLocale（zh），/api/posts、/api/preview 等接口行为不变。
+  // Payload 只要存在 localization 就仍会渲染顶栏 Localizer，已在 custom.scss 中隐藏其 UI 入口。
   localization: {
-    locales: [
-      { label: '简体中文', code: 'zh' },
-      { label: 'English', code: 'en' },
-    ],
+    locales: [{ label: '简体中文', code: 'zh' }],
     defaultLocale: 'zh',
     fallback: true,
   },
