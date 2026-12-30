@@ -1,0 +1,82 @@
+{
+  "id": "FEAT-003",
+  "title": "FEAT-003 需求分析单确认 — 后台管理界面整体改版",
+  "summary": [
+    "需求复述：/admin 后台界面缺乏统一设计、功能零散；希望整体设计后分期开发，优先导航与信息架构、列表页筛选/批量操作、编辑页与发布流程、媒体库与 AI 配置；最痛点是界面不统一不好看。",
+    "现状：Payload 3.93 Admin 仅有“内容/设置”两个分组与一个局部样式文件 custom.scss，无统一设计 token 与 Dashboard；AI/图库供应商为自定义卡片列表，列表批量操作被禁用、媒体不支持批量上传；文章有沉浸写作与预览，但编辑/素材/配置页缺乏统一体验。",
+    "影响面：apps/cms 后台样式与自定义组件、集合/全局 admin 配置；可能涉及 Payload endpoints/迁移；不影响前台 Astro 页面。",
+    "是否需要原型：是（后台整体 UI/交互改版，建议先出可点击原型）。"
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "title": "Q-001 需求复述是否准确？",
+      "type": "single",
+      "options": ["准确", "需修正"],
+      "allowOther": true,
+      "required": true
+    },
+    {
+      "id": "q2",
+      "title": "Q-002 本期范围与分期方式（推荐方案 A）",
+      "type": "single",
+      "options": [
+        "方案 A（推荐）：本期先做整体设计（UI 原型 + 设计系统规范 + 分期路线图），并完成第一期开发（统一设计 token、导航分组与 Dashboard、列表/编辑页基础改造）；媒体库与 AI 配置深度改造放入后续期",
+        "方案 B：本期一次落地四大模块（导航、列表、编辑、媒体库与 AI 配置）全部重做",
+        "方案 C：本期只做整体设计（原型 + 设计规范 + 路线图），暂不写代码"
+      ],
+      "allowOther": true,
+      "required": true
+    },
+    {
+      "id": "q3",
+      "title": "Q-003 后台视觉风格方向",
+      "type": "single",
+      "options": [
+        "品牌青绿轻改（推荐）：沿用 Payload 布局结构，统一品牌青绿色、圆角卡片与状态色，改动小、风险低",
+        "深色侧边栏 + 浅色工作区：更接近专业 CMS 后台",
+        "极简高信息密度：弱化装饰，强调列表与表单效率"
+      ],
+      "allowOther": true,
+      "required": true
+    },
+    {
+      "id": "q4",
+      "title": "Q-004 是否需要可点击 UI 原型？",
+      "type": "single",
+      "options": [
+        "需要，可点击 UI 原型先行（推荐）",
+        "需要，但只需关键页面静态稿/说明",
+        "不需要，直接进入开发方案"
+      ],
+      "allowOther": true,
+      "required": true
+    },
+    {
+      "id": "q5",
+      "title": "Q-005 用户与权限是否纳入本期？",
+      "type": "single",
+      "options": [
+        "仅统一用户管理页面视觉，不改权限模型（推荐）",
+        "本期增加角色与细粒度权限",
+        "暂不纳入本期范围"
+      ],
+      "allowOther": true,
+      "required": true
+    },
+    {
+      "id": "q6",
+      "title": "Q-006 验收标准草稿（AC-001～AC-010）是否认可？",
+      "type": "single",
+      "options": ["认可", "需调整"],
+      "allowOther": true,
+      "required": true
+    },
+    {
+      "id": "q7",
+      "title": "Q-007 其他补充：最想优先落地的页面或功能（可选）",
+      "type": "text",
+      "required": false
+    }
+  ]
+}

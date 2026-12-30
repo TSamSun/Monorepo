@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AICOGLAB 后台改版原型（FEAT-003）</title>
+<!--
+  FEAT-003 · aicoglab.com/admin 整体界面改版 · 可点击 UI 原型
+  - 自包含离线文件：无外部 CDN / 在线字体 / 远程图片，双击即可打开
+  - hash 路由模拟多页面：#/login #/dashboard #/posts #/posts/edit/… #/products
+    #/media #/providers/ai #/providers/stock #/users #/settings #/tokens #/roadmap
+  - 界面标注 data-ac="AC-xxx" 对应验收标准；数据均为占位示例
+  - 右下角「原型工具」面板不属于设计范围，仅供演示导航与状态切换
+-->
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- 弹层 / 抽屉挂载点 -->
+  <div id="overlayRoot"></div>
+
+  <!-- 全局 Toast（aria-live） -->
+  <div id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- 原型导航工具（不属于设计产出，仅演示用） -->
+  <details id="proto-panel" open>
+    <summary>原型工具（非设计范围）</summary>
+    <div class="pp-body">
+      <div>
+        <label for="pp-route">页面导航</label>
+        <select id="pp-route">
+          <option value="#/login">登录页</option>
+          <option value="#/dashboard">仪表盘（Dashboard）</option>
+          <option value="#/posts">文章列表</option>
+          <option value="#/posts/edit/new">文章编辑（新建）</option>
+          <option value="#/posts/edit/11">文章编辑（草稿示例）</option>
+          <option value="#/products">产品列表</option>
+          <option value="#/products/edit/new">产品编辑（新建）</option>
+          <option value="#/media">媒体库</option>
+          <option value="#/providers/ai">AI 供应商</option>
+          <option value="#/providers/stock">图库供应商</option>
+          <option value="#/users">用户管理</option>
+          <option value="#/settings">站点设置</option>
+          <option value="#/tokens">设计 Token 规范</option>
+          <option value="#/roadmap">分期路线图</option>
+        </select>
+      </div>
+      <div>
+        <label>角色演示（禁用 / 无权限状态）</label>
+        <div class="pp-links">
+          <button type="button" id="pp-admin">管理员</button>
+          <button type="button" id="pp-viewer">只读演示</button>
+        </div>
+      </div>
+      <p class="pp-note">
+        演示账号 <b>admin@aicoglab.com</b> / <b>demo12345</b>。<br>
+        各页面的「原型状态演示」条可切换 加载 / 空态 / 错误 / 校验失败。<br>
+        缩窄窗口至 375px 可体验抽屉式导航；建议同时用 1440px 查看。<br>
+        <b>本原型所有数字与列表为占位示例数据</b>，实现期接真实接口。
+      </p>
+    </div>
+  </details>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+  <script src="./views.js"></script>
+</body>
+</html>

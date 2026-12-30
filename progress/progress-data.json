@@ -987,6 +987,32 @@
       "notes": "根因：style-07b.css 的 @media (prefers-reduced-motion: reduce) 将 .ticker-track 设为 animation:none 并改为居中换行，用户环境命中该偏好导致固定不动。采用用户确认的方案 A：reduced-motion 下 ticker 仍保持滚动（84s 不变），移除静态换行降级；其余动效降级保留。验证：home-ticker 8 passed、全量 82 passed/2 skipped、typecheck/build 通过；已推送 main 并经 Build & Deploy 上线，2026-12-29 用户线上验证回复「通过」。"
     },
     {
+      "id": "M3-28",
+      "title": "后台管理界面整体改版（FEAT-003 第一期 + 验收反馈修复）",
+      "description": "按首版 UI 原型统一后台品牌青绿设计 token 并重构 custom.scss 三层；侧边导航 5 分组与原型化品牌块/图标/激活态；自定义 Dashboard（真实统计端点 GET /api/dashboard-stats）；文章/产品列表状态筛选/徽标/中文空态与原型化头部和筛选工具栏；文章/产品编辑页 tabs 分区（内容/发布/SEO）；用户/媒体/供应商/站点设置视觉统一（不改权限模型与业务逻辑）；默认品牌头像、仅中文单语言并移除 Locale 切换；新增真实 CMS 后台 Playwright E2E 并接入 CI admin-e2e。",
+      "status": "done",
+      "category": "后台",
+      "milestone": "M3",
+      "priority": "P1",
+      "owner": "林栈",
+      "startedAt": "2026-12-29",
+      "completedAt": "2026-12-30",
+      "evidence": [
+        "docs/features/FEAT-003/00-intake/intake-sheet.md",
+        "docs/features/FEAT-003/03-design/plan.md",
+        "docs/features/FEAT-003/05-delivery/roadmap.md",
+        "docs/features/FEAT-003/06-acceptance/signoff.md",
+        "docs/features/FEAT-003/STATUS.md",
+        "prototypes/FEAT-003/index.html",
+        "commit e93b29b / f4592d0 / d11dd54 / 4a8601e / a824ae1 / b3fdf80",
+        "commit 2bbf650 / cdccccb / 7dc831d / a8a72b6",
+        "tests/e2e-admin/（login/navigation/sidebar/identity/dashboard/list-status/list-header-toolbar/edit/visual-pages/tokens/a11y-viewport/regression）",
+        "CI run 52562900612 / 52672414300（verify + admin-e2e success）"
+      ],
+      "dependencies": [],
+      "notes": "2026-12-30 用户验收通过（首次验收不通过 5 项 UI 反馈，经 CR-001 修复后复验通过）。第一期覆盖 AC-001～AC-010 与验收新增 AC-011～AC-015（侧栏原型化、默认头像无 Gravatar、仅中文无 Locale 切换、列表筛选工具栏与头部原型化）；媒体库工作台化、供应商配置总览、未保存离开拦截等列入第二期，见 docs/features/FEAT-003/05-delivery/roadmap.md，逐项另行立项。"
+    },
+    {
       "id": "M7-01",
       "title": "多产品子站方案 B（单 Astro Host 渲染 + 泛解析/泛域名证书）",
       "description": "方案已完成但未实施：单个 Astro 应用按 Host 渲染产品子域名，采用泛解析 + 泛域名证书，新增 product-docs/releases 等；需先补方案文档/ADR 再实施。",

@@ -85,7 +85,7 @@
 |---|---|
 | 代码/测试提交 | **`a8a72b6`**（`fix(FEAT-003): hide empty bulk bar and tighten CR-001 regression coverage [T-013]`，4 files，+82/-2） |
 | 推送 | `git push origin main` 成功（`ce14df6..a8a72b6  main -> main`；`HEAD` 与 `origin/main` 均 `a8a72b6a1c9999ef0dee7dd7420f4850dc9b9ec7`） |
-| T-013 CI run（`a8a72b6`） | `52676005326`（https://github.com/TSamSun/Monorepo/actions/runs/52676005326）查询时 **in_progress**（`Typecheck & Build`、`Admin E2E (Playwright)` 均 in_progress）；`Build & Deploy` run `52676005312` 查询时 in_progress。按纪律不等待/不轮询，最终结论待查看；如 `admin-e2e` 失败请回 `/build` 按日志处理 |
+| T-013 CI run（`a8a72b6`） | `52676005326`（https://github.com/TSamSun/Monorepo/actions/runs/52676005326）**最终结论：completed / success**——`Typecheck & Build` success（04:04:47Z→04:06:47Z，类型检查、web & cms 构建、docker compose 校验通过）、`Admin E2E (Playwright)` success（04:04:48Z→04:22:17Z，约 17m29s）；`Build & Deploy` run `52676005312` success。后续文档提交 `aa438f2`（run `52676098334`）、`bc9045a`（run `52676151029`）亦为 success。本机全量 4 例 `dashboard`/`navigation` 导航类 flake 未在 Linux CI 复现 |
 | T-012 CI（回填） | `52672414300`（`7dc831d`）completed/success（verify + admin-e2e）；`52672538074`（`ce14df6`）success |
 | 报告提交 | `aa438f2` `docs(FEAT-003): add T-013 delivery report [T-013]`（仅文档变更，已推送 `a8a72b6..aa438f2`；推送后查询时 run 列表尚未列出该提交 run） |
 
@@ -101,6 +101,6 @@
 - **已知限制**：
   - 媒体库、用户管理列表保持 Payload 默认头部与工具栏（仅继承品牌色 pill 与 i18n「新建」文案）；供应商页为自定义 `ProviderListView`，未受影响（CR-001 范围仅为文章/产品列表）。
   - 移动端 E2E 仅新增侧栏行为（390×844 视口）；列表页窄屏样式（≤1024/≤768 换行）已实现但未纳入自动化视口矩阵；暗色模式不设计不验收（保持可用）。
-  - 本机全量 4 例 `dashboard`/`navigation` 导航用例受既有 Next dev 瞬时 RSC 水合 flake 影响（复跑仍复现），T-013 CI 未在本报告内回填；若 CI `admin-e2e` 失败请回 `/build` 按日志处理（T-010～T-012 同批用例 CI 已全绿）。
-  - `pnpm typecheck`/`pnpm build`/`pnpm test` 已在本地全绿，最终以 T-013 CI（`a8a72b6`）为准。
+  - 本机全量 4 例 `dashboard`/`navigation` 导航用例受既有 Next dev 瞬时 RSC 水合 flake 影响（复跑仍复现）；T-013 CI run `52676005326`（`a8a72b6`）已完成并 success（`Typecheck & Build` + `Admin E2E (Playwright)`），该 flake 未在 Linux CI 复现。
+  - `pnpm typecheck`/`pnpm build`/`pnpm test` 已在本地全绿，T-013 CI（`a8a72b6`）已全部通过（见 §5）。
 - **后续建议**：若本机全量 flake 持续影响后续任务，建议 lead 评估统一方案（如 dev 模式测试重试或测试使用生产构建），不在本任务范围；`06-acceptance/uat-checklist.md` 的 CR-001 复验项由 lead 更新。
