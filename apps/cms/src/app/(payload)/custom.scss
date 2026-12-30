@@ -4495,6 +4495,10 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
   color: var(--brand-900);
   font-size: var(--fs-sm);
 }
+/* 未选中行时 Payload 仍会渲染空 .list-header__actions 容器（ListSelection 返回 null）：隐藏空容器，避免常驻空批量条 */
+.template-default :is(.collection-list--posts, .collection-list--products) .list-header__actions:empty {
+  display: none;
+}
 .template-default :is(.collection-list--posts, .collection-list--products) .list-header__actions .list-selection {
   margin-bottom: 0;
   color: var(--brand-900);

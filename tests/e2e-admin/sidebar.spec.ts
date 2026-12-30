@@ -343,3 +343,47 @@ test.describe('侧边导航原型化（AC-011）', () => {
     await expect(contentGroup.locator('.nav__link').first()).toBeVisible({ timeout: 10_000 })
   })
 })
+
+// 移动端行为（AC-011）：≤768px 模板内置 nav-toggler 隐藏，由顶栏移动端菜单按钮展开侧栏，
+// 侧栏宽 84vw（≤480px 断点），顶部关闭按钮可收起（收起后 aside 重新 inert）。
+test.describe('侧边导航移动端行为（AC-011）', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('窄屏（390×844）：移动端菜单按钮展开侧栏（约 84vw）、显示品牌块，关闭按钮可收起', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    await page.goto('/admin')
+    await expect(page.locator('.dash-view')).toBeVisible({ timeout: 90_000 })
+    const nav = page.locator('aside.nav')
+    await expect(nav).toHaveClass(/nav--nav-hydrated/, { timeout: 60_000 })
+
+    const wasOpen = await nav.evaluate((el) => el.classList.contains('nav--nav-open'))
+    if (!wasOpen) {
+      const mobileToggler = page.locator('.app-header__mobile-nav-toggler')
+      await expect(mobileToggler, '窄屏应显示顶栏移动端菜单按钮').toBeVisible()
+      await mobileToggler.click()
+      await expect(nav).toHaveClass(/nav--nav-open/, { timeout: 30_000 })
+      await expect(nav).not.toHaveAttribute('inert', '')
+    }
+
+    // 窄屏侧栏宽度 84vw（390 × 0.84 ≈ 327.6px），品牌块与导航项可见
+    const box = await nav.boundingBox()
+    expect(box, '展开后的移动端侧栏应有可见边界').not.toBeNull()
+    if (box) {
+      expect(box.width, `移动端侧栏宽度应约 84vw（实际 ${box.width}）`).toBeGreaterThanOrEqual(325)
+      expect(box.width, `移动端侧栏宽度应约 84vw（实际 ${box.width}）`).toBeLessThanOrEqual(330)
+    }
+    await expect(page.locator('aside.nav .sidebar-brand .brand__mark')).toBeVisible()
+    await expect(page.locator('aside.nav .nav__link#nav-dashboard .nav__link-label')).toHaveText(
+      '仪表盘',
+    )
+
+    // 侧栏顶部移动端关闭按钮可收起
+    const close = page.locator('aside.nav .nav__mobile-close')
+    await expect(close, '展开的移动端侧栏应显示关闭按钮').toBeVisible()
+    await close.click()
+    await expect(nav).not.toHaveClass(/nav--nav-open/, { timeout: 15_000 })
+    await expect(nav).toHaveAttribute('inert', '')
+  })
+})

@@ -15,6 +15,8 @@ const AUTH_FILE = path.resolve(__dirname, '../.output/admin-auth.json')
 const BRAND_700 = 'rgb(15, 118, 110)' // --brand-700 #0f766e
 const BRAND_600 = 'rgb(13, 148, 136)' // --brand-600 #0d9488
 const BRAND_100 = 'rgb(204, 251, 241)' // --brand-100 #ccfbf1
+const BRAND_50 = 'rgb(240, 253, 250)' // --brand-50 #f0fdfa
+const BRAND_200 = 'rgb(153, 246, 228)' // --brand-200 #99f6e4
 const GRAY_900 = 'rgb(26, 38, 35)' // --gray-900 #1a2623
 const GRAY_700 = 'rgb(63, 79, 75)' // --gray-700 #3f4f4b
 const GRAY_600 = 'rgb(86, 104, 99)' // --gray-600 #566863
@@ -377,6 +379,36 @@ test.describe('列表页头部与筛选工具栏原型化（CR-001 T-012：AC-01
     await expect(columnsPanel.locator('.pill-selector')).toBeVisible()
     await columnsBtn.click()
     await expect(columnsBtn).toHaveAttribute('aria-expanded', 'false')
+
+    // 批量选择功能保留且重绘为原型 bulkbar（AC-014「批量」）：
+    // 未选中行时头部 actions 为空容器，不应渲染空批量条；勾选一行后出现 --brand-50 底 + --brand-200 描边批量条
+    const headerActions = page.locator('.list-header__actions')
+    await expect(headerActions, '未选中行时不应显示空的批量选择条').toBeHidden()
+
+    const rowCheckbox = page
+      .locator('.collection-list__tables tbody .select-row input[type="checkbox"]')
+      .first()
+    await expect(rowCheckbox).toBeVisible()
+    await rowCheckbox.check()
+    await expect(headerActions).toBeVisible()
+    const selection = headerActions.locator('.list-selection')
+    await expect(selection).toBeVisible()
+    await expect(selection).toContainText('1')
+    const bulkStyle = await readStyle(headerActions)
+    expect(bulkStyle.background, '批量条底色应为 --brand-50').toBe(BRAND_50)
+    expect(bulkStyle.borderColor, '批量条描边应为 --brand-200').toBe(BRAND_200)
+    expect(bulkStyle.borderRadius, '批量条圆角应为 8px').toBe('8px')
+    const bulkBox = await headerActions.boundingBox()
+    const headerTitleBox = await page.locator('.list-header__title').boundingBox()
+    expect(bulkBox, '批量条应有可见边界').not.toBeNull()
+    expect(headerTitleBox).not.toBeNull()
+    if (bulkBox && headerTitleBox) {
+      expect(bulkBox.y, '批量条应位于标题下方（bulk 网格行）').toBeGreaterThanOrEqual(
+        headerTitleBox.y + headerTitleBox.height - 1,
+      )
+    }
+    await rowCheckbox.uncheck()
+    await expect(headerActions, '取消勾选后批量条应隐藏').toBeHidden()
 
     await assertNoPageOverflow(page, '文章列表工具栏')
   })
