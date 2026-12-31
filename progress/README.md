@@ -49,8 +49,9 @@
 `.github/workflows/progress.yml` 会在以下时机运行：
 
 - 手动 `workflow_dispatch`；
-- 每天北京时间 09:00（UTC 01:00，`0 1 * * *`）；
 - push 到 `main` 且变更路径包含 `progress/progress-data.json`、`progress/dashboard.config.json`、`progress/index.html` 或 `scripts/generate-progress.mjs`。
+
+> 每日定时（原 `schedule: cron '0 1 * * *'`，北京时间 09:00）已按 FEAT-007 CR-001 方案 B / Q-002 移除，以减少 GitHub Actions 分钟消耗；看板数据仅在 push 或手动触发时刷新。
 
 工作流使用 `permissions: contents: write` 和串行 `concurrency`：运行 `node scripts/generate-progress.mjs` 后，若 `PROGRESS.md` / `progress/index.html` 有差异，则由 `github-actions[bot]`（`41898282+github-actions[bot]@users.noreply.github.com`）提交 `chore(progress): refresh dashboard [skip ci]` 并 push；无差异直接成功。
 
