@@ -121,13 +121,13 @@ pnpm exec playwright test --config tests/playwright.config.ts works.spec.ts --pr
 ## 5. 提交、推送与 CI
 
 - 代码/测试/夹具提交：`99c553c`（`feat(FEAT-006): add /works works showcase page with sorting and external links [T-002]`，7 文件：`WorkCard.astro`、`works/index.astro`、`cms.ts`、`style-07b-extra.css`、`tests/fixtures/cms/products.json`、`tests/e2e/works.spec.ts`、`tests/e2e/cross-page.spec.ts`）。
-- 报告提交：见本文件所在提交（`docs(FEAT-006): add T-002 delivery report [T-002]`）。
-- 推送状态：待本报告提交后 `git push origin main` 一并记录（见 §5.2 回填）。
-- CI 状态：待回填（push 后单次 `gh run list --branch main --limit 3`，不轮询）。
-
-### 5.1 待回填占位
-- 推送：待回填
-- CI：待回填
+- 报告提交：`be94381`（`docs(FEAT-006): add T-002 delivery report [T-002]`）。
+- CI 状态回填提交：`docs(FEAT-006): backfill T-002 push and CI status [T-002]`（本段所在提交，见 `git log -1`）。
+- 推送状态：**已推送 `main`**（`git push origin main` 输出 `e569ca3..be94381  main -> main`；回填提交同样推送）。
+- CI 状态（push 后单次 `gh run list --branch main --limit 3`，**未轮询等待**，查询时刻 run 仍在排队）：
+  - `CI` run `52932920213`：`queued`（提交 `be94381`，2026-12-31T08:38:52Z 触发）→ https://github.com/TSamSun/Monorepo/actions/runs/52932920213
+  - `Build & Deploy` run `52932920215`：`waiting`（同提交）→ https://github.com/TSamSun/Monorepo/actions/runs/52932920215
+  - 列表同时可见上一条历史 run `CI` `52931224689`（T-001 backfill 提交 `e569ca3`）`completed / failure`（8s，与 STATUS 记录的历史 GitHub 计费/额度阻塞一致，非本次代码失败）；本次 run 是否被计费阻塞需后续 `/status` 或 T-006 复核，本任务不本地轮询、不改 CI。
 
 ---
 
