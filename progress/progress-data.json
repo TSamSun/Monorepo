@@ -107,12 +107,15 @@
         "commit abc3b4f",
         "commit 47c62ee",
         "commit 5640a0f",
+        "commit 48a7a38",
+        "commit 32830df",
         ".github/workflows/",
         "deploy/github-actions.md",
-        "GitHub Actions 最新 Build & Deploy run 50725842882 成功"
+        "GitHub Actions 最新 Build & Deploy run 50725842882 成功",
+        "FEAT-007（2026-12-31 验收通过）：ci.yml 增加 concurrency/push paths-ignore/changes+admin-e2e 路径门控；progress.yml 移除每日定时"
       ],
       "dependencies": ["M1-02"],
-      "notes": "生产使用 npmmirror 加速构建。"
+      "notes": "生产使用 npmmirror 加速构建。仓库已 public（2026-12-31），标准 runner Actions 分钟免费；FEAT-007 降低推送级 CI 消耗。"
     },
     {
       "id": "M1-04",
@@ -148,14 +151,16 @@
       "completedAt": "2026-12-17",
       "evidence": [
         "commit 4b029f8",
+        "commit 457cd76",
         "deploy/README.md",
         "deploy/github-actions.md",
         "deploy/media.md",
         "scripts/regression-immersive-save.mjs",
-        "线上 /healthz 与 /api/health 返回 200"
+        "线上 /healthz 与 /api/health 返回 200",
+        "FEAT-008（2026-12-31 验收通过）：deploy 文档脱敏（真实 IP/SSH 用户/部署路径/COS 桶名→占位符）"
       ],
       "dependencies": ["M1-03"],
-      "notes": "deploy/README.md 仅含手工 pg_dump 示例，无自动备份方案。"
+      "notes": "deploy/README.md 仅含手工 pg_dump 示例，无自动备份方案。仓库 public 后历史与 DNS 仍可查服务器 IP；服务器 SSH 加固清单见 FEAT-008 T-001 报告 §5（由用户执行）。"
     },
     {
       "id": "M2-01",

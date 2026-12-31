@@ -92,7 +92,7 @@ pie showData
 | M1-02 | Docker Compose 与 Nginx 反向代理 | 已完成 | P0 | M1 | 林栈 | `commit 180ae51`<br>deploy/docker-compose.yml |
 | M1-03 | GitHub Actions CI 与服务器本地构建部署 | 已完成 | P0 | M1 | 林栈 | `commit b3cdbe0`<br>`commit abc3b4f` |
 | M1-04 | 域名解析、HTTPS 与证书自动续期 | 已完成 | P0 | M1 | 林栈 | `commit 33d50a9`<br>`commit 7fa933e` |
-| M1-05 | 部署文档、健康检查与回归脚本 | 已完成 | P1 | M1 | 林栈 | `commit 4b029f8`<br>deploy/README.md |
+| M1-05 | 部署文档、健康检查与回归脚本 | 已完成 | P1 | M1 | 林栈 | `commit 4b029f8`<br>`commit 457cd76` |
 | M2-01 | Posts / Products 内容模型与多语言字段预留 | 已完成 | P0 | M2 | 林栈 | `commit 64a3fee`<br>apps/cms/src/collections/Posts.ts |
 | M2-02 | 文章列表/详情 SSR 与发布秒级可见 | 已完成 | P0 | M2 | 林栈 | `commit 64a3fee`<br>`commit 2769f29` |
 | M2-03 | 草稿预览 Token 与 noindex | 已完成 | P0 | M2 | 林栈 | `commit 64a3fee`<br>README.md 草稿预览章节 |
