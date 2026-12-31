@@ -289,22 +289,6 @@
       });
     });
   }
-
-  /* ---------- 侧栏标签点击筛选 ---------- */
-  $$('[data-blog-filter-link]').forEach(function (el) {
-    el.addEventListener('click', function (e) {
-      var tag = el.getAttribute('data-blog-filter-link') || 'all';
-      var target = blogFilterBtns.filter(function (b) {
-        return b.getAttribute('data-blog-filter') === tag;
-      })[0];
-      if (target) {
-        e.preventDefault();
-        target.click();
-        var list = $('[data-blog-list]');
-        if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
-  });
 })();
 
 /* ---------- 二维码放大灯箱 ---------- */

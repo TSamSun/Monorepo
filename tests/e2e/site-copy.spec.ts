@@ -5,8 +5,8 @@ import path from 'node:path'
 // FEAT-006 T-003 AC-003（前台）：全站「作品」文案与导航
 // 覆盖：主导航（桌面 + 移动）四项 href/文案与当前项高亮（aria-current）、首页 Hero/readout/#works 卡片外链、
 // 页脚 SITEMAP/WORKS 列/全部作品 ↔ 外链属性、搜索弹窗空态文案、/、/works、/about、/blog 可见文案不含「产品」。
-// 口径：文章正文/文章摘要属内容不受 AC-003 约束（原型 design-notes §6-7）；
-//       /blog 侧栏 NEWSLETTER 的「产品更新」文案与 meta description 属 T-004 范围，本 spec 走查时排除 `.aside-sub`。
+// 口径：文章正文/文章摘要属内容不受 AC-003 约束（原型 design-notes §6-7），走查时排除 `.article-body`/`[data-article-body]`/`.post-item p`；
+//       T-004 已清理 /blog 侧栏 NEWSLETTER 与 meta 的「产品」文案，走查不再排除 `.aside-sub`（/blog 可见文案含侧栏须无「产品」）。
 
 interface FixtureWork {
   name: string
@@ -50,7 +50,7 @@ function relIncludes(rel: string | null, token: string): boolean {
   return (rel ?? '').split(/\s+/).includes(token)
 }
 
-/** 采集页面可见文本（排除文章正文/摘要与待 T-004 清理的 /blog NEWSLETTER 区块）。 */
+/** 采集页面可见文本（仅排除文章正文/摘要内容，按原型 design-notes §6-7 口径；不排除侧栏 NEWSLETTER）。 */
 async function copyTextWithoutContent(page: Page): Promise<string> {
   return page.evaluate(() => {
     const clone = document.body.cloneNode(true) as HTMLElement
@@ -58,7 +58,6 @@ async function copyTextWithoutContent(page: Page): Promise<string> {
       '.article-body',
       '[data-article-body]',
       '.post-item p',
-      '.aside-sub',
       '.search-modal',
       'script',
       'style',
@@ -237,7 +236,7 @@ test.describe('站点文案与导航（site-copy.spec · AC-003）', () => {
     expect(soonText).not.toContain('产品')
   })
 
-  test('可见文案不含「产品」：/、/works、/about、/blog（排除文章内容与 T-004 前的 /blog NEWSLETTER 区块）', async ({
+  test('可见文案不含「产品」：/、/works、/about、/blog（含 /blog 侧栏 NEWSLETTER；仅排除文章正文/摘要内容）', async ({
     page,
   }) => {
     for (const target of ['/', '/works', '/about', '/blog']) {

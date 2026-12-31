@@ -40,7 +40,7 @@ function pad(value: number): string {
 
 <BaseLayout
   title="文章 — 工程实践、建站手记与设计思考 | AICOGLAB"
-  description="AICOGLAB 的文章：本地优先、Astro、产品构建与设计思考。"
+  description="AICOGLAB 的文章：本地优先、Astro、作品构建与设计思考。"
   canonical="https://aicoglab.com/blog"
   bodyClass="page-blog"
 >
@@ -178,22 +178,6 @@ function pad(value: number): string {
 
         <aside class="blog-aside" aria-label="文章侧栏">
           <div class="aside-block">
-            <span class="aside-label">TAGS / 标签</span>
-            {
-              tags.length > 0 ? (
-                <div class="tag-cloud">
-                  {tags.map(([tag]) => (
-                    <button type="button" class="tag-cloud-btn" data-blog-filter-link={tag}>
-                      # {tag}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p class="blog-empty">暂无标签</p>
-              )
-            }
-          </div>
-          <div class="aside-block">
             <span class="aside-label">STATUS / 状态</span>
             <ul>
               <li><span>文章总数</span><em>{pad(posts.length)}</em></li>
@@ -205,7 +189,7 @@ function pad(value: number): string {
           <div class="aside-block aside-sub">
             <span class="aside-label">NEWSLETTER / 每月一封</span>
             <h3>实验室来信</h3>
-            <p>产品更新、构建日志，以及最近读到的好东西。订阅功能即将开放，当前不收集邮箱。</p>
+            <p>作品更新、构建日志，以及最近读到的好东西。订阅功能即将开放，当前不收集邮箱。</p>
             <button class="btn btn-solid btn-block" type="button" disabled>订阅即将开放</button>
           </div>
         </aside>
