@@ -94,13 +94,15 @@ async function createProduct(
     data: {
       name,
       slug,
-      summary: `${STAMP} 产品摘要`,
+      summary: `${STAMP} 作品摘要`,
+      // FEAT-006 T-001：linkUrl 必填后，所有建 products 数据必须携带合法 http(s) 链接
+      linkUrl: `https://example.invalid/${slug}`,
       _status: 'draft',
       ...data,
     },
   })
   const text = await res.text()
-  expect(res.status(), `创建产品 ${slug} 失败：${text.slice(0, 400)}`).toBe(201)
+  expect(res.status(), `创建作品 ${slug} 失败：${text.slice(0, 400)}`).toBe(201)
   return String((JSON.parse(text) as { doc: { id: number | string } }).doc.id)
 }
 
@@ -369,6 +371,11 @@ test.describe('媒体删除引用检查（AC-001）', () => {
       coverUrl: ref.url,
       contentMarkdown: `正文插图：![图](${ref.url})`,
     })
+    // FEAT-006 T-001（AC-001、AC-003 后台部分）：作品引用位置标签为「作品 / 作品截图」
+    const productName = `${prefix} 引用作品`
+    const productId = await createProduct(request, `${prefix}-prod`, productName, {
+      screenshots: [{ url: ref.url, alt: `${prefix} 截图` }],
+    })
 
     await openWorkbench(page)
     await searchPrefix(page, prefix)
@@ -417,6 +424,14 @@ test.describe('媒体删除引用检查（AC-001）', () => {
     await expect(refItem.locator(`a[href="/admin/collections/posts/${postId}"]`).first()).toBeVisible()
     await expect(refItem.locator('[data-ref-field="coverUrl"]').first()).toContainText('封面图')
     await expect(refItem.locator('[data-ref-field="contentMarkdown"]').first()).toContainText('Markdown')
+    // 作品引用位置：集合标签「作品」+ 字段标签「作品截图」
+    await expect(refItem).toContainText(productName)
+    await expect(
+      refItem.locator(`a[href="/admin/collections/products/${productId}"]`).first(),
+    ).toBeVisible()
+    const productRefField = refItem.locator('[data-ref-collection="products"][data-ref-field="screenshots"]')
+    await expect(productRefField).toContainText('作品')
+    await expect(productRefField).toContainText('作品截图')
     const refPick = refItem.locator(`input[data-delete-pick="${ref.id}"]`)
     await expect(refPick).toBeDisabled()
     await expect(refPick).not.toBeChecked()

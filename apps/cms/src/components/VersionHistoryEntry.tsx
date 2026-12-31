@@ -15,9 +15,9 @@ interface VersionHistoryEntryProps {
 
 /**
  * 版本历史入口按钮（FEAT-005 T-007 / AC-004）：
- * - 经 Posts/Products 的 `admin.components.edit.beforeDocumentControls` 注册（产品标准编辑页可见）；
+ * - 经 Posts/Products 的 `admin.components.edit.beforeDocumentControls` 注册（作品标准编辑页可见）；
  * - 文章编辑页默认进入沉浸写作覆盖层（底层表单被隐藏），因此 `ImmersiveWriting` topbar 也挂载本组件
- *   （`entrySource="immersive"`），确保文章与产品编辑页入口都可见可操作；
+ *   （`entrySource="immersive"`），确保文章与作品编辑页入口都可见可操作；
  * - 打开后渲染 `VersionHistoryDrawer`（portal 至 body，z-index 高于沉浸写作覆盖层）；
  * - 恢复成功 reload 后读取 sessionStorage 一次性提示并以 `role="status"` Toast 展示（portal 至 body，
  *   即使入口位于被隐藏的底层表单也可见）。

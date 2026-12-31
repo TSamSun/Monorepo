@@ -207,7 +207,7 @@ export interface Post {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * 软件产品信息；产品页在构建时静态生成。
+ * 作品信息；作品页在构建时静态生成。
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "products".
@@ -220,6 +220,17 @@ export interface Product {
    */
   slug: string;
   summary?: string | null;
+  /**
+   * 必填。前台『访问作品』直接使用该地址；允许子域名与外部链接，仅 http/https。
+   */
+  linkUrl: string;
+  /**
+   * 值小者优先；留空按发布时间倒序（排在有排序值的作品之后）。
+   */
+  sortOrder?: number | null;
+  /**
+   * 旧字段（保留）：前台作品页不消费。
+   */
   description?: {
     root: {
       type: string;
@@ -236,11 +247,14 @@ export interface Product {
     [k: string]: unknown;
   } | null;
   /**
-   * COS 媒体库待接入；当前填写外部图片 URL 或留空
+   * COS 媒体库待接入；当前填写外部图片 URL 或留空（作品卡封面，留空用占位画）
    */
   coverUrl?: string | null;
   coverAlt?: string | null;
   tags?: string[] | null;
+  /**
+   * 旧字段（保留）：前台作品页不消费。
+   */
   features?:
     | {
         text: string;
@@ -248,7 +262,7 @@ export interface Product {
       }[]
     | null;
   /**
-   * 当前填写图片 URL（COS 待接）
+   * 旧字段（保留）：前台作品页不消费。当前填写图片 URL（COS 待接）
    */
   screenshots?:
     | {
@@ -258,19 +272,19 @@ export interface Product {
       }[]
     | null;
   /**
-   * 外部视频/演示链接（COS 视频能力待接入）
+   * 旧字段（保留）：前台作品页不消费。外部视频/演示链接（COS 视频能力待接入）
    */
   videoUrl?: string | null;
   /**
-   * 价格方案标识或购买页引用（支付模块在 M5 接入）
+   * 旧字段（保留）：前台作品页不消费。价格方案标识或购买页引用（支付模块在 M5 接入）
    */
   pricingRef?: string | null;
   /**
-   * 可选。配置后产品列表与详情页展示下载按钮；留空则显示「下载即将开放」。
+   * 旧字段（保留）：前台作品页不消费。历史下载链接（现有记录的作品链接已由迁移从该字段回填）。
    */
   downloadUrl?: string | null;
   /**
-   * 可选。留空默认显示「下载」。
+   * 旧字段（保留）：前台作品页不消费。留空默认显示「下载」。
    */
   downloadLabel?: string | null;
   /**
@@ -626,6 +640,8 @@ export interface ProductsSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   summary?: T;
+  linkUrl?: T;
+  sortOrder?: T;
   description?: T;
   coverUrl?: T;
   coverAlt?: T;

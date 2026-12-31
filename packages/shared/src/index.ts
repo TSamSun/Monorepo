@@ -108,6 +108,10 @@ export interface ProductSummary {
   name: string
   slug: string
   summary?: string | null
+  /** FEAT-006 T-001：作品链接（必填，仅 http/https；前台「访问作品」外链） */
+  linkUrl?: string | null
+  /** FEAT-006 T-001：排序（数字、可空；值小者优先，空值按发布时间倒序排在后面） */
+  sortOrder?: number | null
   coverUrl?: string | null
   coverAlt?: string | null
   tags?: string[] | null

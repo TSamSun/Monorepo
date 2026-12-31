@@ -6,11 +6,12 @@ import path from 'node:path'
 // 覆盖：
 // - 文章列表批量条出现原生「批量发布」按钮（中文 aria-label/文案），批量删除按钮仍存在可用（未弱化）；
 // - 确认弹窗中文标题/说明/「取消」「确认」「发布中…」，说明含：已发布自动跳过、未填写发布时间自动补当前时间、
-//   文章发布后前台即时生效、产品页为构建时生成需下次构建后生效；无未翻译英文关键文案；
+//   文章发布后前台即时生效、作品页为构建时生成需下次构建后生效；无未翻译英文关键文案；
 // - 确认后：草稿变为已发布且 publishedAt 自动补齐；已发布项被原生 `_status not_equals published` 跳过（publishedAt/updatedAt 不变）；
-//   计数 Toast 中文（`已成功更新 N 个文章/产品`）；成功后批量条隐藏；
+//   计数 Toast 中文（`已成功更新 N 个文章/作品`）；成功后批量条隐藏；
 // - 取消确认不发布（仍为草稿、publishedAt 为空）；
-// - 产品列表同构：确认弹窗中文且含产品页构建时生成/需下次构建提示；草稿发布成功补 publishedAt，已发布跳过。
+// - 作品列表同构：确认弹窗中文且含作品页构建时生成/需下次构建提示；草稿发布成功补 publishedAt，已发布跳过。
+// FEAT-006 T-001（AC-001、AC-003 后台部分）：products 集合改为「作品」口径（弹窗/Toast 文案），建数据补 linkUrl 必填值。
 // 数据前缀 e2e-t6-，beforeAll 建数据、afterAll 按 id + 前缀兜底清理并断言无残留。
 
 const PREFIX = `e2e-t6-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
@@ -58,6 +59,8 @@ async function createEntry(
           name: title,
           slug,
           summary: `${PREFIX} summary`,
+          // FEAT-006 T-001：linkUrl 必填后，所有建 products 数据必须携带合法 http(s) 链接
+          linkUrl: `https://example.invalid/${slug}`,
           ...(isDraft ? {} : { _status: 'published' }),
         }
   const res = await api.post(`/api/${collection}${isDraft ? '?draft=true' : ''}`, { data })
@@ -125,7 +128,7 @@ test.beforeAll(async ({ playwright }) => {
   const cancelDoc = await createEntry('posts', postCancelTitle, `${PREFIX}-post-cancel`, 'draft')
   postCancelId = cancelDoc.id as number | string
 
-  productPublishedTitle = `${PREFIX} 已发布产品`
+  productPublishedTitle = `${PREFIX} 已发布作品`
   productPublishedAt = ''
   productPublishedUpdatedAt = ''
   const publishedProduct = await createEntry(
@@ -137,9 +140,9 @@ test.beforeAll(async ({ playwright }) => {
   productPublishedId = publishedProduct.id as number | string
   productPublishedAt = String(publishedProduct.publishedAt ?? '')
   productPublishedUpdatedAt = String(publishedProduct.updatedAt ?? '')
-  expect(productPublishedAt, '已发布产品应已有 publishedAt').toBeTruthy()
+  expect(productPublishedAt, '已发布作品应已有 publishedAt').toBeTruthy()
 
-  productDraftTitle = `${PREFIX} 草稿产品`
+  productDraftTitle = `${PREFIX} 草稿作品`
   const draftProduct = await createEntry('products', productDraftTitle, `${PREFIX}-prod-draft`, 'draft')
   productDraftId = draftProduct.id as number | string
 })
@@ -160,7 +163,7 @@ test.afterAll(async () => {
     }
   }
   expect(await countByPrefix('posts'), '清理后不应残留 e2e-t6- 文章').toBe(0)
-  expect(await countByPrefix('products'), '清理后不应残留 e2e-t6- 产品').toBe(0)
+  expect(await countByPrefix('products'), '清理后不应残留 e2e-t6- 作品').toBe(0)
   await api.dispose()
 })
 
@@ -250,7 +253,7 @@ test.describe('批量发布确认（FEAT-005 T-006：AC-003 批量增强）', ()
     await expect(body).toContainText('自动跳过')
     await expect(body).toContainText('未填写发布时间的会自动补为当前时间')
     await expect(body).toContainText('文章发布后前台立即生效')
-    await expect(body).toContainText('产品页为构建时生成，需下次构建后生效')
+    await expect(body).toContainText('作品页为构建时生成，需下次构建后生效')
 
     await expect(dialog.locator('#confirm-cancel')).toHaveText('取消')
     await expect(dialog.locator('#confirm-action')).toHaveText('确认')
@@ -306,7 +309,7 @@ test.describe('批量发布确认（FEAT-005 T-006：AC-003 批量增强）', ()
     expect(doc.publishedAt ?? null, '取消后 publishedAt 应为空').toBeNull()
   })
 
-  test('产品列表：确认弹窗中文含产品页构建时生成提示，草稿发布补 publishedAt 并跳过已发布', async ({
+  test('作品列表：确认弹窗中文含作品页构建时生成提示，草稿发布补 publishedAt 并跳过已发布', async ({
     page,
     request,
   }) => {
@@ -317,7 +320,7 @@ test.describe('批量发布确认（FEAT-005 T-006：AC-003 批量增强）', ()
     await expect(selection(page)).toContainText('已选 2 个')
 
     const selectionText = await selection(page).innerText()
-    expect(selectionText, '产品批量条应提供中文「批量发布」按钮').toContain('批量发布')
+    expect(selectionText, '作品批量条应提供中文「批量发布」按钮').toContain('批量发布')
 
     await publishManyButton(page).click()
     const dialog = confirmDialog(page)
@@ -325,29 +328,29 @@ test.describe('批量发布确认（FEAT-005 T-006：AC-003 批量增强）', ()
     await expect(dialog.locator('h1')).toHaveText('确认批量发布')
 
     const body = dialog.locator('.confirmation-modal__content p')
-    await expect(body).toContainText('即将批量发布所选的产品')
-    await expect(body).toContainText('已发布的产品会自动跳过')
-    await expect(body).toContainText('产品页为构建时生成，需下次构建后生效')
+    await expect(body).toContainText('即将批量发布所选的作品')
+    await expect(body).toContainText('已发布的作品会自动跳过')
+    await expect(body).toContainText('作品页为构建时生成，需下次构建后生效')
     await expect(dialog.locator('#confirm-cancel')).toHaveText('取消')
     await expect(dialog.locator('#confirm-action')).toHaveText('确认')
 
     await dialog.locator('#confirm-action').click()
 
     await expect(
-      page.locator('.payload-toast-item').filter({ hasText: '已成功更新 1 个产品' }),
-      '成功后应出现中文计数 Toast「已成功更新 1 个产品」',
+      page.locator('.payload-toast-item').filter({ hasText: '已成功更新 1 个作品' }),
+      '成功后应出现中文计数 Toast「已成功更新 1 个作品」',
     ).toBeVisible({ timeout: 30_000 })
     await expect(dialog).toBeHidden({ timeout: 30_000 })
 
     const draftAfter = await getDoc(request, 'products', productDraftId)
-    expect(draftAfter._status, '草稿产品应已发布').toBe('published')
-    expect(draftAfter.publishedAt, '草稿产品 publishedAt 应自动补齐').toBeTruthy()
+    expect(draftAfter._status, '草稿作品应已发布').toBe('published')
+    expect(draftAfter.publishedAt, '草稿作品 publishedAt 应自动补齐').toBeTruthy()
     expect(Number.isNaN(new Date(String(draftAfter.publishedAt)).getTime())).toBeFalsy()
 
     const publishedAfter = await getDoc(request, 'products', productPublishedId)
     expect(publishedAfter._status).toBe('published')
-    expect(publishedAfter.publishedAt, '已发布产品 publishedAt 不应被改写').toBe(productPublishedAt)
-    expect(publishedAfter.updatedAt, '已发布产品 updatedAt 不应被改写（跳过）').toBe(
+    expect(publishedAfter.publishedAt, '已发布作品 publishedAt 不应被改写').toBe(productPublishedAt)
+    expect(publishedAfter.updatedAt, '已发布作品 updatedAt 不应被改写（跳过）').toBe(
       productPublishedUpdatedAt,
     )
   })

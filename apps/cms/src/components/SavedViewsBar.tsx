@@ -19,7 +19,7 @@ import { useModalFocusTrap } from './modal-focus'
  *   preset.where 覆盖生成归一化 where（清空搜索后旧关键词条件残留）；该条件对结果无过滤影响；
  * - 当前视图：URL 的 preset 与当前条件（状态+搜索）同时匹配已保存视图时高亮该视图，否则回到默认视图
  *   （手动切 tab/搜索 → 默认视图，保留视图本身）；
- * - 原生 `QueryPresetBar`（.query-preset-bar）由 custom.scss 在文章/产品列表作用域隐藏，仅保留自定义 chips 条；
+ * - 原生 `QueryPresetBar`（.query-preset-bar）由 custom.scss 在文章/作品列表作用域隐藏，仅保留自定义 chips 条；
  * - 弹窗（保存/重命名/删除确认）经 portal 挂 body，复用 `useModalFocusTrap`（焦点陷阱/Esc/归还焦点）；
  *   名称校验：必填、trim、≤20 字、同集合内不可同名（中文错误提示）；删除仅删除视图条件本身，不影响内容文档。
  */
@@ -157,7 +157,7 @@ function viewMeta(view: SavedView): string {
 
 function collectionLabel(collectionSlug: CollectionSlug | undefined): string {
   if (collectionSlug === 'posts') return '文章'
-  if (collectionSlug === 'products') return '产品'
+  if (collectionSlug === 'products') return '作品'
   return collectionSlug || ''
 }
 
@@ -767,7 +767,7 @@ const SavedViewDialogHost: React.FC<DialogHostProps> = ({
                 确定删除保存的视图「<strong>{modal.view.title}</strong>」？
               </p>
               <p className="saved-views-dialog__hint">
-                仅删除视图条件本身，不影响任何文章/产品。删除后当前列表将回到默认视图。
+                仅删除视图条件本身，不影响任何文章/作品。删除后当前列表将回到默认视图。
               </p>
             </div>
           ) : null}

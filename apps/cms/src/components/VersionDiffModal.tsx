@@ -39,7 +39,7 @@ type SnapshotState = 'loading' | 'loaded' | 'error'
  * 版本差异弹窗（FEAT-005 T-007 / AC-004）：
  * - 打开时经 `GET /api/{slug}/versions/:versionId?depth=0` 读取该版本完整快照（失败可重试）；
  * - 字段级差异：左侧当前编辑内容（表单数据），右侧该版本快照；标注是否变化（data-diff-changed）；
- * - 正文快照：文章 Markdown 原文 / Lexical 纯文本摘要；产品详细介绍纯文本摘要（空则友好提示）；
+ * - 正文快照：文章 Markdown 原文 / Lexical 纯文本摘要；作品详细介绍纯文本摘要（空则友好提示）；
  * - 仅只读展示，不修改任何数据；「恢复此版本」交由上层确认弹窗执行。
  */
 export const VersionDiffModal: React.FC<VersionDiffModalProps> = ({

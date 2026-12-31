@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import path from 'node:path'
 
 // FEAT-003 CR-001 T-012（AC-014、AC-015；回归 AC-004 / AC-008）：
-// 文章/产品列表页头部原型化（左侧标题+说明、右侧品牌主色中文「新建文章/新建产品」CTA）
+// 文章/作品列表页头部原型化（左侧标题+说明、右侧品牌主色中文「新建文章/新建作品」CTA）
 // 与筛选/搜索工具栏原型化（卡片容器、状态 tab + 搜索框同一行、结果数、列/筛选次级按钮与面板）。
 // 视觉基线：prototypes/FEAT-003/styles.css（.page-head/.page-title/.page-desc/.card/.toolbar/.filter-tabs/.search）。
 // 测试数据前缀 e2e-t12-<stamp>，beforeAll 经 API 创建、afterAll 经 API 清理（不污染其他用例，尤其 tokens 空态断言）。
@@ -25,7 +25,8 @@ const GRAY_200 = 'rgb(220, 229, 225)' // --gray-200 #dce5e1
 const WHITE = 'rgb(255, 255, 255)'
 
 const POSTS_DESC = '文章支持草稿与发布；发布后无需重建，前台 SSR 页面立即生效。'
-const PRODUCTS_DESC = '软件产品信息；产品页在构建时静态生成。'
+// FEAT-006 T-001（AC-001、AC-003 后台部分）：products 集合改为「作品」口径（description/标题/CTA 文案）
+const PRODUCTS_DESC = '作品信息；作品页在构建时静态生成。'
 
 type Collection = 'posts' | 'products'
 type DocRecord = { collection: Collection; id: number | string }
@@ -58,6 +59,8 @@ async function createEntry(
           name: title,
           slug,
           summary: `${STAMP} summary`,
+          // FEAT-006 T-001：linkUrl 必填后，所有建 products 数据必须携带合法 http(s) 链接
+          linkUrl: `https://example.invalid/${slug}`,
           ...(isDraft ? {} : { _status: 'published' }),
         }
   const res = await api.post(`/api/${collection}${isDraft ? '?draft=true' : ''}`, { data })
@@ -73,8 +76,8 @@ test.beforeAll(async ({ playwright }) => {
   api = await playwright.request.newContext({ baseURL: BASE_URL, storageState: AUTH_FILE })
   postPublishedTitle = `${STAMP} 已发布文章`
   postDraftTitle = `${STAMP} 草稿文章`
-  productPublishedTitle = `${STAMP} 已发布产品`
-  productDraftTitle = `${STAMP} 草稿产品`
+  productPublishedTitle = `${STAMP} 已发布作品`
+  productDraftTitle = `${STAMP} 草稿作品`
   await createEntry('posts', postPublishedTitle, `${STAMP}-post-pub`, 'published')
   await createEntry('posts', postDraftTitle, `${STAMP}-post-draft`, 'draft')
   await createEntry('products', productPublishedTitle, `${STAMP}-prod-pub`, 'published')
@@ -208,11 +211,11 @@ test.describe('列表页头部与筛选工具栏原型化（CR-001 T-012：AC-01
     await assertNoPageOverflow(page, '文章列表头部')
   })
 
-  test('产品列表头部同构：标题/说明/中文「新建产品」CTA（AC-015）', async ({ page }) => {
+  test('作品列表头部同构：标题/说明/中文「新建作品」CTA（AC-015 / FEAT-006 AC-001）', async ({ page }) => {
     test.setTimeout(300_000)
     await openList(page, 'products')
 
-    await expect(page.locator('.list-header__title')).toHaveText('产品')
+    await expect(page.locator('.list-header__title')).toHaveText('作品')
     const desc = page.locator('.list-page-head__desc')
     await expect(desc).toBeVisible()
     await expect(desc).toHaveText(PRODUCTS_DESC)
@@ -220,13 +223,13 @@ test.describe('列表页头部与筛选工具栏原型化（CR-001 T-012：AC-01
     await expect(page.locator('.list-header__title-actions')).toBeHidden()
     const cta = page.locator('.list-page-head__create')
     await expect(cta).toBeVisible()
-    await expect(cta).toHaveText('新建产品')
+    await expect(cta).toHaveText('新建作品')
     await expect(cta).toHaveAttribute('href', '/admin/collections/products/create')
     const ctaStyle = await readStyle(cta)
     expect(ctaStyle.background).toBe(BRAND_700)
     expect(ctaStyle.color).toBe(WHITE)
     expect(ctaStyle.borderRadius).toBe('8px')
-    await expect(page.getByRole('link', { name: '新建产品' })).toHaveCount(1)
+    await expect(page.getByRole('link', { name: '新建作品' })).toHaveCount(1)
 
     const titleBox = await page.locator('.list-header__title').boundingBox()
     const ctaBox = await cta.boundingBox()
@@ -245,7 +248,7 @@ test.describe('列表页头部与筛选工具栏原型化（CR-001 T-012：AC-01
       expect(Math.abs(ctaBox.y - titleBox.y)).toBeLessThanOrEqual(16)
     }
 
-    await assertNoPageOverflow(page, '产品列表头部')
+    await assertNoPageOverflow(page, '作品列表头部')
   })
 
   test('文章列表工具栏：卡片容器、状态 tab 与搜索框同行、样式、结果数与列/筛选次级按钮（AC-014）', async ({
@@ -413,7 +416,7 @@ test.describe('列表页头部与筛选工具栏原型化（CR-001 T-012：AC-01
     await assertNoPageOverflow(page, '文章列表工具栏')
   })
 
-  test('产品列表工具栏同构 + 状态 tab 过滤与搜索组合不回归（AC-014、AC-004）', async ({ page }) => {
+  test('作品列表工具栏同构 + 状态 tab 过滤与搜索组合不回归（AC-014、AC-004）', async ({ page }) => {
     test.setTimeout(300_000)
     await openList(page, 'products')
 
@@ -455,6 +458,6 @@ test.describe('列表页头部与筛选工具栏原型化（CR-001 T-012：AC-01
     await expect(table).toContainText(productDraftTitle)
     await expect(page.locator('.status-tabs__result')).toHaveText(/筛选出 \d+ 条/)
 
-    await assertNoPageOverflow(page, '产品列表工具栏')
+    await assertNoPageOverflow(page, '作品列表工具栏')
   })
 })

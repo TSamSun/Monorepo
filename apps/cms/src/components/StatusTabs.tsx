@@ -5,7 +5,7 @@ import { useListQuery } from '@payloadcms/ui'
 import type { Where } from 'payload'
 
 /**
- * 文章/产品列表状态筛选 tab（FEAT-003 T-005 / AC-004；CR-001 T-012 / AC-014 起注册在 beforeListTable，
+ * 文章/作品列表状态筛选 tab（FEAT-003 T-005 / AC-004；FEAT-006 T-001 改作品文案；CR-001 T-012 / AC-014 起注册在 beforeListTable，
  * 位于列表卡片工具栏内，与搜索框同行）。
  * - 全部 / 草稿 / 已发布：点击经 useListQuery().handleWhereChange 写入/清除 `_status` 条件，
  *   保留其他 where 条件与 search（mergeQuery 仅替换 where，search 原样保留）。

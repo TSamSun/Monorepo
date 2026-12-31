@@ -27,7 +27,7 @@ const NAV_GROUP_LABELS = ['概览', '内容', '素材', '配置', '系统']
 const NAV_LINKS: Array<{ id: string; name: string }> = [
   { id: 'nav-dashboard', name: '仪表盘' },
   { id: 'nav-posts', name: '文章' },
-  { id: 'nav-products', name: '产品' },
+  { id: 'nav-products', name: '作品' },
   { id: 'nav-media', name: '媒体库' },
   { id: 'nav-ai-providers', name: 'AI 供应商' },
   { id: 'nav-stock-providers', name: '图库供应商' },

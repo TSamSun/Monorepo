@@ -365,10 +365,14 @@ const POST_FIELDS: VersionFieldDef[] = [
   { key: 'seo.metaDescription', label: 'SEO 描述' },
 ]
 
+// FEAT-006 T-001（AC-001、AC-003 后台部分）：products 集合改为「作品」口径（字段标签同步），
+// 并增补 linkUrl（作品链接）/ sortOrder（排序）两行，使版本差异/恢复可见新字段（行为不变）。
 const PRODUCT_FIELDS: VersionFieldDef[] = [
-  { key: 'name', label: '产品名称' },
+  { key: 'name', label: '作品名称' },
   { key: 'slug', label: 'Slug' },
   { key: 'summary', label: '摘要' },
+  { key: 'linkUrl', label: '作品链接' },
+  { key: 'sortOrder', label: '排序' },
   { key: '_status', label: '状态', format: formatStatusLabel },
   { key: 'publishedAt', label: '发布时间', format: formatDateTimeValue },
   { key: 'tags', label: '标签', format: formatTagsValue },
@@ -376,7 +380,7 @@ const PRODUCT_FIELDS: VersionFieldDef[] = [
   { key: 'downloadUrl', label: '下载链接 URL' },
   { key: 'downloadLabel', label: '下载按钮文案' },
   { key: 'features', label: '核心功能', format: formatFeaturesValue },
-  { key: 'screenshots', label: '产品截图', format: formatScreenshotsValue },
+  { key: 'screenshots', label: '作品截图', format: formatScreenshotsValue },
   { key: 'videoUrl', label: '演示视频 URL' },
 ]
 
@@ -426,7 +430,7 @@ export function getVersionSlug(snapshot: unknown): string {
 
 export function getCollectionLabel(collectionSlug: string): string {
   if (collectionSlug === 'posts') return '文章'
-  if (collectionSlug === 'products') return '产品'
+  if (collectionSlug === 'products') return '作品'
   return '文档'
 }
 

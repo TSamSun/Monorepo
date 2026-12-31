@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test'
 const NAV_GROUP_LABELS = ['概览', '内容', '素材', '配置', '系统']
 
 const GROUP_ENTITIES: Array<{ group: string; entities: string[] }> = [
-  { group: '内容', entities: ['文章', '产品'] },
+  { group: '内容', entities: ['文章', '作品'] },
   { group: '素材', entities: ['媒体库'] },
   { group: '配置', entities: ['AI 供应商', '图库供应商', '站点设置'] },
   { group: '系统', entities: ['用户管理'] },
@@ -16,7 +16,7 @@ const GROUP_ENTITIES: Array<{ group: string; entities: string[] }> = [
 
 const NAV_TARGETS: Array<{ group: string; name: string; path: string; ready: string }> = [
   { group: '内容', name: '文章', path: '/admin/collections/posts', ready: '.list-header' },
-  { group: '内容', name: '产品', path: '/admin/collections/products', ready: '.list-header' },
+  { group: '内容', name: '作品', path: '/admin/collections/products', ready: '.list-header' },
   { group: '素材', name: '媒体库', path: '/admin/collections/media', ready: '.list-header' },
   { group: '配置', name: 'AI 供应商', path: '/admin/collections/ai-providers', ready: '.provider-list' },
   {

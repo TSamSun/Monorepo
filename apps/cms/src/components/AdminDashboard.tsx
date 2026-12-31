@@ -234,7 +234,7 @@ export const AdminDashboard: React.FC = () => {
       href: collectionPath('products'),
       icon: 'box',
       count: products.total,
-      label: '产品总数',
+      label: '作品总数',
       meta: [`已发布 ${products.published}`, `草稿 ${products.draft}`],
     },
     {
@@ -466,7 +466,7 @@ export const AdminDashboard: React.FC = () => {
                 <span>真实数据（GET /api/dashboard-stats，no-store）</span>
               </div>
               <div className="dash-note__row">
-                <span>文章 / 产品</span>
+                <span>文章 / 作品</span>
                 <span>已发布 {posts.published + products.published} · 草稿 {posts.draft + products.draft}</span>
               </div>
               <div className="dash-note__row">

@@ -71,6 +71,8 @@ async function createEntry(
           name: title,
           slug,
           summary: `${STAMP} summary`,
+          // FEAT-006 T-001：linkUrl 必填后，所有建 products 数据必须携带合法 http(s) 链接
+          linkUrl: `https://example.invalid/${slug}`,
           ...(isDraft ? {} : { _status: 'published' }),
         }
   const res = await api.post(`/api/${collection}${isDraft ? '?draft=true' : ''}`, { data })
@@ -97,12 +99,12 @@ test.beforeAll(async ({ playwright }) => {
     postDraftTitles.push(title)
   }
   for (const suffix of ['A', 'B']) {
-    const title = `${STAMP} 已发布产品 ${suffix}`
+    const title = `${STAMP} 已发布作品 ${suffix}`
     await createEntry('products', title, `${STAMP}-prod-${suffix.toLowerCase()}`, 'published')
     productPublishedTitles.push(title)
   }
   for (const suffix of ['A', 'B']) {
-    const title = `${STAMP} 草稿产品 ${suffix}`
+    const title = `${STAMP} 草稿作品 ${suffix}`
     await createEntry('products', title, `${STAMP}-prod-draft-${suffix.toLowerCase()}`, 'draft')
     productDraftTitles.push(title)
   }
@@ -387,7 +389,7 @@ test.describe('文章/产品列表状态筛选与徽标（AC-004）', () => {
     await expect(table).toContainText(postPublishedTitles[0])
   })
 
-  test('产品列表：状态 tab 过滤、徽标文案/色值与空态中文文案（同构）', async ({ page }) => {
+  test('作品列表：状态 tab 过滤、徽标文案/色值与空态中文文案（同构）', async ({ page }) => {
     test.setTimeout(300_000)
     await openList(page, 'products')
 
@@ -399,7 +401,7 @@ test.describe('文章/产品列表状态筛选与徽标（AC-004）', () => {
     await expect(tabLocator(page, 'all')).toHaveAttribute('aria-selected', 'true')
 
     const table = listTable(page)
-    // 4 条产品 < 每页 10 条：首屏同时含已发布与草稿
+    // 4 条作品 < 每页 10 条：首屏同时含已发布与草稿
     await expect(table).toContainText(productPublishedTitles[0])
     await expect(table).toContainText(productDraftTitles[0])
     await expect(table.locator('.status-badge.is-published').first()).toHaveText('已发布')
@@ -442,7 +444,7 @@ test.describe('文章/产品列表状态筛选与徽标（AC-004）', () => {
     await expect(table).toContainText(productDraftTitles[0])
     await expect(table).toContainText(productPublishedTitles[0])
 
-    // 产品列表无结果空态同样为中文文案
+    // 作品列表无结果空态同样为中文文案
     await page.locator('#search-filter-input').fill(`no-match-${STAMP}`)
     const empty = page.locator('.no-results')
     await expect(empty).toBeVisible({ timeout: 60_000 })

@@ -1,9 +1,11 @@
 import { expect, test, type APIRequestContext, type Locator, type Page, type Route } from '@playwright/test'
 import path from 'node:path'
 
-// FEAT-005 T-007（AC-004 版本历史）：文章/产品编辑页版本历史抽屉（列表/查看差异/恢复）。
+// FEAT-005 T-007（AC-004 版本历史）：文章/作品编辑页版本历史抽屉（列表/查看差异/恢复）。
+// FEAT-006 T-001（AC-001、AC-003 后台部分）：products 集合改为「作品」口径（差异字段标签「作品名称/作品截图/作品链接/排序」），
+// 建数据补 linkUrl 必填值，linkUrl/sortOrder 进差异表并随恢复回填。
 // 覆盖：
-// - 产品编辑页：版本历史入口（beforeDocumentControls）可见可点；抽屉列出当前编辑内容 + 历史版本
+// - 作品编辑页：版本历史入口（beforeDocumentControls）可见可点；抽屉列出当前编辑内容 + 历史版本
 //   （版本号 vN / 时间 / 草稿|已发布状态 / 最多保留 20 个版本提示）；查看差异（字段级差异 + 正文快照提示）；
 //   取消恢复不改内容；确认恢复 → POST /api/products/versions/:id → 生成新版本、历史保留、编辑页字段变为该版本值；
 //   恢复后提示 Toast；
@@ -59,19 +61,25 @@ async function createProductDraft(input: {
   summary: string
   downloadUrl: string
   tags: string[]
+  /** FEAT-006 T-001：linkUrl 必填（作品链接，仅 http/https 合法 URL） */
+  linkUrl: string
+  /** FEAT-006 T-001：排序（可空、数字，值小者优先） */
+  sortOrder?: number | null
 }): Promise<string> {
   const res = await api.post('/api/products?draft=true', {
     data: {
       name: input.name,
       slug: input.slug,
       summary: input.summary,
+      linkUrl: input.linkUrl,
+      ...(typeof input.sortOrder === 'number' ? { sortOrder: input.sortOrder } : {}),
       downloadUrl: input.downloadUrl,
       tags: input.tags,
       _status: 'draft',
     },
   })
   const text = await res.text()
-  expect(res.status(), `创建测试产品失败：${text.slice(0, 400)}`).toBe(201)
+  expect(res.status(), `创建测试作品失败：${text.slice(0, 400)}`).toBe(201)
   const doc = (JSON.parse(text) as { doc: { id: number | string } }).doc
   record('products', doc.id)
   return String(doc.id)
@@ -80,7 +88,7 @@ async function createProductDraft(input: {
 async function patchProductDraft(id: string, patch: Record<string, unknown>): Promise<void> {
   const res = await api.patch(`/api/products/${id}?draft=true`, { data: patch })
   const text = await res.text()
-  expect(res.status(), `更新测试产品失败：${text.slice(0, 400)}`).toBe(200)
+  expect(res.status(), `更新测试作品失败：${text.slice(0, 400)}`).toBe(200)
 }
 
 async function createPostDraft(input: {
@@ -207,32 +215,40 @@ async function openDrawer(page: Page, entry: Locator) {
 
 const TIME_RE = /\d{4}-\d{2}-\d{2} \d{2}:\d{2}/
 
-test.describe('产品编辑页：版本历史（AC-004）', () => {
+test.describe('作品编辑页：版本历史（AC-004 / FEAT-006 AC-001）', () => {
   test('列表 / 查看差异 / 取消恢复不改内容 / 确认恢复生成新版本且历史保留', async ({
     page,
   }) => {
     test.setTimeout(300_000)
-    const tag = `${PREFIX} 产品`
+    const tag = `${PREFIX} 作品`
     const slug = `${PREFIX}-product`
     const nameV1 = `${tag} V1`
     const nameV2 = `${tag} V2`
     const nameV3 = `${tag} V3`
+    // FEAT-006 T-001：新增字段 linkUrl / sortOrder 随版本快照保存并在差异表可见
+    const linkV1 = 'https://example.invalid/t7-link-v1'
+    const linkV2 = 'https://example.invalid/t7-link-v2'
+    const linkV3 = 'https://example.invalid/t7-link-v3'
     const productId = await createProductDraft({
       name: nameV1,
       slug,
       summary: 'V1 摘要：第一版摘要内容',
+      linkUrl: linkV1,
       downloadUrl: 'https://example.com/download-v1',
       tags: ['t7-v1'],
     })
     await patchProductDraft(productId, {
       name: nameV2,
       summary: 'V2 摘要：第二版摘要内容',
+      linkUrl: linkV2,
+      sortOrder: 20,
       downloadUrl: 'https://example.com/download-v2',
       tags: ['t7-v2'],
     })
     await patchProductDraft(productId, {
       name: nameV3,
       summary: 'V3 摘要：第三版摘要内容',
+      linkUrl: linkV3,
       downloadUrl: 'https://example.com/download-v3',
       tags: ['t7-v3'],
     })
@@ -249,7 +265,7 @@ test.describe('产品编辑页：版本历史（AC-004）', () => {
     await expect(page.locator('#field-name')).toHaveValue(nameV3, { timeout: 60_000 })
 
     await openDrawer(page, entry)
-    await expectNoPageOverflow(page, '产品编辑页版本历史抽屉')
+    await expectNoPageOverflow(page, '作品编辑页版本历史抽屉')
     await expect(drawer(page).locator('.vh-drawer__hint')).toContainText('最多保留 20 个版本记录')
     await expect(drawer(page).locator('.vh-drawer__hint')).toContainText('历史记录不会丢失')
     await expect(drawer(page).locator('.vh-current [data-vh-current-title]')).toHaveText(nameV3)
@@ -279,12 +295,28 @@ test.describe('产品编辑页：版本历史（AC-004）', () => {
       { timeout: 60_000 },
     )
     const nameRow = diffModal(page).locator('.vh-diff__row[data-diff-field="name"]')
+    // FEAT-006 T-001（AC-001、AC-003 后台部分）：差异字段标签改为「作品」口径
+    await expect(nameRow.locator('.vh-diff__label')).toHaveText('作品名称')
     await expect(nameRow.locator('[data-diff-current]')).toHaveText(nameV3)
     await expect(nameRow.locator('[data-diff-version]')).toHaveText(nameV1)
     const summaryRow = diffModal(page).locator('.vh-diff__row[data-diff-field="summary"]')
     await expect(summaryRow).toHaveAttribute('data-diff-changed', 'true')
     await expect(summaryRow.locator('[data-diff-current]')).toContainText('第三版摘要内容')
     await expect(summaryRow.locator('[data-diff-version]')).toContainText('第一版摘要内容')
+    // FEAT-006 T-001：新增字段进差异表（作品链接 + 排序）
+    const linkUrlRow = diffModal(page).locator('.vh-diff__row[data-diff-field="linkUrl"]')
+    await expect(linkUrlRow.locator('.vh-diff__label')).toHaveText('作品链接')
+    await expect(linkUrlRow).toHaveAttribute('data-diff-changed', 'true')
+    await expect(linkUrlRow.locator('[data-diff-current]')).toHaveText(linkV3)
+    await expect(linkUrlRow.locator('[data-diff-version]')).toHaveText(linkV1)
+    const sortOrderRow = diffModal(page).locator('.vh-diff__row[data-diff-field="sortOrder"]')
+    await expect(sortOrderRow.locator('.vh-diff__label')).toHaveText('排序')
+    await expect(sortOrderRow).toHaveAttribute('data-diff-changed', 'true')
+    await expect(sortOrderRow.locator('[data-diff-current]')).toHaveText('20')
+    await expect(sortOrderRow.locator('[data-diff-version]')).toHaveText('（空）')
+    const screenshotsRow = diffModal(page).locator('.vh-diff__row[data-diff-field="screenshots"]')
+    await expect(screenshotsRow.locator('.vh-diff__label')).toHaveText('作品截图')
+    await expect(screenshotsRow).toBeVisible()
     const downloadRow = diffModal(page).locator('.vh-diff__row[data-diff-field="downloadUrl"]')
     await expect(downloadRow).toHaveAttribute('data-diff-changed', 'true')
     await expect(downloadRow.locator('[data-diff-current]')).toHaveText('https://example.com/download-v3')
@@ -294,9 +326,9 @@ test.describe('产品编辑页：版本历史（AC-004）', () => {
     // slug 未变 → 标注无差异
     const slugRow = diffModal(page).locator('.vh-diff__row[data-diff-field="slug"]')
     await expect(slugRow).toHaveAttribute('data-diff-changed', 'false')
-    // 产品无详细介绍 → 正文快照给出友好空提示
+    // 作品无详细介绍 → 正文快照给出友好空提示
     await expect(diffModal(page).locator('[data-vh-snapshot-empty]')).toContainText('没有详细介绍')
-    await expectNoPageOverflow(page, '产品编辑页版本差异弹窗')
+    await expectNoPageOverflow(page, '作品编辑页版本差异弹窗')
 
     // 关闭差异 → 回到抽屉（抽屉仍可见）
     await diffModal(page).locator('[data-vh-diff-close]').click()
@@ -326,6 +358,8 @@ test.describe('产品编辑页：版本历史（AC-004）', () => {
     const restored = await getDoc('products', productId, '?draft=true&depth=0')
     expect(restored.name).toBe(nameV1)
     expect(restored.summary).toBe('V1 摘要：第一版摘要内容')
+    expect(restored.linkUrl, '恢复后作品链接应回到 V1 快照值').toBe(linkV1)
+    expect(restored.sortOrder ?? null, 'V1 快照无排序值，恢复后应为空').toBeNull()
     expect(restored.downloadUrl).toBe('https://example.com/download-v1')
     expect(restored._status).toBe('draft')
 
@@ -363,9 +397,10 @@ test.describe('产品编辑页：版本历史（AC-004）', () => {
   test('版本列表加载失败显示错误可重试；新建文档显示无版本历史提示', async ({ page }) => {
     test.setTimeout(240_000)
     const productId = await createProductDraft({
-      name: `${PREFIX} 重试产品`,
+      name: `${PREFIX} 重试作品`,
       slug: `${PREFIX}-retry`,
       summary: '重试测试摘要',
+      linkUrl: `https://example.invalid/${PREFIX}-retry`,
       downloadUrl: 'https://example.com/retry',
       tags: ['t7-retry'],
     })

@@ -6,14 +6,14 @@ import {
 } from '@playwright/test'
 import path from 'node:path'
 
-// FEAT-005 T-005（AC-003 保存视图）：文章/产品列表保存视图（enableQueryPresets + 自定义 chips）。
+// FEAT-005 T-005（AC-003 保存视图）：文章/作品列表保存视图（enableQueryPresets + 自定义 chips）。
 // 覆盖：
 // - 保存视图条渲染（默认视图 + 已保存 chips，原生 QueryPresetBar 隐藏）；
 // - 当前状态 tab + 搜索条件保存为视图（空名称/超长/同名中文校验）、保存后 chips 更新并应用；
 // - 应用视图（状态 tab / 搜索框 / 列表一致）、默认视图恢复；
 // - 重命名（空/同名报错、成功后 chip 更新）、删除确认（取消不删；确认后仅删视图不影响内容）；
 // - 刷新后通过 URL preset/where 仍可恢复（服务端应用）；Dashboard 深链 `where[_status][equals]=draft` 不回归；
-// - 产品列表同构（保存/应用/删除）；未登录调 preset 接口 401；
+// - 作品列表同构（保存/应用/删除）；未登录调 preset 接口 401；
 // - 数据前缀 e2e-t5-，afterAll 经 API 清理内容与 preset 记录。
 //
 // 约定（实现 DOM，tests/e2e-admin/README.md 同步）：
@@ -61,6 +61,8 @@ async function createEntry(
           name: title,
           slug,
           summary: `${PREFIX} summary`,
+          // FEAT-006 T-001：linkUrl 必填后，所有建 products 数据必须携带合法 http(s) 链接
+          linkUrl: `https://example.invalid/${slug}`,
           ...(isDraft ? {} : { _status: 'published' }),
         }
   const res = await api.post(`/api/${collection}${isDraft ? '?draft=true' : ''}`, { data })
@@ -105,9 +107,9 @@ test.beforeAll(async ({ playwright }) => {
   postDraft.push(`${PREFIX} 草稿文章 B`)
   await createEntry('posts', postDraft[1], `${PREFIX}-draft-b`, 'draft')
 
-  productPublished.push(`${PREFIX} 已发布产品 A`)
+  productPublished.push(`${PREFIX} 已发布作品 A`)
   await createEntry('products', productPublished[0], `${PREFIX}-prod-pub-a`, 'published')
-  productDraft.push(`${PREFIX} 草稿产品 A`)
+  productDraft.push(`${PREFIX} 草稿作品 A`)
   await createEntry('products', productDraft[0], `${PREFIX}-prod-draft-a`, 'draft')
 })
 
@@ -304,7 +306,7 @@ test.describe('列表保存视图（FEAT-005 T-005 · AC-003）', () => {
     const deleteDialog = dialog(page, '删除视图')
     await expect(deleteDialog).toBeVisible()
     await expect(deleteDialog).toContainText('仅删除视图条件本身')
-    await expect(deleteDialog).toContainText('不影响任何文章/产品')
+    await expect(deleteDialog).toContainText('不影响任何文章/作品')
     await deleteDialog.locator('[data-view-delete-cancel]').click()
     await expect(deleteDialog).toBeHidden()
     await expect(savedChip(page, renamed)).toBeVisible()
@@ -329,7 +331,7 @@ test.describe('列表保存视图（FEAT-005 T-005 · AC-003）', () => {
     }
   })
 
-  test('产品列表：保存视图（草稿 + 搜索）保存、应用、重命名、删除同构', async ({ page }) => {
+  test('作品列表：保存视图（草稿 + 搜索）保存、应用、重命名、删除同构', async ({ page }) => {
     test.setTimeout(300_000)
     await openList(page, 'products')
     await expect(page.locator('.query-preset-bar')).toBeHidden()
@@ -346,12 +348,14 @@ test.describe('列表保存视图（FEAT-005 T-005 · AC-003）', () => {
     await expect(table).toContainText(productDraft[0])
     await expect(table).not.toContainText(productPublished[0])
 
-    const viewName = `${PREFIX}产品草稿`
+    const viewName = `${PREFIX}作品草稿`
     await page.locator('[data-view-action="save"]').click()
     const saveDialog = dialog(page, '保存当前筛选为视图')
     await saveDialog.locator('[data-view-name-input]').fill(viewName)
     await saveDialog.locator('[data-view-confirm]').click()
     await expect(saveDialog).toBeHidden({ timeout: 60_000 })
+    // FEAT-006 T-001（AC-001）：保存视图提示中的集合标签为「作品」
+    await expect(page.locator('[data-view-notice]')).toContainText('（作品）')
     await expect(savedChip(page, viewName)).toHaveAttribute('aria-selected', 'true', {
       timeout: 60_000,
     })

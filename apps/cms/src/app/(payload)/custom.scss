@@ -4348,7 +4348,7 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.vh-overlay):not(.vh-
 
 /* ---------- 列表页头部与筛选/搜索工具栏原型化（CR-001 T-012 / AC-014、AC-015） ---------- */
 /* 视觉基线：prototypes/FEAT-003/styles.css（.page-head/.page-title/.page-desc/.card/.toolbar/.filter-tabs/.search/
-   table.data/.pagination）。仅作用于文章/产品主列表（.template-default 内的 .collection-list--posts|--products），
+   table.data/.pagination）。仅作用于文章/作品主列表（.template-default 内的 .collection-list--posts|--products），
    不影响媒体/用户/供应商列表与抽屉内列表（抽屉经 portal 渲染在 .template-default 之外）。
    DOM 说明（Payload 3.93 核实）：
    - admin.components.Description → components/ListPageHeader.tsx 渲染 .list-page-head__desc 与 .list-page-head__create，

@@ -5,13 +5,13 @@ import React from 'react'
 import { useAuth, useConfig, useListDrawerContext } from '@payloadcms/ui'
 
 /**
- * 文章/产品列表页头部说明与主 CTA（FEAT-003 CR-001 T-012 / AC-015）。
+ * 文章/作品列表页头部说明与主 CTA（FEAT-003 CR-001 T-012 / AC-015；FEAT-006 T-001 改作品文案）。
  *
  * 经 `admin.components.Description` 注入，由 Payload `CollectionListHeader` 渲染在
  * `.list-header__after-header-content > .collection-list__sub-header` 内（clientProps: `{ collectionSlug, description }`）。
  * - 渲染原型 `.page-desc`：说明文本来自集合 `admin.description`（13px `--gray-600`，max-width 72ch）。
  * - 渲染原型 `.page-head` 右侧主 CTA：品牌主色 `--brand-700` 白字圆角 8px 按钮，文案「新建{singular}」
- *   （文章 →「新建文章」，产品 →「新建产品」），加号图标内联 SVG，链接指向 `/admin/collections/{slug}/create`；
+ *   （文章 →「新建文章」，作品 →「新建作品」；由集合 labels.singular 自动派生），加号图标内联 SVG，链接指向 `/admin/collections/{slug}/create`；
  *   权限由 `useAuth().permissions.collections[slug].create` 判断（无新建权限时不渲染）。
  * - `.list-header` 内部由 custom.scss 扁平化后按 `title / desc / cta / bulk` 网格区域排版；默认 Payload
  *   `ListCreateNewButton`（.list-header__title-actions）隐藏，保留在 DOM 中以维持既有逻辑。

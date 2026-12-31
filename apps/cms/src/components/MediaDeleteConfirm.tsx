@@ -7,8 +7,8 @@ import { MediaDialogShell } from './MediaDialogShell'
 /**
  * 删除前引用检查确认弹窗（FEAT-005 T-003 / AC-001 删除引用检查）。
  *
- * - 打开时调用只读端点 `POST /api/media-tools/references`（`{ ids }`）检查所选素材在文章/产品中的引用位置；
- * - 默认只删除未被引用的素材（默认勾选）；被引用素材列出引用位置（文章/产品 + 文档链接 + 字段 + 片段），
+ * - 打开时调用只读端点 `POST /api/media-tools/references`（`{ ids }`）检查所选素材在文章/作品中的引用位置；
+ * - 默认只删除未被引用的素材（默认勾选）；被引用素材列出引用位置（文章/作品 + 文档链接 + 字段 + 片段），
  *   默认不可删除；需显式勾选「我已知悉删除会造成引用死链…」后才可选择并强制删除（Q-001）；
  * - 确认按钮显示将删除数量（`删除 N 个`），无选中项时禁用；取消/Esc/关闭不删除；
  * - 删除走标准 Payload REST `DELETE /api/media/:id`（单条循环），逐项展示成功/失败原因（401/403/404/400/500/网络），
@@ -71,13 +71,13 @@ const FIELD_LABELS: Record<RefField, string> = {
   coverUrl: '封面图 URL',
   contentMarkdown: 'Markdown 正文',
   content: '正文（Lexical）',
-  screenshots: '产品截图',
+  screenshots: '作品截图',
   'seo.ogImage': 'OG 图片',
 }
 
 const COLLECTION_LABELS: Record<RefCollection, string> = {
   posts: '文章',
-  products: '产品',
+  products: '作品',
 }
 
 type ApiResult = { ok: true } | { ok: false; message: string }

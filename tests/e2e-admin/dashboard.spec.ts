@@ -90,7 +90,7 @@ async function openDashboardForNav(page: Page): Promise<number> {
 
 const NAV_TARGETS: Array<{ group: string; name: string; path: string; ready: string }> = [
   { group: '内容', name: '文章', path: '/admin/collections/posts', ready: '.list-header' },
-  { group: '内容', name: '产品', path: '/admin/collections/products', ready: '.list-header' },
+  { group: '内容', name: '作品', path: '/admin/collections/products', ready: '.list-header' },
   { group: '素材', name: '媒体库', path: '/admin/collections/media', ready: '.list-header' },
   { group: '配置', name: 'AI 供应商', path: '/admin/collections/ai-providers', ready: '.provider-list' },
   {
@@ -203,7 +203,7 @@ test.describe('Dashboard 首页视图（复用 admin-setup 登录态）', () => 
 
     const expectedCards: Array<[string, number, string, string]> = [
       ['posts', stats.posts.total, '文章总数', '/admin/collections/posts'],
-      ['products', stats.products.total, '产品总数', '/admin/collections/products'],
+      ['products', stats.products.total, '作品总数', '/admin/collections/products'],
       ['media', stats.media.total, '媒体素材', '/admin/collections/media'],
       [
         'providers',

@@ -161,22 +161,22 @@ export default buildConfig({
         // PublishMany/DrawerContent.js:144-150（aboutToPublishSelection/confirmPublish/publishing）
         // 说明：
         // - 单条编辑页发布按钮使用 version:publishChanges，不受本处 version:publish 覆盖影响；
-        // - aboutToPublishSelection 仅提供 {{label}}（集合复数名「文章」/「产品」），原生弹窗为共用静态文案，
-        //   无法按集合区分，故同时写明「文章发布后前台立即生效；产品页为构建时生成，需下次构建后生效」；
+        // - aboutToPublishSelection 仅提供 {{label}}（集合复数名「文章」/「作品」），原生弹窗为共用静态文案，
+        //   无法按集合区分，故同时写明「文章发布后前台立即生效；作品页为构建时生成，需下次构建后生效」；
         // - 原生行为保留：确认弹窗、自动跳过已发布（_status not_equals published）、
         //   未填发布时间由 beforeChange 自动补当前时间、计数 Toast/错误聚合。
         version: {
           publish: '批量发布',
           confirmPublish: '确认批量发布',
           aboutToPublishSelection:
-            '即将批量发布所选的{{label}}：已发布的{{label}}会自动跳过；未填写发布时间的会自动补为当前时间。文章发布后前台立即生效；产品页为构建时生成，需下次构建后生效。',
+            '即将批量发布所选的{{label}}：已发布的{{label}}会自动跳过；未填写发布时间的会自动补为当前时间。文章发布后前台立即生效；作品页为构建时生成，需下次构建后生效。',
           publishing: '发布中…',
         },
       },
     },
   },
   // 导航分组顺序 = 集合数组首次出现顺序（@payloadcms/ui groupNavItems）：
-  // 内容（文章/产品）→ 素材（媒体库）→ 配置（AI 供应商/图库供应商 + 站点设置全局）→ 系统（用户管理）
+  // 内容（文章/作品）→ 素材（媒体库）→ 配置（AI 供应商/图库供应商 + 站点设置全局）→ 系统（用户管理）
   collections: [Posts, Products, Media, AiProviders, StockProviders, Users],
   globals: [SiteSettings],
   onInit: async (payload) => {
