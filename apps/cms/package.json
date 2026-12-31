@@ -23,7 +23,7 @@
     "@payloadcms/storage-s3": "3.93.0",
     "@payloadcms/ui": "3.93.0",
     "@site/shared": "workspace:*",
-    "@xmldom/xmldom": "0.9.8",
+    "@xmldom/xmldom": "0.9.12",
     "cross-env": "7.0.3",
     "dotenv": "16.4.7",
     "fflate": "0.8.4",
