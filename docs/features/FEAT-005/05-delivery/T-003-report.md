@@ -92,7 +92,7 @@
 | 测试残留检查 | `apps/cms/media/` 文件数 **0**；`media-references.spec.ts` 的 `afterAll` 断言 posts/products/media `e2e-t3-` 残留均为 0（运行日志可见按前缀清理与兜底查询为空） |
 | `gh run view 52883784498 --json status,conclusion,jobs`（T-002 CI 回填查询） | **失败**：`Get "https://api.github.com/repos/TSamSun/Monorepo/actions/runs/52883784498...": net/http: TLS handshake timeout`（与 T-002 报告记录的网络问题一致，未取到结论） |
 | `gh run list --branch main --limit 3 ...` | **失败**：`TLS handshake timeout`（未取到）；GitHub Actions 页面：https://github.com/TSamSun/Monorepo/actions |
-| `git push origin main` | **失败（网络问题）**：`Connection reset by 20.205.243.160 port 443`（重试 2 次仍失败）；本地 `main` 已提交 `a1c131f`、`git status -sb` 为 `## main...origin/main [ahead 1]`；未 force push、未切分支/改 remote，待网络恢复后重试推送 |
+| `git push origin main` | **失败（网络问题）**：`Connection reset by 20.205.243.160 port 443`（共尝试 3 次仍失败）；本地 `main` 已提交 `a1c131f`/`0f91468`、`git status -sb` 为 `## main...origin/main [ahead 2]`；未 force push、未切分支/改 remote，待网络恢复后重试推送 |
 
 > 未运行：全量 `pnpm test:admin`（按测试纪律留给 T-010 一次执行）；无关 spec（`dashboard`/`sidebar`/`identity`/`edit`/`list-status`/`list-header-toolbar`/`navigation` 等）未改动其覆盖模块，未运行。Next dev 本次各轮未出现 RSC `enqueueModel` 异常。
 
@@ -109,9 +109,9 @@
 ## 6. 提交、推送与 CI
 
 - 代码/测试/README 提交：`a1c131f` — `feat(FEAT-005): add media delete reference check [T-003]`（仅 6 个本任务文件：`endpoints/media-tools.ts`、`components/MediaDeleteConfirm.tsx`、`components/MediaWorkbenchView.tsx`、`custom.scss`、`tests/e2e-admin/media-references.spec.ts`、`tests/e2e-admin/README.md`；不含 `next-env.d.ts` 及工作区无关改动）。
-- 推送：**失败（网络问题）**。`git push origin main` 两次均 `Connection reset by 20.205.243.160 port 443`（`fatal: Could not read from remote repository`）；`git status -sb` 显示 `## main...origin/main [ahead 1]`。未 force push、未改分支/remote 配置。待网络恢复后重试 `git push origin main`（将一并推送 `a1c131f` 与本报告提交）。
+- 推送：**失败（网络问题）**。`git push origin main` 共尝试 3 次（`a1c131f` 后 2 次、本报告提交 `0f91468` 后 1 次）均 `Connection reset by 20.205.243.160 port 443`（`fatal: Could not read from remote repository`）；`git status -sb` 显示 `## main...origin/main [ahead 2]`。未 force push、未改分支/remote 配置。待网络恢复后重试 `git push origin main`（将一并推送 `a1c131f`、`0f91468` 及本回填提交）。
 - **T-002 CI 回填**（按任务要求只查询、不等待/不轮询）：`gh run view 52883784498 --json status,conclusion,jobs` 与 `gh run list --branch main --limit 3` 本次均因 `net/http: TLS handshake timeout` 失败，**未能取到最新结论**；T-002 报告记录的该 run（head `0675776`）当时为 `in_progress`，链接：https://github.com/TSamSun/Monorepo/actions/runs/52883784498 ，待网络恢复后由 lead 用同一命令单次回填；未发现可确认的 T-002 真实失败（无失败日志可读），不混入本任务范围。
-- 本报告提交：`docs(FEAT-005): add T-003 delivery report [T-003]`（本地提交，待网络恢复后随 `git push origin main` 推送；CI 状态待推送后查询一次 `gh run list --branch main --limit 3` 回填）。
+- 本报告提交：`0f91468` — `docs(FEAT-005): add T-003 delivery report [T-003]`（本地提交，待网络恢复后随 `git push origin main` 推送）。推送与 CI 状态回填由后续提交 `docs(FEAT-005): update T-003 report with CI results [T-003]` 记录（尚未产生：当前网络不可用，无 CI run 可查询）。
 
 ## 7. 已知限制与后续建议
 
