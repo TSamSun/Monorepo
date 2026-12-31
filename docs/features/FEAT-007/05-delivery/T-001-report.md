@@ -9,7 +9,7 @@
 
 | AC | 结论 | 证据 |
 |---|---|---|
-| AC-001 `push` 配 `paths-ignore`（覆盖 9 个文档/流程/进度路径；代码/测试/依赖/配置仍触发；`pull_request` 语义不变） | 完成（配置级 + 本地逻辑校验 + 线上 run 证据部分） | 见 §4.1、§4.2；在线 run [52939323751](https://github.com/TSamSun/Monorepo/actions/runs/52939323751) 证明 `ci.yml` 改动仍触发 CI |
+| AC-001 `push` 配 `paths-ignore`（覆盖 9 个文档/流程/进度路径；代码/测试/依赖/配置仍触发；`pull_request` 语义不变） | 完成（配置级 + 本地逻辑校验 + 线上 run 实证） | 见 §4.1、§4.2；线上：`48a7a38`（改 `ci.yml`）触发 CI run [52939323751](https://github.com/TSamSun/Monorepo/actions/runs/52939323751)，纯 `docs/**` 报告提交 `348fb0f` 未产生任何 run（§4.5） |
 | AC-002 按 ref 分组的 `concurrency` + `cancel-in-progress: true` | 完成（配置级） | 见 §4.1；线上取消证据需二次连续代码推送才能观察（未额外制造 push，见 §7） |
 | AC-003 `admin-e2e` 仅代码/测试/依赖路径变化时运行；纯文档跳过且 workflow 成功；`verify` 不变 | 完成（配置级 + 本地真实执行 detect 脚本 19 个用例 + 线上 changes job 成功） | 见 §3、§4.1、§4.3 |
 | AC-004 `progress.yml` 移除每日定时，保留 push(paths)+workflow_dispatch 与生成/机器人提交流程 | **阻塞（未实施）** | `.github/workflows/progress.yml` 的 `edit` 被代理权限拒绝（见 §5）；报告附可直接应用的补丁 |
@@ -126,10 +126,13 @@ node detect-cases.mjs D:\Monorepo → RESULT: 19/19 passed, 0 failed (exit=0)
 - 额度/公开仓库现状：仓库已改为 public，按 GitHub 计费规则公开仓库标准 runner 不计入私有仓库分钟额度（本次未联网二次核验官方页面，以仓库 Billing 页为准）；本次优化仍作为降低 runner 占用与将来转私有时的额度治理保留。
 - 报告提交本身只改 `docs/features/FEAT-007/05-delivery/T-001-report.md`（命中新 `paths-ignore` 的 `docs/**`），按新配置**不应触发 CI**；实际是否产生 run 见 §4.5。
 
-### 4.5 报告提交后的 run 查询
+### 4.5 报告提交后的 run 查询（AC-001 线上实证）
 
-- 待本报告提交并推送后单次查询 `gh run list --branch main --limit 3` 的结果记录在此（不轮询）：
-  - 查询结果：_待回填_（若未出现对应本次报告提交的 CI run，即为 AC-001「仅 docs 路径提交不触发 CI」的线上实证）。
+- 报告提交 `348fb0f`（仅 `docs/features/FEAT-007/05-delivery/T-001-report.md`）推送后单次查询：
+  `gh run list --branch main --limit 6 --json databaseId,workflowName,headSha,status,conclusion,url,createdAt`
+- 结果：最近的 run 为 `52939323751`/`52939323715`（提交 `48a7a38`，CI in_progress / Build & Deploy pending）、`52938537997`/`52938460037`/`52938460197`（`1c6e77c`/`8f92432` T-005 提交）等，**没有 `348fb0f` 对应的任何 workflow run（CI 与 Build & Deploy 均无）**。
+- 对比：`48a7a38`（改 `ci.yml`）推送后数秒内即创建 run（createdAt `09:25:19Z`，job 于 `09:25:26Z` 启动）。因此报告提交的"零 run"符合新 `paths-ignore`（`docs/**`）的预期 → **AC-001「仅文档路径提交不触发 CI」线上实证通过**。
+- 说明：该查询在推送后立即执行（未轮询）；若需绝对确认可稍后在 Actions 页面复核 `main` 分支上 `348fb0f` 无 run。
 
 ## 5. 阻塞（AC-004：`progress.yml` 无法编辑）
 
@@ -198,4 +201,5 @@ node detect-cases.mjs D:\Monorepo → RESULT: 19/19 passed, 0 failed (exit=0)
 | 代码提交 | `48a7a38` — `ci(FEAT-007): gate CI minutes with concurrency, paths-ignore and path-gated admin-e2e [T-001]`（仅 `.github/workflows/ci.yml`） |
 | 推送 | `git push origin main` 成功：`1c6e77c..48a7a38  main -> main` |
 | CI（48a7a38） | [CI #52939323751](https://github.com/TSamSun/Monorepo/actions/runs/52939323751) — 查询时 `in_progress`（`Detect changed paths` success；`Typecheck & Build` in_progress；`Admin E2E (Playwright)` queued） |
-| 报告提交 | `docs(FEAT-007): add T-001 delivery report [T-001]`（仅本报告；预期命中 `paths-ignore` 不触发 CI，见 §4.5） |
+| 报告提交 | `348fb0f` — `docs(FEAT-007): add T-001 delivery report [T-001]`（仅本报告）；推送后查询无 CI / Build & Deploy run → 命中 `paths-ignore`，AC-001 线上实证（§4.5） |
+| 报告回填提交 | `docs(FEAT-007): backfill T-001 report with CI run evidence [T-001]`（仅改本报告 §4.5/§1/§8；同样为纯 `docs/**` 路径，预期不触发 CI） |
