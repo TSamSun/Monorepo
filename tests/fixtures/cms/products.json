@@ -4,6 +4,10 @@
     "name": "墨记 InkNote",
     "slug": "inknote",
     "summary": "本地优先的写作与知识整理工具（测试夹具数据）。",
+    "linkUrl": "https://example.invalid/inknote",
+    "sortOrder": 10,
+    "coverUrl": null,
+    "coverAlt": null,
     "tags": ["PRODUCTIVITY", "LOCAL-FIRST"],
     "features": [
       { "id": "fixture-inknote-f1", "text": "本地优先存储，离线可用" },
@@ -26,6 +30,10 @@
     "name": "码径 CodePath",
     "slug": "codepath",
     "summary": "把工程实践整理成可复用路径的笔记工具（测试夹具数据）。",
+    "linkUrl": "https://example.invalid/codepath",
+    "sortOrder": 5,
+    "coverUrl": null,
+    "coverAlt": null,
     "tags": ["ENGINEERING", "OPEN-SOURCE"],
     "features": [
       { "id": "fixture-codepath-f1", "text": "以路径组织学习笔记" },
@@ -41,5 +49,79 @@
     "_status": "published",
     "createdAt": "2026-11-01T08:00:00.000Z",
     "updatedAt": "2026-11-15T08:00:00.000Z"
+  },
+  {
+    "id": "fixture-product-stillnote",
+    "name": "蒸馏记 Stillnote",
+    "slug": "stillnote",
+    "summary": "把长文蒸馏成可带走笔记的离线工具（测试夹具数据）。",
+    "linkUrl": "https://example.invalid/stillnote",
+    "sortOrder": null,
+    "coverUrl": null,
+    "coverAlt": null,
+    "tags": ["RESEARCH", "LOCAL-FIRST"],
+    "features": [
+      { "id": "fixture-stillnote-f1", "text": "长文蒸馏为要点笔记" },
+      { "id": "fixture-stillnote-f2", "text": "导出为 Markdown" }
+    ],
+    "screenshots": [],
+    "videoUrl": null,
+    "pricingRef": null,
+    "downloadUrl": null,
+    "downloadLabel": null,
+    "seo": { "metaTitle": null, "metaDescription": null, "ogImage": null, "noindex": false },
+    "publishedAt": "2026-12-10T08:00:00.000Z",
+    "_status": "published",
+    "createdAt": "2026-12-05T08:00:00.000Z",
+    "updatedAt": "2026-12-10T08:00:00.000Z"
+  },
+  {
+    "id": "fixture-product-trailog",
+    "name": "山径 Trailog",
+    "slug": "trailog",
+    "summary": "记录行走路线与见闻的轻量页面工具（测试夹具数据）。",
+    "linkUrl": "https://example.invalid/trailog",
+    "sortOrder": null,
+    "coverUrl": null,
+    "coverAlt": null,
+    "tags": ["OUTDOOR", "STATIC"],
+    "features": [
+      { "id": "fixture-trailog-f1", "text": "路线与见闻按日记排布" },
+      { "id": "fixture-trailog-f2", "text": "纯静态页面输出" }
+    ],
+    "screenshots": [],
+    "videoUrl": null,
+    "pricingRef": null,
+    "downloadUrl": null,
+    "downloadLabel": null,
+    "seo": { "metaTitle": null, "metaDescription": null, "ogImage": null, "noindex": false },
+    "publishedAt": "2026-10-01T08:00:00.000Z",
+    "_status": "published",
+    "createdAt": "2026-09-20T08:00:00.000Z",
+    "updatedAt": "2026-10-01T08:00:00.000Z"
+  },
+  {
+    "id": "fixture-product-draftwork",
+    "name": "草稿作品 Draftwork",
+    "slug": "draftwork",
+    "summary": "尚未发布的草稿作品，不应出现在前台作品页（测试夹具数据）。",
+    "linkUrl": "https://example.invalid/draftwork",
+    "sortOrder": 1,
+    "coverUrl": null,
+    "coverAlt": null,
+    "tags": ["DRAFT"],
+    "features": [
+      { "id": "fixture-draftwork-f1", "text": "草稿作品的占位功能点" }
+    ],
+    "screenshots": [],
+    "videoUrl": null,
+    "pricingRef": null,
+    "downloadUrl": null,
+    "downloadLabel": null,
+    "seo": { "metaTitle": null, "metaDescription": null, "ogImage": null, "noindex": false },
+    "publishedAt": "2026-12-20T08:00:00.000Z",
+    "_status": "draft",
+    "createdAt": "2026-12-18T08:00:00.000Z",
+    "updatedAt": "2026-12-20T08:00:00.000Z"
   }
 ]

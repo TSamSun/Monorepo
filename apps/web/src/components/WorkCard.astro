@@ -1,0 +1,106 @@
+---
+import type { ProductSummary } from '@site/shared'
+import { formatDateCompact } from '../lib/format'
+
+// FEAT-006 T-002：作品卡片（/works 与 T-003 首页 #works 复用；AC-002）
+// 卡片不链详情页：底部「访问作品 ↗」直接外链到作品子站（新窗口 + rel=noopener noreferrer）。
+interface Props {
+  work: ProductSummary
+  index: number
+}
+
+const { work, index } = Astro.props
+
+const tags = (work.tags ?? []).filter((tag): tag is string => Boolean(tag))
+const dateText = formatDateCompact(work.publishedAt)
+const summary = work.summary?.trim() || '作品简介即将补充。'
+
+/** 防御历史脏数据：仅接受 http/https 且带主机名的合法 URL；否则降级为 aria-disabled 占位按钮。 */
+function resolveWorkLink(value?: string | null): string | null {
+  const raw = value?.trim()
+  if (!raw) return null
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    if (!parsed.hostname) return null
+    return raw
+  } catch {
+    return null
+  }
+}
+
+const linkHref = resolveWorkLink(work.linkUrl)
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
+---
+
+<article class="work-card">
+  <div class="work-cover">
+    {
+      work.coverUrl ? (
+        <img
+          class="work-cover-img"
+          src={work.coverUrl}
+          alt={work.coverAlt || work.name}
+          loading="lazy"
+        />
+      ) : (
+        <div
+          class="work-cover-placeholder"
+          role="img"
+          aria-label={`占位画（无封面）：${work.name}`}
+        >
+          <img class="work-ink" src="/assets/ink-mountain.svg" alt="" />
+          <img class="work-circuit" src="/assets/circuit-grid.svg" alt="" />
+          <span class="work-cover-tag" aria-hidden="true">占位画（无封面）</span>
+        </div>
+      )
+    }
+  </div>
+  <div class="work-body">
+    <div class="work-top">
+      <span class="work-code">W-{pad(index + 1)}</span>
+      <time class="work-date" datetime={work.publishedAt ?? undefined}>{dateText || 'PUBLISHED'}</time>
+    </div>
+    <h3>
+      {work.name}
+      {tags[0] && <small>{tags[0]}</small>}
+    </h3>
+    <p class="work-summary">{summary}</p>
+    {
+      tags.length > 0 && (
+        <div class="work-tags">
+          {tags.map((tag) => (
+            <span>{tag}</span>
+          ))}
+        </div>
+      )
+    }
+    <div class="work-foot">
+      <span class="work-ext-note">外部子站 · 新窗口</span>
+      {
+        linkHref ? (
+          <a
+            class="btn btn-green work-link"
+            href={linkHref}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            访问作品 <span aria-hidden="true">↗</span>
+          </a>
+        ) : (
+          <button
+            type="button"
+            class="btn btn-green work-link is-disabled"
+            aria-disabled="true"
+            disabled
+          >
+            访问作品 <span aria-hidden="true">↗</span>
+          </button>
+        )
+      }
+    </div>
+  </div>
+</article>

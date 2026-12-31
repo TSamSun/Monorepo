@@ -1,0 +1,100 @@
+---
+import SiteFooter from '../../components/SiteFooter.astro'
+import SiteHeader from '../../components/SiteHeader.astro'
+import WorkCard from '../../components/WorkCard.astro'
+import BaseLayout from '../../layouts/BaseLayout.astro'
+import { fetchPublishedWorks } from '../../lib/cms'
+import { formatDateCompact } from '../../lib/format'
+
+// FEAT-006 AC-002：作品展示页（/works）使用构建时静态输出（SSG），不设为 SSR（prerender=false）。
+// 发布作品后需重新构建站点才可见；空态文案与后台批量发布说明同口径。
+const works = await fetchPublishedWorks()
+const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
+const adminHref = `${cmsBase}/admin`
+// 页脚仍为现有产品口径组件（T-003 改版），沿用其 { name, slug } 传参约定，避免破坏现有页脚行为。
+const footerLinks = works.map((work) => ({ name: work.name, slug: work.slug }))
+const latestPublishedAt = works.reduce<string | null>((latest, work) => {
+  const value = work.publishedAt
+  if (!value) return latest
+  return !latest || value > latest ? value : latest
+}, null)
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
+---
+
+<BaseLayout
+  title="作品 — 作品索引 | AICOGLAB"
+  description="AICOGLAB 的作品展示：知识站点、小工具与实践实验，点击「访问作品」直达作品子站。"
+  canonical="https://aicoglab.com/works"
+  bodyClass="page-works"
+>
+  <SiteHeader />
+  <main id="main" class="works-page">
+    <section class="page-head">
+      <div class="container">
+        <div class="page-topline">
+          <span>WORKS // {pad(works.length)}</span>
+          <span>Build. Share. Compound.</span>
+        </div>
+        <div class="page-head-grid">
+          <div>
+            <p class="eyebrow">WORKS / 作品索引</p>
+            <h1>把想法，<br />做成作品。</h1>
+            <p class="page-lead">
+              知识站点、小工具与实践实验。每一件都以独立子站呈现，点击「访问作品」直接前往。
+            </p>
+          </div>
+          <dl class="hero-readout page-readout" aria-label="作品概览">
+            <div><dt>WORKS</dt><dd>{pad(works.length)}</dd></div>
+            <div><dt>PAGES</dt><dd>SSG</dd></div>
+            <div><dt>LOCAL</dt><dd>100%</dd></div>
+            <div><dt>UPDATED</dt><dd>{latestPublishedAt ? formatDateCompact(latestPublishedAt) : '—'}</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    {
+      works.length === 0 ? (
+        <section class="section works-index">
+          <div class="container">
+            <div class="empty-panel">
+              <div>
+                <p class="eyebrow">EMPTY / 暂无作品</p>
+                <h2>还没有已发布作品</h2>
+                <p>
+                  在后台「作品」中填写作品链接并发布后，重新构建站点即可在这里看到作品卡片。
+                </p>
+                <div class="empty-actions">
+                  <a class="btn btn-outline" href={adminHref}>
+                    前往作品管理 <span aria-hidden="true">→</span>
+                  </a>
+                  <a class="btn btn-text" href="/">
+                    回到首页 <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </div>
+              <div class="empty-art">
+                <img src="/assets/ink-mountain.svg" alt="" />
+                <img class="empty-art-circuit" src="/assets/circuit-grid.svg" alt="" />
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section class="section works-index">
+          <div class="container">
+            <div class="work-grid">
+              {works.map((work, index) => (
+                <WorkCard work={work} index={index} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )
+    }
+  </main>
+  <SiteFooter products={footerLinks} />
+</BaseLayout>

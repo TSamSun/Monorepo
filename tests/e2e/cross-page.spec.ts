@@ -15,6 +15,7 @@ const FIXTURES_DIR = path.resolve(__dirname, '../fixtures/cms')
 interface FixtureProduct {
   name: string
   slug: string
+  _status?: string
   features?: Array<{ id?: string; text?: string | null }>
 }
 
@@ -25,7 +26,9 @@ interface FixturePost {
 
 const fixtureProducts = JSON.parse(readFileSync(path.join(FIXTURES_DIR, 'products.json'), 'utf-8')) as FixtureProduct[]
 const fixturePosts = JSON.parse(readFileSync(path.join(FIXTURES_DIR, 'posts.json'), 'utf-8')) as FixturePost[]
-const primaryProduct = fixtureProducts[0]
+// FEAT-006 T-002：products.json 新增 1 条草稿夹具（测 /works 未发布不出现）；前台列表只渲染已发布作品，计数按已发布夹具过滤
+const publishedFixtureProducts = fixtureProducts.filter((product) => product._status !== 'draft')
+const primaryProduct = publishedFixtureProducts[0]
 const detailPath = `/products/${primaryProduct.slug}`
 
 const THEME_STORAGE_KEY = 'aicoglab-theme'
@@ -259,7 +262,7 @@ test.describe('跨页回归（cross-page）', () => {
     await expect(page.locator('main#main.products-page')).toHaveCount(1)
     await expect(page.locator('.page-topline'), '/products .page-topline').toHaveCount(1)
     await expect(page.locator('.page-topline')).toBeVisible()
-    await expect(page.locator('.products-index .product-row')).toHaveCount(fixtureProducts.length)
+    await expect(page.locator('.products-index .product-row')).toHaveCount(publishedFixtureProducts.length)
     await expect(page.locator('.download-band')).toHaveCount(1)
 
     // /blog

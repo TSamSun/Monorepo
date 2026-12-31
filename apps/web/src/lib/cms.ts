@@ -145,32 +145,70 @@ export async function fetchPreviewPost(token: string): Promise<PreviewFetchResul
   }
 }
 
-/** 产品页按方案在构建时静态生成；CMS 不可达时回退到部署快照，再回退为空列表。 */
-export async function fetchPublishedProducts(): Promise<ProductSummary[]> {
+function normalizeWorkSortOrder(value?: number | null): number {
+  if (typeof value !== 'number' || Number.isNaN(value)) return Number.POSITIVE_INFINITY
+  return value
+}
+
+/**
+ * 作品排序比较器（FEAT-006 AC-002，details ADR-3）：
+ * 1) `sortOrder` 数值升序；`null/undefined/NaN` 视为 +∞（排在有值者之后）；
+ * 2) 同值（含同为空）按 `publishedAt` ISO 字符串倒序；`publishedAt` 缺失视为最旧；
+ * 3) 仍相同按 `slug` 字典序（保证确定性）。
+ * CMS 结果与 snapshot 回退结果共用同一比较器，避免数据库 NULL 排序行为差异。
+ */
+export function compareWorks(a: ProductSummary, b: ProductSummary): number {
+  const orderA = normalizeWorkSortOrder(a.sortOrder)
+  const orderB = normalizeWorkSortOrder(b.sortOrder)
+  if (orderA !== orderB) return orderA < orderB ? -1 : 1
+
+  const publishedA = a.publishedAt ?? ''
+  const publishedB = b.publishedAt ?? ''
+  if (publishedA !== publishedB) return publishedA < publishedB ? 1 : -1
+
+  const slugA = a.slug ?? ''
+  const slugB = b.slug ?? ''
+  if (slugA !== slugB) return slugA < slugB ? -1 : 1
+  return 0
+}
+
+/**
+ * 作品展示页（/works）按 AC-002 在构建时静态生成（SSG）；
+ * CMS 不可达时回退到部署快照（`content.snapshot.json` 的 `products` 键不改名），再回退为空列表。
+ * 查询参数沿用原 fetchPublishedProducts；返回前统一过滤未发布项并按作品排序比较器排序。
+ */
+export async function fetchPublishedWorks(limit = 100): Promise<ProductSummary[]> {
   const base = getCmsBaseUrl()
   const params = new URLSearchParams({
     'where[_status][equals]': 'published',
     sort: '-publishedAt',
-    limit: '100',
+    limit: String(limit),
     depth: '1',
     locale: 'zh',
   })
+  const isPublished = (work: ProductSummary): boolean =>
+    work._status === 'published' || work._status === undefined
   try {
     const data = await fetchJson<ListResponse<ProductSummary>>(
       `${base}/api/products?${params.toString()}`,
       2000,
     )
-    return (data.docs ?? []).filter((product) => product._status === 'published' || product._status === undefined)
+    return (data.docs ?? []).filter(isPublished).sort(compareWorks).slice(0, limit)
   } catch {
     const snapshot = readSnapshot()
     if (snapshot?.products?.length) {
-      return snapshot.products.filter(
-        (product) => product._status === 'published' || product._status === undefined,
-      )
+      return snapshot.products.filter(isPublished).sort(compareWorks).slice(0, limit)
     }
     return []
   }
 }
+
+/**
+ * FEAT-006 T-002：`fetchPublishedProducts` 已改名 `fetchPublishedWorks`（作品口径）。
+ * 这里保留向后兼容别名，避免 T-002 范围内破坏既有调用点（pages/index.astro、pages/products/*，
+ * 由 T-003/T-005 迁移）；新代码请使用 `fetchPublishedWorks`。
+ */
+export const fetchPublishedProducts = fetchPublishedWorks
 
 export async function fetchProductForBuild(slug: string): Promise<ProductDetail | null> {
   const base = getCmsBaseUrl()
