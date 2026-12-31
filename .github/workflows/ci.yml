@@ -1,11 +1,126 @@
 name: CI
 
+# 触发与用量策略（FEAT-007 CR-001 方案 B）：
+#   - push 到 main：纯文档/流程/进度类路径不触发 CI（paths-ignore）；代码、测试、依赖、配置变化仍触发
+#   - pull_request：保持原有语义，不做路径过滤
+#   - 同一 ref 连续推送时取消进行中的旧 run（concurrency.cancel-in-progress），避免重复消耗分钟数
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'prototypes/**'
+      - '.opencode/**'
+      - 'progress/**'
+      - 'PROGRESS.md'
+      - 'README.md'
+      - 'AGENTS.md'
+      - 'opencode.jsonc'
+      - '.github/workflows/progress.yml'
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # 兜底判断 admin-e2e 是否需要运行：只有「变更文件全部为文档/流程/进度类」时才跳过该 job，
+  # 无法判断基线（首次推送、非 push/PR 事件等）一律保守运行。verify 不依赖本 job。
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      run_e2e: ${{ steps.detect.outputs.run_e2e }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # 需要完整历史：push 用 github.event.before 对比 github.sha，PR 用 base/head 的 SHA 对比
+          fetch-depth: 0
+
+      - name: Detect code / test / dependency changes
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -u
+
+          # 文档/流程/进度类路径（与 push.paths-ignore 对齐，另把任意 *.md 视为文档）：
+          # 这类路径发生变化时不运行 admin-e2e。
+          is_docs_only() {
+            case "$1" in
+              docs/*|prototypes/*|.opencode/*|progress/*) return 0 ;;
+              PROGRESS.md|README.md|AGENTS.md|opencode.jsonc) return 0 ;;
+              .github/workflows/progress.yml) return 0 ;;
+              *.md) return 0 ;;
+            esac
+            return 1
+          }
+
+          zero_sha="0000000000000000000000000000000000000000"
+          run_e2e="true"
+          have_diff="false"
+          changed_count=""
+          files=""
+
+          case "$EVENT_NAME" in
+            push)
+              base="$PUSH_BEFORE_SHA"
+              if [ -z "$base" ] || [ "$base" = "$zero_sha" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+                if git rev-parse --verify --quiet 'HEAD~1' >/dev/null 2>&1; then
+                  base="$(git rev-parse 'HEAD~1')"
+                  echo "push 基线（github.event.before）不可用，回退为对比 HEAD~1：$base"
+                else
+                  base=""
+                  echo "push 基线不可用且无父提交（首次推送），保守地运行 admin-e2e"
+                fi
+              fi
+              if [ -n "$base" ] && files="$(git diff --name-only "$base" "$HEAD_SHA")"; then
+                have_diff="true"
+              fi
+              ;;
+            pull_request)
+              if [ -n "$PR_BASE_SHA" ] && [ -n "$PR_HEAD_SHA" ] && files="$(git diff --name-only "$PR_BASE_SHA" "$PR_HEAD_SHA")"; then
+                have_diff="true"
+              fi
+              ;;
+          esac
+
+          if [ "$have_diff" = "true" ]; then
+            run_e2e="false"
+            changed_count=0
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              changed_count=$((changed_count + 1))
+              if ! is_docs_only "$file"; then
+                echo "代码/测试/依赖相关变更：$file"
+                run_e2e="true"
+              fi
+            done <<EOF
+          $files
+          EOF
+            if [ "$changed_count" -eq 0 ]; then
+              echo "未检测到变更文件，保守地运行 admin-e2e"
+              run_e2e="true"
+            fi
+          else
+            echo "无法计算变更文件（事件 $EVENT_NAME 或基线历史不可用），保守地运行 admin-e2e"
+            run_e2e="true"
+          fi
+
+          echo "run_e2e=$run_e2e" >> "$GITHUB_OUTPUT"
+          {
+            echo "### admin-e2e 路径判断"
+            echo ""
+            echo "- 事件：\`$EVENT_NAME\`"
+            echo "- 变更文件数：${changed_count:-unknown}"
+            echo "- run_e2e：\`$run_e2e\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   verify:
     name: Typecheck & Build
     runs-on: ubuntu-latest
@@ -41,6 +156,8 @@ jobs:
 
   admin-e2e:
     name: Admin E2E (Playwright)
+    needs: changes
+    if: needs.changes.outputs.run_e2e == 'true'
     runs-on: ubuntu-latest
     # 后台 E2E 首跑较慢：Playwright 浏览器安装 + 嵌入式 PostgreSQL 初始化 + next dev 按需编译
     timeout-minutes: 25
