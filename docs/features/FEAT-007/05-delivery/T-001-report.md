@@ -211,4 +211,5 @@ node detect-cases.mjs D:\Monorepo → RESULT: 19/19 passed, 0 failed (exit=0)
 | CI（48a7a38） | [CI #52939323751](https://github.com/TSamSun/Monorepo/actions/runs/52939323751) — 查询时 `in_progress`（`Detect changed paths` success；`Typecheck & Build` in_progress；`Admin E2E (Playwright)` queued） |
 | 报告提交 | `348fb0f` — `docs(FEAT-007): add T-001 delivery report [T-001]`（仅本报告）；推送后查询无 CI / Build & Deploy run → 命中 `paths-ignore`，AC-001 线上实证（§4.5） |
 | 报告回填提交 | `docs(FEAT-007): backfill T-001 report with CI run evidence [T-001]`（仅改本报告 §4.5/§1/§8；同样为纯 `docs/**` 路径，预期不触发 CI） |
-| 重试记录提交 | `docs(FEAT-007): record progress.yml retry permission denial in T-001 report [T-001]`（仅改本报告 §5.3 等文字；纯 `docs/**` 路径；`progress.yml` 未被修改，AC-004 仍阻塞） |
+| 重试记录提交 | `15bb085` — `docs(FEAT-007): record progress.yml retry permission denial in T-001 report [T-001]`（仅改本报告 §5.3 等文字；纯 `docs/**` 路径；`progress.yml` 未被修改，AC-004 仍阻塞） |
+| 重试后 CI 查询 | `15bb085` 推送后单次 `gh run list --branch main --limit 3`：仅见 3 条 `Dependabot Updates` run（headSha `348fb0f`，GitHub 自动 Dependabot workflow，非 `ci.yml`/`deploy.yml`），**无 `15bb085` 的 CI 或 Build & Deploy run** → 与 `paths-ignore`（`docs/**`）预期一致；`progress.yml` 的 `schedule` 仍在（AC-004 未解除） |
