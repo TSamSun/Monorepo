@@ -127,7 +127,9 @@ pnpm exec playwright test --config tests/playwright.config.ts works.spec.ts --pr
 - CI 状态（push 后单次 `gh run list --branch main --limit 3`，**未轮询等待**，查询时刻 run 仍在排队）：
   - `CI` run `52932920213`：`queued`（提交 `be94381`，2026-12-31T08:38:52Z 触发）→ https://github.com/TSamSun/Monorepo/actions/runs/52932920213
   - `Build & Deploy` run `52932920215`：`waiting`（同提交）→ https://github.com/TSamSun/Monorepo/actions/runs/52932920215
-  - 列表同时可见上一条历史 run `CI` `52931224689`（T-001 backfill 提交 `e569ca3`）`completed / failure`（8s，与 STATUS 记录的历史 GitHub 计费/额度阻塞一致，非本次代码失败）；本次 run 是否被计费阻塞需后续 `/status` 或 T-006 复核，本任务不本地轮询、不改 CI。
+  - 列表同时可见上一条历史 run `CI` `52931224689`（T-001 backfill 提交 `e569ca3`）`completed / failure`（8s，与 STATUS 记录的历史 GitHub 计费/额度阻塞一致，非本次代码失败）。
+  - 随后单次 `gh run list --branch main --limit 2` 显示上述两个 run 已 `completed / failure`（CI 9s、Build & Deploy 14s）；`gh run view 52932920213` 确认**未启动任务**，注解为 GitHub 计费/额度阻塞：`The job was not started because recent account payments have failed or your spending limit needs to be increased.`（`Typecheck & Build`、`Admin E2E (Playwright)` 两个 job 均同一原因）。**非本次代码/测试失败**；CI 回填结果如实记录，不改 CI、不强推，待 GitHub 计费恢复后由 lead 复核（与 STATUS 中 CI 阻塞记录一致）。
+  - 本地已真实执行并通过：`pnpm typecheck`、`pnpm build`、目标 E2E（works + harness 22 passed、cross-page T-15 2 passed）。
 
 ---
 
