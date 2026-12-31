@@ -6,6 +6,16 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Gutter, useConfig, useListQuery, useStepNav } from '@payloadcms/ui'
 import type { ListViewClientProps } from 'payload'
 
+import {
+  ProviderOverviewBar,
+  ProviderTestButton,
+  ProviderTestResult,
+  sanitizeProviderTestMessage,
+  type ProviderSummaryItem,
+  type ProviderTestProgress,
+  type ProviderTestState,
+} from './ProviderTestButton'
+
 type ProviderDoc = Record<string, unknown> & { id: number | string }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -66,6 +76,10 @@ export const ProviderListView: React.FC<ListViewClientProps> = (props) => {
   const [searchInput, setSearchInput] = useState(() => String(query?.search || ''))
   const [deletingId, setDeletingId] = useState<number | string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [testResults, setTestResults] = useState<Record<string, ProviderTestState>>({})
+  const [testingAll, setTestingAll] = useState(false)
+  const [testAllProgress, setTestAllProgress] = useState<ProviderTestProgress | null>(null)
+  const [testSummary, setTestSummary] = useState<string | null>(null)
 
   const collectionConfig = getEntityConfig({ collectionSlug })
   const adminBase = normalizePath(config.routes.admin || '/admin')
@@ -110,6 +124,134 @@ export const ProviderListView: React.FC<ListViewClientProps> = (props) => {
 
   const editURL = (id: number | string) =>
     `${adminBase}/collections/${collectionSlug}/${encodeURIComponent(String(id))}`
+
+  const isStock = collectionSlug === 'stock-providers'
+  const testEndpoint = isStock ? `${apiBase}/stock-provider/test` : `${apiBase}/ai-provider/test`
+
+  // 配置总览摘要条：全部从当前列表真实数据派生（不写死），随保存/刷新更新
+  const summaryItems = useMemo<ProviderSummaryItem[]>(() => {
+    const enabledCount = docs.filter((doc) => doc.enabled !== false).length
+    const disabledCount = docs.length - enabledCount
+    const missingKeyCount = docs.filter((doc) => !String(doc.apiKeyLast4 ?? '').trim()).length
+    const items: ProviderSummaryItem[] = [
+      { key: 'enabled', label: `已启用 ${enabledCount}`, tone: 'on' },
+      { key: 'disabled', label: `已停用 ${disabledCount}`, tone: 'off' },
+    ]
+    if (isStock) {
+      const defaultStock = docs.find((doc) => doc.isDefault)
+      if (defaultStock) {
+        items.push({
+          key: 'default-stock',
+          label: `默认图库：${String(defaultStock.name || defaultStock.provider || defaultStock.id)}`,
+          tone: 'default',
+        })
+      }
+    } else {
+      const defaultText = docs.find((doc) => doc.defaultText)
+      const defaultFigure = docs.find((doc) => doc.defaultFigure)
+      const defaultImage = docs.find((doc) => doc.defaultImage)
+      if (defaultText) {
+        items.push({
+          key: 'default-text',
+          label: `默认文本：${String(defaultText.name || defaultText.id)}`,
+          tone: 'default',
+        })
+      }
+      if (defaultFigure) {
+        items.push({
+          key: 'default-figure',
+          label: `默认配图：${String(defaultFigure.name || defaultFigure.id)}`,
+          tone: 'default',
+        })
+      }
+      if (defaultImage) {
+        items.push({
+          key: 'default-image',
+          label: `默认生图：${String(defaultImage.name || defaultImage.id)}`,
+          tone: 'default',
+        })
+      }
+    }
+    if (missingKeyCount > 0) {
+      items.push({ key: 'missing-key', label: `${missingKeyCount} 个未配置 Key`, tone: 'error' })
+    } else {
+      items.push({ key: 'missing-key', label: '密钥齐备', tone: 'on' })
+    }
+    return items
+  }, [docs, isStock])
+
+  const runSingleTest = async (doc: ProviderDoc): Promise<boolean> => {
+    const key = String(doc.id)
+    const name = String(doc.name || doc.provider || doc.id)
+    // 已停用供应商：不发起请求，明确提示（与原型/停用不参与测试口径一致）
+    if (doc.enabled === false) {
+      setTestResults((prev) => ({
+        ...prev,
+        [key]: { status: 'error', message: sanitizeProviderTestMessage('供应商已停用，未发起请求') },
+      }))
+      return false
+    }
+    setTestResults((prev) => ({ ...prev, [key]: { status: 'testing' } }))
+    try {
+      // 仅传记录 id：密钥与配置由服务端按已保存记录读取并解密，前端不下发密钥或覆盖字段
+      const response = await fetch(testEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ id: doc.id }),
+      })
+      let data: { ok?: boolean; message?: string; error?: string } | null = null
+      try {
+        data = (await response.json()) as { ok?: boolean; message?: string; error?: string }
+      } catch {
+        data = null
+      }
+      if (!response.ok) {
+        const message = sanitizeProviderTestMessage(data?.error) || `测试请求失败（HTTP ${response.status}）`
+        setTestResults((prev) => ({ ...prev, [key]: { status: 'error', message } }))
+        return false
+      }
+      const ok = Boolean(data?.ok)
+      const message =
+        sanitizeProviderTestMessage(data?.message) ||
+        (ok ? `「${name}」连接成功` : `「${name}」连接失败`)
+      setTestResults((prev) => ({ ...prev, [key]: { status: ok ? 'ok' : 'error', message } }))
+      return ok
+    } catch (err) {
+      const message =
+        sanitizeProviderTestMessage(err instanceof Error ? err.message : '') || '测试连接失败，请稍后重试'
+      setTestResults((prev) => ({ ...prev, [key]: { status: 'error', message } }))
+      return false
+    }
+  }
+
+  const handleTestAll = async () => {
+    if (testingAll) return
+    const targets = docs.filter((doc) => doc.enabled !== false)
+    if (targets.length === 0) {
+      setTestSummary('没有已启用的供应商可测试')
+      return
+    }
+    setTestingAll(true)
+    setTestSummary(null)
+    setTestAllProgress({ done: 0, total: targets.length })
+    let okCount = 0
+    try {
+      // 逐个串行调用（不新增批量端点）：单条失败不阻塞其余项
+      for (const doc of targets) {
+        const ok = await runSingleTest(doc)
+        if (ok) okCount += 1
+        setTestAllProgress((prev) => ({ done: (prev?.done ?? 0) + 1, total: targets.length }))
+      }
+    } finally {
+      const failCount = targets.length - okCount
+      setTestSummary(
+        `连接测试完成：${targets.length} 个已启用供应商中 ${okCount} 个成功、${failCount} 个失败（详见行内原因，均已脱敏）`,
+      )
+      setTestingAll(false)
+      setTestAllProgress(null)
+    }
+  }
 
   const handleDelete = async (doc: ProviderDoc) => {
     const title = String(doc.name || doc.provider || doc.id)
@@ -229,6 +371,14 @@ export const ProviderListView: React.FC<ListViewClientProps> = (props) => {
           ) : null}
         </div>
 
+        <ProviderOverviewBar
+          items={summaryItems}
+          testingAll={testingAll}
+          progress={testAllProgress}
+          summary={testSummary}
+          onTestAll={() => void handleTestAll()}
+        />
+
         <div className="provider-list__toolbar">
           <form
             className="provider-list__search"
@@ -318,6 +468,13 @@ export const ProviderListView: React.FC<ListViewClientProps> = (props) => {
                         </td>
                       ))}
                       <td className="provider-list__actions">
+                        <ProviderTestResult state={testResults[String(doc.id)]} />
+                        <ProviderTestButton
+                          name={String(doc.name || doc.provider || doc.id)}
+                          state={testResults[String(doc.id)]}
+                          disabled={testingAll}
+                          onTest={() => void runSingleTest(doc)}
+                        />
                         <Link
                           className="btn btn--style-secondary btn--size-small"
                           href={href}

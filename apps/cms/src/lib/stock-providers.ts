@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 
 import { decryptSecret } from './ai-provider-crypto'
+import { checkOutboundTarget } from './ai-providers'
 import { MAX_STOCK_DOWNLOAD_BYTES } from './media-config'
 import { validateRasterImage } from './image-validation'
 
@@ -277,6 +278,14 @@ export async function testStockProviderConnection(
       u.searchParams.set('per_page', '3')
       url = u.toString()
       headers = { Accept: 'application/json' }
+    }
+    // SSRF/私网防护：图库测试目标虽为固定官方域名，仍在外呼前校验协议与解析地址（防 DNS 异常/私网解析）
+    const targetCheck = await checkOutboundTarget(url)
+    if (!targetCheck.ok) {
+      if (targetCheck.reason === 'dns' || targetCheck.reason === 'dns-timeout') {
+        return { ok: false, message: `无法解析 ${meta.name} 服务地址，无法连接 ${meta.name} 服务，请检查服务器网络` }
+      }
+      return { ok: false, message: '连接测试目标地址无效或不安全，已中止请求' }
     }
     const response = await fetch(url, {
       method: 'GET',

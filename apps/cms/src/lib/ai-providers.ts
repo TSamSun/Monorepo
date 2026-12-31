@@ -1,4 +1,6 @@
 import crypto from 'node:crypto'
+import { lookup } from 'node:dns/promises'
+import net from 'node:net'
 import type { Payload } from 'payload'
 
 import { decryptSecret } from './ai-provider-crypto'
@@ -419,6 +421,169 @@ function trimBaseUrl(baseUrl: string): string {
   return baseUrl.trim().replace(/\/+$/, '')
 }
 
+/* ---------- 连接测试外呼前的 SSRF / 私网防护（FEAT-005 T-004 / AC-002） ---------- */
+
+export type OutboundTargetRejection =
+  | 'invalid'
+  | 'protocol'
+  | 'credentials'
+  | 'private'
+  | 'dns'
+  | 'dns-timeout'
+
+export interface OutboundTargetCheck {
+  ok: boolean
+  reason?: OutboundTargetRejection
+}
+
+const DNS_LOOKUP_TIMEOUT_MS = 3_000
+const OLLAMA_ALLOWED_HOSTS = new Set(['127.0.0.1', 'localhost'])
+const OLLAMA_PORT = '11434'
+
+const blockedAddresses = (() => {
+  const list = new net.BlockList()
+  // IPv4：本网 / 私网 / 环回 / CGNAT / 链路本地（含云元数据 169.254.169.254）/ 保留与文档网段 / 组播
+  list.addSubnet('0.0.0.0', 8, 'ipv4')
+  list.addSubnet('10.0.0.0', 8, 'ipv4')
+  list.addSubnet('100.64.0.0', 10, 'ipv4')
+  list.addSubnet('127.0.0.0', 8, 'ipv4')
+  list.addSubnet('169.254.0.0', 16, 'ipv4')
+  list.addSubnet('172.16.0.0', 12, 'ipv4')
+  list.addSubnet('192.0.0.0', 24, 'ipv4')
+  list.addSubnet('192.0.2.0', 24, 'ipv4')
+  list.addSubnet('192.88.99.0', 24, 'ipv4')
+  list.addSubnet('192.168.0.0', 16, 'ipv4')
+  list.addSubnet('198.18.0.0', 15, 'ipv4')
+  list.addSubnet('198.51.100.0', 24, 'ipv4')
+  list.addSubnet('203.0.113.0', 24, 'ipv4')
+  list.addSubnet('224.0.0.0', 4, 'ipv4')
+  list.addSubnet('240.0.0.0', 4, 'ipv4')
+  // IPv6：未指定 / 环回 / 唯一本地 / 链路本地 / 组播 / 文档 / NAT64
+  list.addAddress('::', 'ipv6')
+  list.addAddress('::1', 'ipv6')
+  list.addSubnet('fc00::', 7, 'ipv6')
+  list.addSubnet('fe80::', 10, 'ipv6')
+  list.addSubnet('ff00::', 8, 'ipv6')
+  list.addSubnet('2001:db8::', 32, 'ipv6')
+  list.addSubnet('64:ff9b::', 96, 'ipv6')
+  return list
+})()
+
+function normalizeHostname(hostname: string): string {
+  const lower = hostname.toLowerCase()
+  if (lower.startsWith('[') && lower.endsWith(']')) return lower.slice(1, -1)
+  return lower
+}
+
+function ipv4FromMappedIpv6(address: string): string | null {
+  if (!address.startsWith('::ffff:')) return null
+  const rest = address.slice('::ffff:'.length)
+  if (net.isIP(rest) === 4) return rest
+  const parts = rest.split(':')
+  if (parts.length === 2 && parts.every((part) => /^[0-9a-f]{1,4}$/.test(part))) {
+    const hi = parseInt(parts[0], 16)
+    const lo = parseInt(parts[1], 16)
+    return [hi >> 8, hi & 255, lo >> 8, lo & 255].join('.')
+  }
+  return null
+}
+
+function isBlockedIpAddress(address: string): boolean {
+  const lower = address.toLowerCase()
+  const mapped = ipv4FromMappedIpv6(lower)
+  if (mapped) return blockedAddresses.check(mapped, 'ipv4')
+  const version = net.isIP(lower)
+  if (version === 4) return blockedAddresses.check(lower, 'ipv4')
+  if (version === 6) return blockedAddresses.check(lower, 'ipv6')
+  return true
+}
+
+function isAllowedLocalOllama(url: URL, hostname: string): boolean {
+  return (
+    (url.protocol === 'http:' || url.protocol === 'https:') &&
+    OLLAMA_ALLOWED_HOSTS.has(hostname) &&
+    url.port === OLLAMA_PORT
+  )
+}
+
+async function lookupHostAddresses(hostname: string): Promise<string[] | 'dns-timeout' | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const result = await Promise.race([
+      lookup(hostname, { all: true, verbatim: true }),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), DNS_LOOKUP_TIMEOUT_MS)
+      }),
+    ])
+    if (result === null) return 'dns-timeout'
+    return result.map((item) => item.address)
+  } catch {
+    return null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+/**
+ * 连接测试外呼前的目标校验：仅允许 http/https，拒绝私网/环回/链路本地/元数据等地址；
+ * 域名会先做 DNS 解析并检查全部解析结果；精确放行本地 Ollama（127.0.0.1/localhost:11434）。
+ * 仅用于测试连接场景，不改变正常业务调用路径。
+ */
+export async function checkOutboundTarget(rawUrl: string): Promise<OutboundTargetCheck> {
+  let url: URL
+  try {
+    url = new URL(rawUrl)
+  } catch {
+    return { ok: false, reason: 'invalid' }
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return { ok: false, reason: 'protocol' }
+  }
+  if (url.username || url.password) {
+    return { ok: false, reason: 'credentials' }
+  }
+  const hostname = normalizeHostname(url.hostname)
+  if (!hostname) return { ok: false, reason: 'invalid' }
+  if (isAllowedLocalOllama(url, hostname)) return { ok: true }
+  const version = net.isIP(hostname)
+  if (version > 0) {
+    return isBlockedIpAddress(hostname) ? { ok: false, reason: 'private' } : { ok: true }
+  }
+  if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
+    return { ok: false, reason: 'private' }
+  }
+  const addresses = await lookupHostAddresses(hostname)
+  if (addresses === null) return { ok: false, reason: 'dns' }
+  if (addresses === 'dns-timeout') return { ok: false, reason: 'dns-timeout' }
+  if (addresses.length === 0) return { ok: false, reason: 'dns' }
+  if (addresses.some((address) => isBlockedIpAddress(address))) {
+    return { ok: false, reason: 'private' }
+  }
+  return { ok: true }
+}
+
+export function outboundTargetRejectionMessage(reason: OutboundTargetRejection): string {
+  switch (reason) {
+    case 'protocol':
+      return 'Base URL 仅支持 http/https 协议，无法执行连接测试'
+    case 'credentials':
+      return 'Base URL 不允许包含用户名或密码，无法执行连接测试'
+    case 'private':
+      return '出于安全考虑，连接测试不允许访问内网或本地地址（仅放行本地 Ollama 127.0.0.1/localhost 的 11434 端口）'
+    case 'dns':
+    case 'dns-timeout':
+      return '无法解析 Base URL 的主机名，请检查地址是否正确'
+    default:
+      return 'Base URL 格式无效，请检查后重试'
+  }
+}
+
+async function guardOutboundTarget(url: string): Promise<ConnectionTestResult | null> {
+  const check = await checkOutboundTarget(url)
+  if (check.ok) return null
+  return { ok: false, message: outboundTargetRejectionMessage(check.reason || 'invalid') }
+}
+
 export async function testProviderConnection(
   provider: ResolvedAiProvider,
 ): Promise<ConnectionTestResult> {
@@ -438,6 +603,8 @@ export async function testProviderConnection(
     const baseUrl = trimBaseUrl(provider.baseUrl || DEFAULT_NAPKIN_BASE_URL)
     const testId = crypto.randomUUID()
     const url = `${baseUrl}/v1/visual/${testId}/status`
+    const blocked = await guardOutboundTarget(url)
+    if (blocked) return blocked
     const { response, error } = await fetchWithTimeout(url, {
       method: 'GET',
       headers: { Authorization: `Bearer ${provider.apiKey}` },
@@ -472,6 +639,8 @@ export async function testProviderConnection(
       ? { Authorization: `Bearer ${provider.apiKey}` }
       : {}
     const modelsUrl = /\/models$/i.test(baseUrl) ? baseUrl : `${baseUrl}/models`
+    const blocked = await guardOutboundTarget(modelsUrl)
+    if (blocked) return blocked
     const modelsResult = await fetchWithTimeout(modelsUrl, { method: 'GET', headers: authHeaders })
     if (modelsResult.error === 'timeout') {
       return { ok: false, message: '连接测试超时，请检查服务器网络或 Base URL' }
@@ -530,6 +699,8 @@ export async function testProviderConnection(
     ? { Authorization: `Bearer ${provider.apiKey}` }
     : {}
   const modelsUrl = /\/models$/i.test(baseUrl) ? baseUrl : `${baseUrl}/models`
+  const blockedModels = await guardOutboundTarget(modelsUrl)
+  if (blockedModels) return blockedModels
   const modelsResult = await fetchWithTimeout(modelsUrl, {
     method: 'GET',
     headers: authHeaders,
@@ -580,6 +751,8 @@ export async function testProviderConnection(
   // 部分厂商不提供 /models，退回最小 chat/completions 请求
   const chatUrl = /\/chat\/completions$/i.test(baseUrl) ? baseUrl : `${baseUrl}/chat/completions`
   const model = provider.model || 'gpt-4o-mini'
+  const blockedChat = await guardOutboundTarget(chatUrl)
+  if (blockedChat) return blockedChat
   const chatResult = await fetchWithTimeout(chatUrl, {
     method: 'POST',
     headers: {
