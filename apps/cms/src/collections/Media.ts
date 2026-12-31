@@ -43,8 +43,18 @@ export const Media: CollectionConfig = {
     group: '素材',
     useAsTitle: 'filename',
     defaultColumns: ['filename', 'alt', 'source', 'credit', 'width', 'height', 'updatedAt'],
+    // FEAT-005 T-001：媒体库工作台搜索覆盖文件名 / alt / 署名（Payload 列表 search 参数按这些字段 like 查询）
+    listSearchableFields: ['filename', 'alt', 'credit'],
     description:
       '文章配图与素材。生产环境文件保存在腾讯云 COS；支持后台上传、图库导入与 AI 生图，并可在媒体库中编辑元数据。',
+    components: {
+      views: {
+        // FEAT-005 T-001（AC-001 主视图）：自定义媒体库工作台列表视图（网格/列表切换、来源与缺 alt 筛选、治理条）
+        list: {
+          Component: '/components/MediaWorkbenchView#MediaWorkbenchView',
+        },
+      },
+    },
   },
   access: {
     // 媒体文件作为已发布文章的公开资源允许读取（生产由 COS 公有读提供）；
