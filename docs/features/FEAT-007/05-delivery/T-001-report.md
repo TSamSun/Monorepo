@@ -3,7 +3,7 @@
 - 功能 ID：FEAT-007（来源 `07-changes/CR-001.md`，用户已确认方案 B / Q-002 移除每日定时）
 - 任务：T-001
 - 日期：2026-12-31
-- 状态：**部分完成（AC-004 被代理编辑权限阻塞，见「阻塞」）**
+- 状态：**部分完成（AC-004 被代理编辑权限阻塞，见 §5）**；2026-12-31 用户回复「重试修改」后再次尝试，**仍被权限拒绝**（§5.3）
 
 ## 1. 任务与覆盖 AC
 
@@ -12,7 +12,7 @@
 | AC-001 `push` 配 `paths-ignore`（覆盖 9 个文档/流程/进度路径；代码/测试/依赖/配置仍触发；`pull_request` 语义不变） | 完成（配置级 + 本地逻辑校验 + 线上 run 实证） | 见 §4.1、§4.2；线上：`48a7a38`（改 `ci.yml`）触发 CI run [52939323751](https://github.com/TSamSun/Monorepo/actions/runs/52939323751)，纯 `docs/**` 报告提交 `348fb0f` 未产生任何 run（§4.5） |
 | AC-002 按 ref 分组的 `concurrency` + `cancel-in-progress: true` | 完成（配置级） | 见 §4.1；线上取消证据需二次连续代码推送才能观察（未额外制造 push，见 §7） |
 | AC-003 `admin-e2e` 仅代码/测试/依赖路径变化时运行；纯文档跳过且 workflow 成功；`verify` 不变 | 完成（配置级 + 本地真实执行 detect 脚本 19 个用例 + 线上 changes job 成功） | 见 §3、§4.1、§4.3 |
-| AC-004 `progress.yml` 移除每日定时，保留 push(paths)+workflow_dispatch 与生成/机器人提交流程 | **阻塞（未实施）** | `.github/workflows/progress.yml` 的 `edit` 被代理权限拒绝（见 §5）；报告附可直接应用的补丁 |
+| AC-004 `progress.yml` 移除每日定时，保留 push(paths)+workflow_dispatch 与生成/机器人提交流程 | **阻塞（未实施；lead 重试仍被权限拒绝）** | `.github/workflows/progress.yml` 的 `edit` 被代理权限拒绝（见 §5、§5.3）；报告附可直接应用的补丁 |
 | AC-005 不改业务代码/测试断言；YAML 可解析且 `gh workflow view` 可识别；报告记录清单/校验/推送/CI 状态 | 部分完成（`ci.yml` 部分全部满足；`progress.yml` 未改故未产生该文件的语法/识别新证据） | §4 |
 
 ## 2. 变更摘要与文件清单
@@ -177,6 +177,14 @@ node detect-cases.mjs D:\Monorepo → RESULT: 19/19 passed, 0 failed (exit=0)
 
 应用后预期：`check.mjs` 由 18/19 变为 19/19（`AC-004/no-schedule` 转绿），`progress.yml` 其余断言（push paths、workflow_dispatch、refresh steps 与基线一致、`[skip ci]`、concurrency）已在本报告中通过。
 
+### 5.3 lead 重试仍被权限拒绝（2026-12-31）
+
+用户回复「重试修改」后，lead 再次派发本代理重试修改 `.github/workflows/progress.yml`（按 §5.2 补丁移除 `schedule` 并更新文件头注释）：
+
+- 重试结果：**仍被权限拒绝**，`edit` 工具返回 `{"type":"permission.rejected","message":"Permission denied: edit"}`；
+- 未使用 `write`/shell（node、PowerShell 等）或任何其他方式绕过该拒绝，未修改 `.opencode/agents/fullstack-dev.md` 或任何权限文件；
+- 结论：权限规则未变化（`.github/*` → `edit deny`，仅 `.github/workflows/ci.yml` → `allow`），因此 AC-004 仍阻塞，需按 §5.1 的方式 1（在 `.opencode/agents/fullstack-dev.md` 为 `.github/workflows/progress.yml` 增加 `edit allow` 后重新派发）或方式 2（由 lead/用户直接应用 §5.2 补丁并提交）处理。
+
 ## 6. 偏差与超出范围
 
 - **偏差**：AC-004 未实施（权限阻塞，见 §5），其余按 CR-001 方案 B 与任务要求实施，无其他偏差。
@@ -203,3 +211,4 @@ node detect-cases.mjs D:\Monorepo → RESULT: 19/19 passed, 0 failed (exit=0)
 | CI（48a7a38） | [CI #52939323751](https://github.com/TSamSun/Monorepo/actions/runs/52939323751) — 查询时 `in_progress`（`Detect changed paths` success；`Typecheck & Build` in_progress；`Admin E2E (Playwright)` queued） |
 | 报告提交 | `348fb0f` — `docs(FEAT-007): add T-001 delivery report [T-001]`（仅本报告）；推送后查询无 CI / Build & Deploy run → 命中 `paths-ignore`，AC-001 线上实证（§4.5） |
 | 报告回填提交 | `docs(FEAT-007): backfill T-001 report with CI run evidence [T-001]`（仅改本报告 §4.5/§1/§8；同样为纯 `docs/**` 路径，预期不触发 CI） |
+| 重试记录提交 | `docs(FEAT-007): record progress.yml retry permission denial in T-001 report [T-001]`（仅改本报告 §5.3 等文字；纯 `docs/**` 路径；`progress.yml` 未被修改，AC-004 仍阻塞） |
