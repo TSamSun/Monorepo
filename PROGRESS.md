@@ -9,8 +9,8 @@
 
 | 指标 | 数值 |
 | --- | --- |
-| 总条目 | 53 |
-| 已完成 | 34（完成率 64.2%） |
+| 总条目 | 54 |
+| 已完成 | 35（完成率 64.8%） |
 | 进行中 | 1 |
 | 待办 | 18 |
 | 阻塞 | 0 |
@@ -24,7 +24,7 @@
 ```mermaid
 pie showData
     title 工作项状态分布
-    "已完成" : 34
+    "已完成" : 35
     "进行中" : 1
     "待办" : 18
     "阻塞" : 0
@@ -36,7 +36,7 @@ pie showData
 | --- | --- | --- | --- | --- |
 | M1 Monorepo 骨架与上线链路 | 已完成 | 2026-12-17 | 5/5 | Astro + Payload 3 + PostgreSQL Monorepo 本地跑通；Docker Compose、Nginx、GitHub Actions、域名 HTTPS 全部上线。 |
 | M2 内容模型、SSR 文章页与草稿预览 | 已完成 | 2026-12-17 | 8/8 | Posts/Products 模型、Lexical/Markdown 双格式、SSR 文章列表与详情、草稿预览、视觉/品牌/字体/社交渠道/产品页下载字段已交付。 |
-| M3 编辑器、媒体、AI 与前端体验 | 进行中 | 2026-12-21 | 19/28 | 已交付媒体库/COS、沉浸写作与 Typora 风格 Markdown/Lexical 编辑器、AI 元数据/配图、多厂商 AI 与图库配置、Markdown 导入、灯箱/暗色模式、图片编辑修复；测试文章已清理并上线 5 篇真实文章；搜索、多语言 UI、表单后端尚未开始。 |
+| M3 编辑器、媒体、AI 与前端体验 | 进行中 | 2026-12-21 | 20/29 | 已交付媒体库/COS、沉浸写作与 Typora 风格 Markdown/Lexical 编辑器、AI 元数据/配图、多厂商 AI 与图库配置、Markdown 导入、灯箱/暗色模式、图片编辑修复；测试文章已清理并上线 5 篇真实文章；搜索、多语言 UI、表单后端尚未开始。 |
 | M4 会员与 License | 待办 | — | 0/3 | 会员账号级内容权益、License 服务端签发与一码一设备激活/校验尚未开始，仓库无相关数据模型或接口。 |
 | M5 支付适配层与三渠道 | 待办 | — | 0/4 | 统一 PaymentAdapter、订单幂等与第三方流水号唯一索引、Stripe/微信支付/支付宝及产品购买/下载鉴权尚未开始。 |
 | M6 运维补齐：备份、恢复演练与监控 | 进行中 | 2026-12-17 | 0/2 | CI/CD、HTTPS、证书自动续期已上线；定时备份、恢复/迁移演练、监控告警尚未落地。 |
@@ -81,10 +81,10 @@ pie showData
 | M6-02 | 监控告警与日志巡检 | 待办 | P1 | M6 | 林栈 | 线上 /healthz 与 /api/health 返回 200<br>仓库未见 uptime/告警配置或监控代码 |
 | M7-01 | 多产品子站方案 B（单 Astro Host 渲染 + 泛解析/泛域名证书） | 待办 | P2 | M7 | 云舟 | 用户提供的既定结论：方案 B 已完成但未实施（单 Astro 应用按 Host 渲染，泛解析 + 泛域名证书，新增 product-docs/releases 等）<br>仓库检索未找到多产品子站方案文档（本次 grep 泛解析/泛域名/product-docs/方案 B 无匹配） |
 
-### 已完成（34）
+### 已完成（35）
 
 <details>
-<summary>展开查看已完成工作项（34 条）</summary>
+<summary>展开查看已完成工作项（35 条）</summary>
 
 | ID | 工作项 | 状态 | 优先级 | 里程碑 | 负责人 | 证据 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -122,6 +122,7 @@ pie showData
 | M3-28 | 后台管理界面整体改版（FEAT-003 第一期 + 验收反馈修复） | 已完成 | P1 | M3 | 林栈 | docs/features/FEAT-003/00-intake/intake-sheet.md<br>docs/features/FEAT-003/03-design/plan.md |
 | M7-02 | 进度看板 Vercel 在线部署与项目说明接入 | 已完成 | P1 | M7 | 林栈 | <https://monorepo-progress.vercel.app/><br>`commit 65adc78e8cb3e0262110112d89f8de19395201ae` |
 | M7-03 | 页脚备案信息补齐 | 已完成 | P1 | M7 | 林栈 | `commit 20db93a63a1c13577aed9245e9e7aa079eb3a778`<br><https://aicoglab.com/> |
+| M3-29 | 主站展示改版：作品展示页 / 独立关于页 / 博客标签去重（FEAT-006） | 已完成 | P1 | M3 | 林栈 | docs/features/FEAT-006/00-intake/intake-sheet.md<br>docs/features/FEAT-006/03-design/plan.md |
 
 </details>
 
@@ -175,7 +176,7 @@ pie showData
 
 | 事项 | 为什么 | 负责人 |
 | --- | --- | --- |
-| 立项作品管理模块改版（FEAT-003 P2-6：子域名作品展示管理） | 用户 2026-12-30 提出：aicoglab 主站 /admin 只管理作品展示与子域名链接（作品名、介绍、子域名链接、图片等），各作品在独立 GitHub 仓库维护并部署到 xxx.aicoglab.com；已登记入第二期路线图，需按 /intake → /design → /build 另行立项。 | 林栈 |
+| GitHub Actions 计费恢复后复核 FEAT-006 的 CI 与生产部署 | FEAT-006 已验收通过，但推送期 CI/部署 run 受 GitHub 计费/额度阻塞未执行；恢复后需复核 verify/compose 校验与 admin-e2e，并按 06-acceptance/uat-checklist.md UAT-003/006/015 完成线上 /works、/about、/products* 301 与迁移回填验证。 | 林栈 |
 | 补齐供应商：Pexels Key、真实 AI 生图供应商、Napkin 配额/水印评估 | 内容生产依赖图库与配图；当前 Pexels 无 Key、无 image 能力 AI 供应商，Napkin 额度与水印未确认。 | 林栈 |
 | 完成全文搜索 MVP（Meilisearch）并替换搜索占位弹窗 | 搜索入口已存在但不可用，/search 404；索引与中文检索是基线核心能力。 | 林栈 |
 | 确定多语言范围并落地 zh/en MVP | CMS 字段已预留 zh/en，但前台仅中文；越晚决策越影响路由与 SEO 结构。 | 云舟 |

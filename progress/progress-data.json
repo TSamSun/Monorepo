@@ -1069,6 +1069,32 @@
       ],
       "dependencies": [],
       "notes": "工信部备案号鲁ICP备2026067850号-2 链接 beian.miit.gov.cn；公安备案号鲁公网安备37070002001304号 链接 beian.mps.gov.cn 查询页（带 code），前置官方公安备案图标（来源 beian.mps.gov.cn/img/logo01.dd7ff50e.png，已存 apps/web/public/assets/beian/gongan-beian.png，62×67 PNG，11KB，本地引用不外链）。桌面页脚底部居中（中心 x=712.5）、390 堆叠且无横向溢出；暗色模式与键盘 focus-visible 样式已验证；线上 /assets/beian/gongan-beian.png 返回 200，两个链接 href/target/rel 正确。"
+    },
+    {
+      "id": "M3-29",
+      "title": "主站展示改版：作品展示页 / 独立关于页 / 博客标签去重（FEAT-006）",
+      "description": "产品口径整体改为作品：后台沿用 products 集合改「作品」并新增作品链接（必填 http/https 校验）与排序字段，迁移回填 navalism 链接；前台新建 SSG /works 作品展示页（排序、外链新窗口、空态、SEO）与 SSR /about 独立关于页（简介/引言/关注渠道），首页移除 #about 并改「查看作品/WORKS/#works」，导航/页脚统一「作品」「关于」；/blog 删除右侧标签云只留左侧筛选；旧 /products 与 /products/<slug> 301 重定向到 /works（Nginx + Astro SSR stub）。",
+      "status": "done",
+      "category": "前端",
+      "milestone": "M3",
+      "priority": "P1",
+      "owner": "林栈",
+      "startedAt": "2026-12-31",
+      "completedAt": "2026-12-31",
+      "evidence": [
+        "docs/features/FEAT-006/00-intake/intake-sheet.md",
+        "docs/features/FEAT-006/03-design/plan.md",
+        "docs/features/FEAT-006/05-delivery/T-001-report.md ~ T-006-report.md",
+        "docs/features/FEAT-006/06-acceptance/uat-checklist.md",
+        "docs/features/FEAT-006/06-acceptance/signoff.md",
+        "docs/features/FEAT-006/STATUS.md",
+        "prototypes/FEAT-006/index.html",
+        "commit 30cc969 / 99c553c / bc6c04c / 2d33d9c / 8f92432 / 03b8b38",
+        "tests/e2e/works.spec.ts / about.spec.ts / site-copy.spec.ts / blog-dedup.spec.ts / redirects.spec.ts",
+        "2026-12-31 用户验收回复「全部通过」"
+      ],
+      "dependencies": [],
+      "notes": "2026-12-31 用户验收通过（对话回复「全部通过」，签收单由 lead 按用户指示代录）。AC-001～AC-007 全部交付：T-001 后台作品管理（linkUrl/sortOrder、手写迁移回填、全量作品文案、受影响 admin E2E）、T-002 /works SSG、T-003 外壳+/about SSR、T-004 /blog 标签去重、T-005 /products* 301 重定向 + nginx/deploy 对齐、T-006 全量回归。自动化：pnpm test 143 passed/3 skipped；pnpm test:admin 154 passed/5 failed（4 条既有 Next dev RSC flake 复跑仍复现 + 1 条时序 flake 复跑通过）；typecheck/build 通过。遗留：GitHub Actions 计费/额度阻塞待复核 CI 与生产部署；/works 为 SSG（线上发布需重建）；admin RSC flake 是否另立 /bug 待定；FEAT-005 暂停待续。"
     }
   ],
   "risks": [
@@ -1183,8 +1209,8 @@
   "nextSteps": [
     {
       "priority": "P1",
-      "title": "立项作品管理模块改版（FEAT-003 P2-6：子域名作品展示管理）",
-      "why": "用户 2026-12-30 提出：aicoglab 主站 /admin 只管理作品展示与子域名链接（作品名、介绍、子域名链接、图片等），各作品在独立 GitHub 仓库维护并部署到 xxx.aicoglab.com；已登记入第二期路线图，需按 /intake → /design → /build 另行立项。",
+      "title": "GitHub Actions 计费恢复后复核 FEAT-006 的 CI 与生产部署",
+      "why": "FEAT-006 已验收通过，但推送期 CI/部署 run 受 GitHub 计费/额度阻塞未执行；恢复后需复核 verify/compose 校验与 admin-e2e，并按 06-acceptance/uat-checklist.md UAT-003/006/015 完成线上 /works、/about、/products* 301 与迁移回填验证。",
       "owner": "林栈"
     },
     {
