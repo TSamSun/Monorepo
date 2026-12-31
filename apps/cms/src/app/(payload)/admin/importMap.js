@@ -29,6 +29,7 @@ import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { MarkdownEditor as MarkdownEditor_7e4962b583a334bb4eb99f1c8266abd3 } from '../../../components/MarkdownEditor'
 import { StatusBadge as StatusBadge_d165e26876ba3b6c4209bd1e6d3f34a6 } from '../../../components/StatusBadge'
+import { SavedViewsBar as SavedViewsBar_939a60bbdd2f54f17db442415c96c524 } from '../../../components/SavedViewsBar'
 import { StatusTabs as StatusTabs_e45d66e5478b20b918c9b67d2e946c26 } from '../../../components/StatusTabs'
 import { ListPageHeader as ListPageHeader_e1a7db2f91bdd6d77436404d4921aac2 } from '../../../components/ListPageHeader'
 import { ImmersiveWritingLauncher as ImmersiveWritingLauncher_dff0a9b7215f7bd4342a788ee290a9ee } from '../../../components/ImmersiveWriting'
@@ -38,6 +39,13 @@ import { AiProviderKeyCell as AiProviderKeyCell_98c0247c2e41d71c1b225629c9f33e7a
 import { ProviderSaveButton as ProviderSaveButton_52b06dfe7ff1ab3f79495988aa2bbdc5 } from '../../../components/ProviderSaveButton'
 import { ProviderListView as ProviderListView_4e2012842889a5cbc465e6e657fc83eb } from '../../../components/ProviderListView'
 import { StockProviderKeyField as StockProviderKeyField_3329097805c8b55e4ff2f4f0aa7829f6 } from '../../../components/StockProviderKeyField'
+import { QueryPresetsAccessCell as QueryPresetsAccessCell_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
+import { QueryPresetsWhereCell as QueryPresetsWhereCell_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
+import { QueryPresetsWhereField as QueryPresetsWhereField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
+import { QueryPresetsColumnsCell as QueryPresetsColumnsCell_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
+import { QueryPresetsColumnField as QueryPresetsColumnField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
+import { QueryPresetsGroupByCell as QueryPresetsGroupByCell_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
+import { QueryPresetsGroupByField as QueryPresetsGroupByField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { UserAvatar as UserAvatar_95cb60021f5b2813685ad3effe825f2f } from '../../../components/UserAvatar'
 import { BrandIcon as BrandIcon_8cc48bfb0097012b84282a716ad46c70 } from '../../../components/BrandLogo'
 import { BrandLogo as BrandLogo_8cc48bfb0097012b84282a716ad46c70 } from '../../../components/BrandLogo'
@@ -80,6 +88,7 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "/components/MarkdownEditor#MarkdownEditor": MarkdownEditor_7e4962b583a334bb4eb99f1c8266abd3,
   "/components/StatusBadge#StatusBadge": StatusBadge_d165e26876ba3b6c4209bd1e6d3f34a6,
+  "/components/SavedViewsBar#SavedViewsBar": SavedViewsBar_939a60bbdd2f54f17db442415c96c524,
   "/components/StatusTabs#StatusTabs": StatusTabs_e45d66e5478b20b918c9b67d2e946c26,
   "/components/ListPageHeader#ListPageHeader": ListPageHeader_e1a7db2f91bdd6d77436404d4921aac2,
   "/components/ImmersiveWriting#ImmersiveWritingLauncher": ImmersiveWritingLauncher_dff0a9b7215f7bd4342a788ee290a9ee,
@@ -89,6 +98,13 @@ export const importMap = {
   "/components/ProviderSaveButton#ProviderSaveButton": ProviderSaveButton_52b06dfe7ff1ab3f79495988aa2bbdc5,
   "/components/ProviderListView#ProviderListView": ProviderListView_4e2012842889a5cbc465e6e657fc83eb,
   "/components/StockProviderKeyField#StockProviderKeyField": StockProviderKeyField_3329097805c8b55e4ff2f4f0aa7829f6,
+  "@payloadcms/next/client#QueryPresetsAccessCell": QueryPresetsAccessCell_2b8867833a34864a02ddf429b0728a40,
+  "@payloadcms/next/client#QueryPresetsWhereCell": QueryPresetsWhereCell_2b8867833a34864a02ddf429b0728a40,
+  "@payloadcms/next/client#QueryPresetsWhereField": QueryPresetsWhereField_2b8867833a34864a02ddf429b0728a40,
+  "@payloadcms/next/client#QueryPresetsColumnsCell": QueryPresetsColumnsCell_2b8867833a34864a02ddf429b0728a40,
+  "@payloadcms/next/client#QueryPresetsColumnField": QueryPresetsColumnField_2b8867833a34864a02ddf429b0728a40,
+  "@payloadcms/next/client#QueryPresetsGroupByCell": QueryPresetsGroupByCell_2b8867833a34864a02ddf429b0728a40,
+  "@payloadcms/next/client#QueryPresetsGroupByField": QueryPresetsGroupByField_2b8867833a34864a02ddf429b0728a40,
   "/components/UserAvatar#UserAvatar": UserAvatar_95cb60021f5b2813685ad3effe825f2f,
   "/components/BrandLogo#BrandIcon": BrandIcon_8cc48bfb0097012b84282a716ad46c70,
   "/components/BrandLogo#BrandLogo": BrandLogo_8cc48bfb0097012b84282a716ad46c70,

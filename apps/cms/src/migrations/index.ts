@@ -7,6 +7,7 @@ import * as migration_20261218_025305_media_library from './20261218_025305_medi
 import * as migration_20261218_091116_ai_providers from './20261218_091116_ai_providers';
 import * as migration_20261220_120000_stock_pixabay from './20261220_120000_stock_pixabay';
 import * as migration_20261221_120000_stock_ai_image from './20261221_120000_stock_ai_image';
+import * as migration_20261231_030421_feat005_query_presets from './20261231_030421_feat005_query_presets';
 
 export const migrations = [
   {
@@ -42,16 +43,21 @@ export const migrations = [
   {
     up: migration_20261218_091116_ai_providers.up,
     down: migration_20261218_091116_ai_providers.down,
-    name: '20261218_091116_ai_providers'
+    name: '20261218_091116_ai_providers',
   },
   {
     up: migration_20261220_120000_stock_pixabay.up,
     down: migration_20261220_120000_stock_pixabay.down,
-    name: '20261220_120000_stock_pixabay'
+    name: '20261220_120000_stock_pixabay',
   },
   {
     up: migration_20261221_120000_stock_ai_image.up,
     down: migration_20261221_120000_stock_ai_image.down,
-    name: '20261221_120000_stock_ai_image'
+    name: '20261221_120000_stock_ai_image',
+  },
+  {
+    up: migration_20261231_030421_feat005_query_presets.up,
+    down: migration_20261231_030421_feat005_query_presets.down,
+    name: '20261231_030421_feat005_query_presets'
   },
 ];

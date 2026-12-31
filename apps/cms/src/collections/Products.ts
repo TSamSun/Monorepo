@@ -13,6 +13,9 @@ export const Products: CollectionConfig = {
     singular: '产品',
     plural: '产品',
   },
+  // FEAT-005 T-005（AC-003）：启用 Payload 原生 query presets（注入隐藏集合 payload-query-presets，需迁移），
+  // 前端由自定义 SavedViewsBar chips 条消费（原生 QueryPresetBar 由 custom.scss 隐藏）。
+  enableQueryPresets: true,
   admin: {
     group: '内容',
     useAsTitle: 'name',
@@ -22,8 +25,12 @@ export const Products: CollectionConfig = {
       // 列表头部说明 + 品牌主色中文「新建产品」CTA（FEAT-003 CR-001 T-012 / AC-015）：
       // 替换默认 Description 渲染位置；custom.scss 将 .list-header 内部重排为原型 .page-head
       Description: '/components/ListPageHeader#ListPageHeader',
-      // 列表状态筛选 tab（FEAT-003 T-005 / AC-004；T-012 移入列表卡片工具栏 beforeListTable，与搜索框同行）
-      beforeListTable: ['/components/StatusTabs#StatusTabs'],
+      // 列表保存视图 chips 条（FEAT-005 T-005 / AC-003）+ 列表状态筛选 tab（FEAT-003 T-005 / AC-004；
+      // T-012 移入列表卡片工具栏 beforeListTable，与搜索框同行）；SavedViewsBar 位于卡片顶部（custom.scss 网格第 2 行）
+      beforeListTable: [
+        '/components/SavedViewsBar#SavedViewsBar',
+        '/components/StatusTabs#StatusTabs',
+      ],
     },
   },
   versions: {

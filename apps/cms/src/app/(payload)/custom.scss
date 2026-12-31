@@ -4354,8 +4354,9 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
    - admin.components.Description → components/ListPageHeader.tsx 渲染 .list-page-head__desc 与 .list-page-head__create，
      位于 .list-header__after-header-content > .collection-list__sub-header 内；.list-header 保留可见盒子，
      其内部容器 flatten 到网格区域（title / desc / cta / bulk）实现原型 page-head；
-   - StatusTabs 注册在 beforeListTable（卡片内），.list-controls 设 display:contents 后 .search-bar 与
-     .status-tabs-wrap 成为 .collection-list__wrap 网格同一行工具栏；::before 绘制卡片背景（网格第 2～6 行）。 */
+   - SavedViewsBar（FEAT-005 T-005）与 StatusTabs 注册在 beforeListTable（卡片内）：SavedViewsBar 位于网格第 2 行
+     （卡片顶部 saving views 条，原生 .query-preset-bar 隐藏）；.list-controls 设 display:contents 后 .search-bar 与
+     .status-tabs-wrap 成为网格第 3 行工具栏；::before 绘制卡片背景（网格第 2～7 行，≤1024px 为 2～8 行）。 */
 
 .template-default :is(.collection-list--posts, .collection-list--products) {
   padding-top: var(--sp-5);
@@ -4365,7 +4366,7 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto auto auto auto auto;
+  grid-template-rows: auto auto auto auto auto auto auto;
   align-items: stretch;
   min-width: 0;
   margin: 0 var(--gutter-h) var(--sp-6);
@@ -4381,7 +4382,7 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
 .template-default :is(.collection-list--posts, .collection-list--products) .collection-list__wrap::before {
   content: '';
   grid-column: 1 / -1;
-  grid-row: 2 / 7;
+  grid-row: 2 / 8;
   border: 1px solid var(--gray-200);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -4507,13 +4508,34 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
   color: var(--brand-900);
 }
 
+/* ----- 保存视图 chips 条（FEAT-005 T-005 / AC-003）：卡片顶部第 2 行 ----- */
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-3) var(--sp-5);
+  border-bottom: 1px solid var(--gray-100);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--gray-50);
+}
+/* 隐藏原生 QueryPresetBar（英文抽屉条；仅 posts/products 列表启用自定义 chips UI） */
+.template-default :is(.collection-list--posts, .collection-list--products) .query-preset-bar {
+  display: none !important;
+}
+
 /* ----- 工具栏：状态 tab（左）+ 搜索框/列/筛选（右）同一行 ----- */
 .template-default :is(.collection-list--posts, .collection-list--products) .list-controls {
   display: contents;
 }
 .template-default :is(.collection-list--posts, .collection-list--products) .status-tabs-wrap {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 3;
   position: relative;
   z-index: 1;
   display: flex;
@@ -4533,7 +4555,7 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
 .template-default :is(.collection-list--posts, .collection-list--products) .search-bar {
   --search-bg: transparent;
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 3;
   position: relative;
   z-index: 1;
   display: flex;
@@ -4671,10 +4693,10 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
   min-width: 0;
 }
 .template-default :is(.collection-list--posts, .collection-list--products) .list-controls__columns {
-  grid-row: 3;
+  grid-row: 4;
 }
 .template-default :is(.collection-list--posts, .collection-list--products) .list-controls__where {
-  grid-row: 4;
+  grid-row: 5;
 }
 .template-default :is(.collection-list--posts, .collection-list--products) .list-controls__columns .pill-selector,
 .template-default :is(.collection-list--posts, .collection-list--products) .list-controls__where .where-builder {
@@ -4688,7 +4710,7 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
 /* ----- 表格（原型 table.data：灰底表头、分隔线、悬浮品牌浅底） ----- */
 .template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables {
   grid-column: 1 / -1;
-  grid-row: 5;
+  grid-row: 6;
   position: relative;
   z-index: 1;
   min-width: 0;
@@ -4738,7 +4760,7 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
 /* 空态（.no-results）：卡片内居中（保留 .btn--style-primary 空态新建按钮） */
 .template-default :is(.collection-list--posts, .collection-list--products) .no-results {
   grid-column: 1 / -1;
-  grid-row: 5;
+  grid-row: 6;
   position: relative;
   z-index: 1;
   align-items: center;
@@ -4761,7 +4783,7 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
 /* 分页（原型 .pagination / .page-btn）：卡片底部，当前页品牌主色 + 白字（对比度 ≥4.5） */
 .template-default :is(.collection-list--posts, .collection-list--products) .page-controls {
   grid-column: 1 / -1;
-  grid-row: 6;
+  grid-row: 7;
   position: relative;
   z-index: 1;
   display: flex;
@@ -4846,34 +4868,38 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
 @media (max-width: 1024px) {
   .template-default :is(.collection-list--posts, .collection-list--products) .collection-list__wrap {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto auto auto;
+    grid-template-rows: auto auto auto auto auto auto auto auto;
   }
   .template-default :is(.collection-list--posts, .collection-list--products) .collection-list__wrap::before {
-    grid-row: 2 / 8;
+    grid-row: 2 / 9;
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .saved-views {
+    grid-row: 2;
+    padding: var(--sp-3) var(--sp-5);
   }
   .template-default :is(.collection-list--posts, .collection-list--products) .status-tabs-wrap {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
     padding: var(--sp-3) var(--sp-5);
   }
   .template-default :is(.collection-list--posts, .collection-list--products) .search-bar {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 4;
     width: 100%;
     padding: var(--sp-3) var(--sp-5);
   }
   .template-default :is(.collection-list--posts, .collection-list--products) .list-controls__columns {
-    grid-row: 4;
+    grid-row: 5;
   }
   .template-default :is(.collection-list--posts, .collection-list--products) .list-controls__where {
-    grid-row: 5;
+    grid-row: 6;
   }
   .template-default :is(.collection-list--posts, .collection-list--products) .collection-list__tables,
   .template-default :is(.collection-list--posts, .collection-list--products) .no-results {
-    grid-row: 6;
+    grid-row: 7;
   }
   .template-default :is(.collection-list--posts, .collection-list--products) .page-controls {
-    grid-row: 7;
+    grid-row: 8;
   }
 }
 /* 响应式：≤768px 头部 CTA 换行至说明下方（原型 .page-head flex-wrap） */
@@ -6395,5 +6421,384 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
 @media (prefers-reduced-motion: reduce) {
   .provider-list__test-result {
     transition: none;
+  }
+}
+
+/* ---------- 列表保存视图 chips 条与弹窗（FEAT-005 T-005 / AC-003） ----------
+   复用 FEAT token；条内布局由上面的列表网格第 2 行承载（.saved-views），弹窗经 portal 挂 body
+   （.saved-views-dialog-overlay / .saved-views-dialog，不受列表作用域限制）。 */
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gray-600);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__label-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 12px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-full);
+  background: var(--surface);
+  color: var(--gray-700);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip:hover {
+  border-color: var(--brand-500);
+  color: var(--brand-800);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip[aria-selected='true'] {
+  border-color: var(--brand-700);
+  background: var(--brand-700);
+  color: var(--surface);
+  font-weight: 600;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip[aria-selected='true']:hover {
+  border-color: var(--brand-800);
+  background: var(--brand-800);
+  color: var(--surface);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip-meta {
+  color: var(--gray-600);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip[aria-selected='true'] .saved-views__chip-meta {
+  color: var(--brand-100);
+  font-weight: 400;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__ops {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-700);
+  cursor: pointer;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__icon-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__icon-btn:hover {
+  border-color: var(--brand-500);
+  color: var(--brand-800);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__icon-btn--danger:hover {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__icon-btn:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__spacer {
+  flex: 1 1 auto;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 32px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-700);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__save svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__save:hover {
+  border-color: var(--brand-500);
+  background: var(--brand-50);
+  color: var(--brand-800);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__save:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__notice {
+  flex: 1 0 100%;
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--brand-200);
+  border-radius: var(--r-md);
+  background: var(--brand-50);
+  color: var(--brand-800);
+  font-size: var(--fs-sm);
+}
+.template-default :is(.collection-list--posts, .collection-list--products) .saved-views__notice.is-alert {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.saved-views-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-5);
+  background: var(--theme-overlay, rgba(15, 23, 22, 0.55));
+}
+.saved-views-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  max-height: min(88vh, 640px);
+  overflow: hidden;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--gray-900);
+  box-shadow: var(--shadow-lg);
+}
+.saved-views-dialog:focus {
+  outline: none;
+}
+.saved-views-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-bottom: 1px solid var(--gray-200);
+}
+.saved-views-dialog__title {
+  margin: 0;
+  color: var(--gray-900);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.saved-views-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-700);
+  font-size: var(--fs-sm);
+  line-height: 1;
+  cursor: pointer;
+}
+.saved-views-dialog__close:hover {
+  border-color: var(--brand-500);
+  color: var(--brand-800);
+}
+.saved-views-dialog__close:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.saved-views-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  overflow-y: auto;
+}
+.saved-views-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.saved-views-field__label {
+  color: var(--gray-700);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.saved-views-field__req {
+  color: var(--danger);
+}
+.saved-views-field__input {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-900);
+  font-family: inherit;
+  font-size: var(--fs-md);
+}
+.saved-views-field__input:focus {
+  border-color: var(--brand-600);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--brand-100);
+}
+.saved-views-dialog__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0;
+  color: var(--gray-600);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.saved-views-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--brand-200);
+  border-radius: var(--r-full);
+  background: var(--brand-50);
+  color: var(--brand-800);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.saved-views-dialog__confirm p {
+  margin: 0 0 var(--sp-2);
+  color: var(--gray-800);
+  font-size: var(--fs-md);
+  line-height: 1.6;
+}
+.saved-views-dialog__confirm p:last-child {
+  margin-bottom: 0;
+}
+.saved-views-dialog__hint {
+  color: var(--gray-600) !important;
+  font-size: var(--fs-sm) !important;
+}
+.saved-views__error {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--r-md);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.saved-views-dialog__footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+.saved-views-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+.saved-views-btn:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.saved-views-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.saved-views-btn--secondary {
+  background: var(--surface);
+  color: var(--gray-700);
+}
+.saved-views-btn--secondary:hover:not(:disabled) {
+  border-color: var(--brand-500);
+  color: var(--brand-800);
+}
+.saved-views-btn--primary {
+  border-color: var(--brand-700);
+  background: var(--brand-700);
+  color: var(--surface);
+}
+.saved-views-btn--primary:hover:not(:disabled) {
+  border-color: var(--brand-800);
+  background: var(--brand-800);
+}
+.saved-views-btn--danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface);
+}
+.saved-views-btn--danger:hover:not(:disabled) {
+  border-color: var(--brand-900);
+  background: var(--brand-900);
+}
+@media (max-width: 768px) {
+  .template-default :is(.collection-list--posts, .collection-list--products) .saved-views__chip-name {
+    max-width: 120px;
+  }
+  .template-default :is(.collection-list--posts, .collection-list--products) .saved-views__spacer {
+    display: none;
   }
 }
