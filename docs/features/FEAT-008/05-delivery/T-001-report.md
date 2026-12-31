@@ -90,12 +90,13 @@ grep 复核（在以下 6 个文件上执行：`deploy/README.md`、`deploy/gith
 ## 4. 提交、推送与 CI
 
 - 代码/文档提交：`457cd76` — `docs(FEAT-008): redact server fingerprints from deploy docs [T-001]`
-- 报告提交：见本文件提交后的 `docs(FEAT-008): add T-001 delivery report [T-001]`（哈希见第 6 节）
-- 推送：`git push origin main` 成功（`e6abca1..457cd76  main -> main`，普通快进，非 force push）；推送时远端提示 Dependabot 漏洞提醒（既有状态，与本任务无关）
-- CI（推送 `457cd76` 后单次查询 `gh run list --branch main --workflow ci.yml --limit 3`）：
-  - run [#52940317566](https://github.com/TSamSun/Monorepo/actions/runs/52940317566) — 状态 `pending`（排队中，未等待完成；如需最终结论请查看该链接）
-  - 同时看到此前提交的 CI run 仍在 `in_progress`（#52939323751、#52938537997），说明 CI 队列较满；本次改动按 FEAT-007 路径过滤规则因 `.env.example` 不在文档白名单内，可能触发 `verify`（含 compose 配置校验）与 `admin-e2e`，实际以 run 链接为准，未轮询等待。
-- 报告提交后再次推送会触发新的 CI run；未轮询等待（遵守「不本地轮询 CI」）。
+- 报告提交：`f7c77c6` — `docs(FEAT-008): add T-001 delivery report [T-001]`
+- 推送：`git push origin main` 成功（`e6abca1..457cd76`，随后 `457cd76..f7c77c6`，均为普通快进，非 force push）；推送时远端提示 Dependabot 漏洞提醒（既有状态，与本任务无关）
+- CI（推送 `457cd76` 后单次查询 `gh run list --branch main --workflow ci.yml --limit 3` 与 `gh run list --branch main --limit 3`）：
+  - CI run [#52940317566](https://github.com/TSamSun/Monorepo/actions/runs/52940317566) — 状态 `in_progress`（对应 `457cd76`，未等待完成；最终结论请查看该链接）
+  - Build & Deploy run [#52940317779](https://github.com/TSamSun/Monorepo/actions/runs/52940317779) — 状态 `pending`（`deploy.yml` 在 push `main` 时触发，属于仓库既有自动部署行为，非本任务改动导致）
+  - 同时看到此前提交的 CI run 仍在 `in_progress`（#52938537997），并有旧 run 被 concurrency 取消（#52939323751）；本次改动因 `.env.example` 不在文档白名单内，按 FEAT-007 配置可能触发 `verify`（含 compose 配置校验）与 `admin-e2e`，实际以 run 链接为准，未轮询等待。
+- 报告提交 `f7c77c6` 推送后的 CI run 在本次单次查询时尚未出现在列表中（队列/并发处理中）；未轮询等待（遵守「不本地轮询 CI」），可在 GitHub Actions 页面查看：<https://github.com/TSamSun/Monorepo/actions>。
 
 ## 5. 剩余风险与服务器加固清单（由用户自行执行）
 
