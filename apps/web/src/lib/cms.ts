@@ -204,34 +204,6 @@ export async function fetchPublishedWorks(limit = 100): Promise<ProductSummary[]
 }
 
 /**
- * FEAT-006 T-002：`fetchPublishedProducts` 已改名 `fetchPublishedWorks`（作品口径）。
- * 这里保留向后兼容别名，避免 T-002 范围内破坏既有调用点（pages/index.astro、pages/products/*，
- * 由 T-003/T-005 迁移）；新代码请使用 `fetchPublishedWorks`。
- */
-export const fetchPublishedProducts = fetchPublishedWorks
-
-export async function fetchProductForBuild(slug: string): Promise<ProductDetail | null> {
-  const base = getCmsBaseUrl()
-  const params = new URLSearchParams({
-    'where[slug][equals]': slug,
-    'where[_status][equals]': 'published',
-    limit: '1',
-    depth: '1',
-    locale: 'zh',
-  })
-  try {
-    const data = await fetchJson<ListResponse<ProductDetail>>(
-      `${base}/api/products?${params.toString()}`,
-      2000,
-    )
-    return data.docs?.[0] ?? null
-  } catch {
-    const snapshot = readSnapshot()
-    return snapshot?.products?.find((product) => product.slug === slug) ?? null
-  }
-}
-
-/**
  * 读取站点设置（社交渠道等）。
  * SSR 页面实时读取 CMS；构建阶段 CMS 不可达时回退部署快照；首次本地构建再回退默认公众号配置。
  */
