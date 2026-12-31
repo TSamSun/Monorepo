@@ -636,7 +636,7 @@ body.immersive-writing-open {
   overflow: hidden;
 }
 /* 沉浸写作打开时隐藏底层后台表单，避免其最小宽度把移动端布局视口撑宽 */
-body.immersive-writing-open > :not(.immersive-overlay):not(.vh-overlay):not(.vh-toast):not(.editor-selection-toolbar):not(.immersive-md-preview-overlay):not(.ai-figure-menu):not(.ai-figure-menu-backdrop):not(.ai-figure-overlay):not(.markdown-import-overlay):not(.image-edit-overlay):not(.media-picker-overlay):not(.editor-image-edit-btn):not(script):not(style):not(link):not(nextjs-portal):not(template) {
+body.immersive-writing-open > :not(.immersive-overlay):not(.vh-overlay):not(.vh-toast):not(.leave-guard-overlay):not(.editor-selection-toolbar):not(.immersive-md-preview-overlay):not(.ai-figure-menu):not(.ai-figure-menu-backdrop):not(.ai-figure-overlay):not(.markdown-import-overlay):not(.image-edit-overlay):not(.media-picker-overlay):not(.editor-image-edit-btn):not(script):not(style):not(link):not(nextjs-portal):not(template) {
   display: none !important;
 }
 
@@ -7502,5 +7502,197 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.vh-overlay):not(.vh-
   }
   .vh-drawer__body {
     padding: var(--sp-3);
+  }
+}
+
+/* ---------- 未保存离开拦截弹窗（FEAT-005 T-008 / AC-004） ----------
+   经 portal 挂 body，z-index 高于版本历史弹层（100030～100060），并为 immersive-writing-open 白名单放行；
+   沿用既有 FEAT token（--brand-* / --gray-* / 状态色 / 圆角阴影），不新增冲突 token。 */
+.leave-guard-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-5);
+  background: var(--theme-overlay, rgba(15, 23, 22, 0.55));
+  box-sizing: border-box;
+}
+.leave-guard-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100%);
+  max-height: min(92vh, 720px);
+  overflow: hidden;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--gray-900);
+  box-shadow: var(--shadow-lg);
+  box-sizing: border-box;
+}
+.leave-guard-modal:focus {
+  outline: none;
+}
+.leave-guard__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-bottom: 1px solid var(--gray-200);
+}
+.leave-guard__heading {
+  min-width: 0;
+}
+.leave-guard__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--gray-900);
+}
+.leave-guard__subtitle {
+  margin: 4px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--gray-600);
+  overflow-wrap: anywhere;
+}
+.leave-guard__close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-700);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.leave-guard__close:hover {
+  background: var(--gray-100);
+  color: var(--gray-900);
+}
+.leave-guard__close:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.leave-guard__close:disabled {
+  border-color: var(--gray-200);
+  background: var(--gray-50);
+  color: var(--gray-400);
+  cursor: not-allowed;
+}
+.leave-guard__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+}
+.leave-guard__text {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.65;
+  color: var(--gray-800);
+}
+.leave-guard__hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--gray-600);
+}
+.leave-guard__error {
+  margin-top: var(--sp-1);
+  padding: 10px 12px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--r-md);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.leave-guard__footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--gray-200);
+  background: var(--gray-50);
+}
+.leave-guard-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--gray-700);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+.leave-guard-btn:hover:not(:disabled) {
+  border-color: var(--brand-500);
+  background: var(--brand-50);
+  color: var(--brand-800);
+}
+.leave-guard-btn:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: 2px;
+}
+.leave-guard-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.leave-guard-btn--primary {
+  border-color: var(--brand-700);
+  background: var(--brand-700);
+  color: var(--surface);
+}
+.leave-guard-btn--primary:hover:not(:disabled) {
+  border-color: var(--brand-800);
+  background: var(--brand-800);
+  color: var(--surface);
+}
+.leave-guard-btn--danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface);
+}
+.leave-guard-btn--danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 88%, black);
+  color: var(--surface);
+}
+@media (max-width: 768px) {
+  .leave-guard-overlay {
+    padding: var(--sp-3);
+  }
+  .leave-guard__header,
+  .leave-guard__body,
+  .leave-guard__footer {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+  }
+  .leave-guard__footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .leave-guard-btn {
+    width: 100%;
   }
 }

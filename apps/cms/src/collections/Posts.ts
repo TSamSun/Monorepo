@@ -39,9 +39,12 @@ export const Posts: CollectionConfig = {
         // FEAT-005 T-007（AC-004）：版本历史入口。文章编辑页默认进入沉浸写作覆盖层（底层表单隐藏），
         // 入口同时挂载在 ImmersiveWriting topbar（entrySource="immersive"）确保可见可操作；
         // 此处注册保留标准编辑页槽位（与 ImmersiveWritingLauncher 共存）。
+        // FEAT-005 T-008（AC-004）：未保存离开拦截守卫（站内锚点点击 + beforeunload + 三操作弹窗），
+        // 与沉浸写作 topbar 返回/版本恢复 reload 共用；标准表单槽位保留，不覆盖既有组件。
         beforeDocumentControls: [
           '/components/ImmersiveWriting#ImmersiveWritingLauncher',
           '/components/VersionHistoryEntry#VersionHistoryEntry',
+          '/components/UnsavedLeaveGuard#UnsavedLeaveGuard',
         ],
       },
     },

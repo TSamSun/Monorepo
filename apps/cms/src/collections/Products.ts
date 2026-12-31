@@ -58,9 +58,13 @@ export const Products: CollectionConfig = {
         '/components/SavedViewsBar#SavedViewsBar',
         '/components/StatusTabs#StatusTabs',
       ],
-      // FEAT-005 T-007（AC-004）：作品标准编辑页版本历史入口（查看/查看差异/恢复）
+      // FEAT-005 T-007（AC-004）：作品标准编辑页版本历史入口（查看/查看差异/恢复）；
+      // FEAT-005 T-008（AC-004）：未保存离开拦截守卫（站内锚点点击 + beforeunload + 三操作弹窗），与既有入口共存
       edit: {
-        beforeDocumentControls: ['/components/VersionHistoryEntry#VersionHistoryEntry'],
+        beforeDocumentControls: [
+          '/components/VersionHistoryEntry#VersionHistoryEntry',
+          '/components/UnsavedLeaveGuard#UnsavedLeaveGuard',
+        ],
       },
     },
   },

@@ -261,6 +261,30 @@ export const VersionHistoryDrawer: React.FC<VersionHistoryDrawerProps> = ({
     beginVersionRestore()
     try {
       await requestRestoreVersion(collectionSlug, confirmTarget.version.id, apiRoute)
+      // FEAT-005 T-008（AC-004）：恢复成功 reload 前清除表单 modified 并等待状态提交，
+      // 避免未保存编辑状态触发 beforeunload（含 Payload 原生 LeaveWithoutSaving 守卫）阻断恢复后的刷新；
+      // 恢复中标记 isVersionRestorePending() 同时让未保存离开守卫跳过 beforeunload。
+      const setModified = (form as { setModified?: (modified: boolean) => void } | undefined)
+        ?.setModified
+      try {
+        if (typeof setModified === 'function') setModified(false)
+      } catch {
+        // 忽略 setModified 不可用
+      }
+      await new Promise<void>((resolve) => {
+        if (typeof window === 'undefined') {
+          resolve()
+          return
+        }
+        window.setTimeout(resolve, 60)
+      })
+      await new Promise<void>((resolve) => {
+        if (typeof window === 'undefined') {
+          resolve()
+          return
+        }
+        window.setTimeout(resolve, 60)
+      })
       try {
         window.sessionStorage.setItem(
           RESTORE_NOTICE_KEY,
@@ -279,7 +303,7 @@ export const VersionHistoryDrawer: React.FC<VersionHistoryDrawerProps> = ({
           : '恢复失败：网络异常，请检查网络连接后重试',
       )
     }
-  }, [confirmTarget, restoring, collectionSlug, apiRoute])
+  }, [confirmTarget, restoring, collectionSlug, apiRoute, form])
 
   const visibleVersions = useMemo(() => versions, [versions])
 

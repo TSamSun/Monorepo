@@ -36,6 +36,12 @@ import { ImportMarkdownDialog } from './ImportMarkdownDialog'
 import { ImmersiveMarkdownEditor } from './ImmersiveMarkdownEditor'
 import { ImmersiveMetadataDrawer } from './ImmersiveMetadataDrawer'
 import { VersionHistoryEntry } from './VersionHistoryEntry'
+import {
+  isLeavePromptOpen,
+  registerLeaveSaveDraftHandler,
+  requestGuardedLeave,
+  subscribeLeavePrompt,
+} from './leave-guard-bus'
 import { isVersionRestorePending } from './version-history-utils'
 
 const REOPEN_FLAG = 'immersive-writing:reopen-after-create'
@@ -246,6 +252,8 @@ const ImmersiveWritingOverlay: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [previewFallbackUrl, setPreviewFallbackUrl] = useState<string | null>(null)
+  // FEAT-005 T-008（AC-004）：未保存离开弹窗打开期间暂停自动保存/Ctrl+S（放弃更改并离开时不落库）
+  const [leavePromptOpen, setLeavePromptOpen] = useState(false)
 
   const editorUpload = useEditorUploadState()
   const uploadingImages = editorUpload.active > 0
@@ -260,6 +268,10 @@ const ImmersiveWritingOverlay: React.FC = () => {
   const titleValueRef = useRef('')
   const slugValueRef = useRef('')
   const bodyTextRef = useRef('')
+  const modifiedRef = useRef(modified)
+  modifiedRef.current = modified
+
+  useEffect(() => subscribeLeavePrompt(setLeavePromptOpen), [])
 
   const contentSchemaPath = useMemo(() => {
     const collections = Array.isArray(config?.collections) ? config.collections : []
@@ -586,11 +598,37 @@ const ImmersiveWritingOverlay: React.FC = () => {
     ],
   )
 
+  // FEAT-005 T-008（AC-004）：离开守卫「保存草稿并离开」复用沉浸写作既有保存草稿实现（performSave）。
+  // 自动保存在途时先等待其结束，再根据是否仍有未保存更改决定是否补存。
+  const performSaveRef = useRef(performSave)
+  performSaveRef.current = performSave
+
+  useEffect(() => {
+    return registerLeaveSaveDraftHandler(async () => {
+      if (savingRef.current) {
+        await new Promise<void>((resolve) => {
+          const startedAt = Date.now()
+          const timer = window.setInterval(() => {
+            if (!savingRef.current || Date.now() - startedAt > 10_000) {
+              window.clearInterval(timer)
+              resolve()
+            }
+          }, 100)
+        })
+      }
+      if (isVersionRestorePending()) return false
+      if (!modifiedRef.current) return true
+      return performSaveRef.current('draft')
+    })
+  }, [])
+
   // 自动保存：停止输入约 2.5 秒后保存草稿；新建文档只要标题或正文有内容即可自动建草稿。
   // 保存失败后不自动重试同一版本，避免 413/校验错误导致「保存中…」死循环；用户修改或手动重试即可。
   useEffect(() => {
     if (initializing || saving || uploadingImages) return
     if (!modified) return
+    // FEAT-005 T-008：离开确认弹窗打开期间暂停自动保存，避免「放弃更改」前被自动保存落库
+    if (leavePromptOpen) return
     if (revision === lastSavedRevisionRef.current) return
     if (revision === lastFailedRevisionRef.current) return
     if (
@@ -603,6 +641,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
     const timer = window.setTimeout(() => {
       // FEAT-005 T-007：版本恢复请求进行中暂停自动保存，避免旧编辑内容覆盖刚恢复的快照
       if (isVersionRestorePending()) return
+      if (isLeavePromptOpen()) return
       void performSave('draft', { auto: true })
     }, 2500)
     return () => window.clearTimeout(timer)
@@ -612,6 +651,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
     initializing,
     saving,
     uploadingImages,
+    leavePromptOpen,
     titleValue,
     bodyText,
     performSave,
@@ -623,7 +663,9 @@ const ImmersiveWritingOverlay: React.FC = () => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return
       event.preventDefault()
       event.stopPropagation()
-      if (!savingRef.current && !isVersionRestorePending()) void performSave('draft')
+      if (!savingRef.current && !isVersionRestorePending() && !isLeavePromptOpen()) {
+        void performSave('draft')
+      }
     }
     window.addEventListener('keydown', handler, true)
     return () => window.removeEventListener('keydown', handler, true)
@@ -725,6 +767,15 @@ const ImmersiveWritingOverlay: React.FC = () => {
     }
     if (savingRef.current) {
       setNotice('正在保存，请稍候…')
+      return
+    }
+    // FEAT-005 T-008（AC-004）：有未保存更改时交由离开守卫统一弹窗（继续编辑 / 保存草稿并离开 / 放弃更改并离开），
+    // 与标准编辑页/版本恢复共用同一守卫；守卫不可用时退回原有「先自动保存草稿再返回」逻辑。
+    if (
+      modified &&
+      !initializing &&
+      requestGuardedLeave(`${adminRoute}/collections/${slugCollection}`)
+    ) {
       return
     }
     // 有未保存更改时先自动保存草稿，等待表单同步完成，避免浏览器离开确认弹窗，再直接回到文章列表
