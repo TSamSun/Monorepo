@@ -154,6 +154,7 @@
 - 代码提交：`ace8fe8`（`feat(FEAT-005): add editor version history drawer and restore [T-007]`）
 - 代码推送：成功（`f918930..ace8fe8 main -> main`）
 - 代码 CI：`CI` run `52902220300` failure（jobs `Admin E2E (Playwright)` / `Typecheck & Build`，`steps: []`，GitHub 计费/额度启动失败，非代码失败）；`Build & Deploy` run `52902220308` failure；后续 FEAT-006+ 提交 CI 已恢复 success（`52942684573`/`52942684651`），本提交待后续重跑
-- 报告提交：`<report-commit-pending>`
-- 报告推送：`<report-push-pending>`
-- 报告 CI：`<report-ci-pending>`
+- 报告提交：`a58e83f`（`docs(FEAT-005): add T-007 delivery report [T-007]`），基于当时 `main`（`7055b0b`，已包含 FEAT-006/007/008 后续提交）追加
+- 报告推送：成功（`7055b0b..a58e83f main -> main`）
+- 报告 CI：`gh run list --commit a58e83f` 返回 `[]`（未创建 run）；当时 `main` 已包含后续 FEAT-007 的 CI 触发门控（`paths-ignore`/docs-only 不触发 CI，workflow 见 `48a7a38`），纯文档提交不触发 `CI`/`Build & Deploy`，属预期；本次 `gh run list --branch main --limit 5` 最新成功 run 为 FEAT-006 的 `52942684573`/`52942684651`。
+- 本报告回填提交：`docs(FEAT-005): backfill T-007 report commit and CI status [T-007]`（仅更新本报告 §8）。
