@@ -1,18 +1,38 @@
 ---
-interface FooterProduct {
+import { fetchPublishedWorks } from '../lib/cms'
+
+// FEAT-006 T-003（AC-003）：页脚 SITEMAP「作品→/works」「关于→/about」、WORKS / 作品列外链作品子站。
+// 未传 works props 时组件内自取已发布作品（保证全站页脚作品列一致）；首页 / /works 显式传参避免重复请求。
+interface FooterWork {
   name: string
-  slug: string
+  linkUrl?: string | null
 }
 
 interface Props {
-  products?: FooterProduct[]
+  works?: FooterWork[]
 }
 
-const { products = [] } = Astro.props
+const { works } = Astro.props
+const allWorks: FooterWork[] =
+  works ?? (await fetchPublishedWorks()).map((work) => ({ name: work.name, linkUrl: work.linkUrl }))
 const year = new Date().getFullYear()
 const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
 const adminHref = `${cmsBase}/admin`
-const footerProducts = products.slice(0, 3)
+const footerWorks = allWorks.slice(0, 3)
+
+/** 防御历史脏数据：仅接受 http/https 且带主机名的合法 URL；缺失/非法时降级为 /works 内链。 */
+function resolveWorkLink(value?: string | null): string | null {
+  const raw = value?.trim()
+  if (!raw) return null
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+    if (!parsed.hostname) return null
+    return raw
+  } catch {
+    return null
+  }
+}
 ---
 
 <footer class="site-footer">
@@ -33,23 +53,28 @@ const footerProducts = products.slice(0, 3)
     <div class="footer-col">
       <span class="footer-label">SITEMAP / 站点</span>
       <a href="/">首页</a>
-      <a href="/products">产品</a>
+      <a href="/works">作品</a>
       <a href="/blog">文章</a>
-      <a href="/#about">关于</a>
+      <a href="/about">关于</a>
       <a href={adminHref}>后台</a>
     </div>
     <div class="footer-col">
-      <span class="footer-label">PRODUCTS / 产品</span>
+      <span class="footer-label">WORKS / 作品</span>
       {
-        footerProducts.length > 0 ? (
-          footerProducts.map((product) => (
-            <a href={`/products/${product.slug}`}>{product.name} ↗</a>
-          ))
+        footerWorks.length > 0 ? (
+          footerWorks.map((work) => {
+            const href = resolveWorkLink(work.linkUrl)
+            return href ? (
+              <a href={href} target="_blank" rel="noopener noreferrer">{work.name} ↗</a>
+            ) : (
+              <a href="/works">{work.name} →</a>
+            )
+          })
         ) : (
-          <a href="/products">产品索引 ↗</a>
+          <a href="/works">作品索引 ↗</a>
         )
       }
-      {footerProducts.length > 0 && <a href="/products">全部产品 ↗</a>}
+      {footerWorks.length > 0 && <a href="/works">全部作品 ↗</a>}
     </div>
     <div class="footer-col">
       <span class="footer-label">COLOPHON / 版记</span>

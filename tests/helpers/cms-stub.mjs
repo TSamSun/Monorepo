@@ -55,6 +55,8 @@ export function startCmsStub(options = {}) {
   if (!siteSettings || typeof siteSettings !== 'object') {
     throw new Error('[cms-stub] site-settings.json 应为对象')
   }
+  // FEAT-006 T-003 AC-005 渠道未配置态：E2E_ABOUT_EMPTY=1 时站点设置返回空渠道（仅该独立运行使用）
+  const aboutEmpty = process.env.E2E_ABOUT_EMPTY === '1'
 
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', `http://${host}:${port}`)
@@ -89,7 +91,7 @@ export function startCmsStub(options = {}) {
     }
 
     if (url.pathname === '/api/globals/site-settings') {
-      send(200, siteSettings)
+      send(200, aboutEmpty ? { ...siteSettings, socialChannels: [] } : siteSettings)
       return
     }
 

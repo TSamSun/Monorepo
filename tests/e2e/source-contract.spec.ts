@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
 // FEAT-001 T-004 清理死样式（architecture §6.1）并以静态断言保护共享规则（§6.2）
 // 覆盖测试：T-10 静态部分（`.section-head > p` 规则仍在）、T-15 静态部分（死规则已移除 + 共享规则保留）
-// 另含 T-14a 的可选包装（AC-014：SiteFooter.astro 相对基线零 diff）。
+// T-14a「SiteFooter.astro 相对基线零 diff」历史守卫已按 FEAT-006（Q-D2 已确认，details ADR-6）退役：
+// 页脚作品列/导航改版经用户确认纳入 AC-003，该零 diff 守卫与已确认改动必然冲突；其余 CSS 静态契约保留。
 //
 // 口径来源：03-design/architecture.md §6.1 删除清单、§6.2 保留清单；03-design/test-strategy.md §5（T-14a/T-15）
 // 以及任务说明「T-003 报告注明 T-10 静态断言移交 T-004」。
@@ -25,9 +25,7 @@ function extractRuleBlock(css: string, startsWith: string): string | null {
   return css.slice(start, end + 1)
 }
 
-// T-14a 基线 = 本期首个改动提交的父提交 SHA（STATUS.md / T-002-impl.md 记录，R-009）。
-const T14A_BASELINE = '999d23d7e9e6b488c3920639a0a7b397186b9808'
-const T14A_TARGET = 'apps/web/src/components/SiteFooter.astro'
+// FEAT-006（Q-D2）：T-14a SiteFooter 零 diff 守卫已退役（被 FEAT-006 AC-003 页脚改版取代），不再断言 SiteFooter diff。
 
 test.describe('源码级静态契约（source-contract）', () => {
   // ---------- T-15 静态部分 ----------
@@ -120,26 +118,5 @@ test.describe('源码级静态契约（source-contract）', () => {
       .trim()
       .replace(/\s+/g, ' ')
     expect(declaration, '分组声明块完整保留').toBe('border-color: var(--line);')
-  })
-
-  // ---------- T-14a AC-014（可选包装：git diff --exit-code 基线） ----------
-  test('T-14a AC-014 SiteFooter.astro 相对基线零 diff（git diff --exit-code 退出码 0）', ({}, testInfo) => {
-    // 全局 git 检查与视口无关，仅在一个 project 执行一次
-    test.skip(testInfo.project.name !== 'desktop', '全局 git 断言，仅 desktop project 执行一次')
-
-    const git = (args: string[]) => spawnSync('git', args, { cwd: REPO_ROOT, encoding: 'utf-8' })
-
-    // 浅克隆（如未来 CI 默认 fetch-depth=1）可能缺少基线对象：明确 skip 并说明，由 verifier/release 以完整历史执行
-    const baseline = git(['cat-file', '-e', `${T14A_BASELINE}^{commit}`])
-    test.skip(
-      baseline.status !== 0,
-      `本地 git 历史缺少 T-14a 基线对象 ${T14A_BASELINE}（浅克隆）；请以完整历史运行或由 verifier 手工执行 git diff --exit-code`,
-    )
-
-    const result = git(['diff', '--exit-code', T14A_BASELINE, '--', T14A_TARGET])
-    expect(
-      result.status,
-      `git diff --exit-code 退出码（stdout: ${result.stdout} / stderr: ${result.stderr}）`,
-    ).toBe(0)
   })
 })

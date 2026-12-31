@@ -2829,3 +2829,107 @@ html[data-theme="dark"] .work-link.is-disabled:hover {
   background: var(--green);
   border-color: var(--green);
 }
+
+/* ---------- FEAT-006 独立关于页（/about，AC-005） ----------
+   复用既有 .about-statement / .about-copy / .about-lead / .about-social-* 语言与 07B token；
+   新增页面级布局 .about-body/.about-cols/.about-principles/.about-channels。既有规则不改不删。 */
+.about-page .about-body {
+  padding: 64px 0 84px;
+}
+.about-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 34px 68px;
+  align-items: start;
+}
+.about-page .about-statement {
+  grid-row: auto;
+  padding-right: 0;
+}
+.about-page .about-statement blockquote {
+  margin: 18px 0 16px;
+  padding-left: 22px;
+  border-left: 2px solid var(--green);
+}
+.about-page .quote-from {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+.about-page .about-copy .section-kicker {
+  display: inline-block;
+  margin-bottom: 6px;
+}
+.about-page .about-copy .about-lead {
+  margin-top: 14px;
+}
+.about-principles {
+  margin: 36px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.about-principles li {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 18px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--ink-soft);
+}
+.about-principles b {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: .1em;
+  color: var(--green);
+  padding-top: 4px;
+}
+.about-channels {
+  margin-top: 56px;
+  padding-top: 30px;
+  border-top: 1px solid var(--ink);
+}
+.about-channels h2 {
+  margin: 12px 0 26px;
+  font-family: var(--font-sans);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: .05em;
+}
+.about-channels .about-social-qr-list {
+  margin-bottom: 26px;
+}
+.about-channels .about-social-links {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.about-channels .about-social-links .social-link-list {
+  margin-top: 10px;
+}
+@media (max-width: 960px) {
+  .about-cols {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+}
+@media (max-width: 760px) {
+  .about-page .about-body {
+    padding: 42px 0 60px;
+  }
+  .about-principles li {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .about-channels h2 {
+    font-size: 22px;
+  }
+}
+html[data-theme="dark"] .about-channels {
+  border-top-color: var(--line);
+}

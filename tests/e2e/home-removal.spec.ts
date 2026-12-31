@@ -67,20 +67,21 @@ test.describe('首页元素删除（home-removal.spec）', () => {
     expect(paddingTop, 'hero-grid 顶部 padding').toBe(expected)
   })
 
-  // ---------- T-10 AC-010 ----------
-  test('T-10 AC-010 #products .section-head 说明段移除，kicker/h2/底部分隔线与下边距保留', async ({ page }) => {
+  // ---------- T-10 AC-010（FEAT-006 T-003：#products 迁移为 #works，kicker 改 WORKS） ----------
+  test('T-10 AC-010 #works .section-head 说明段移除，kicker/h2/底部分隔线与下边距保留', async ({ page }) => {
     await page.goto('/')
 
-    const head = page.locator('#products .section-head')
+    await expect(page.locator('#products')).toHaveCount(0)
+    const head = page.locator('#works .section-head')
     await expect(head).toHaveCount(1)
-    await expect(page.locator('#products .section-head > p')).toHaveCount(0)
+    await expect(page.locator('#works .section-head > p')).toHaveCount(0)
 
-    const productsText = (await page.locator('#products').textContent()) ?? ''
-    expect(productsText).not.toContain('人文定其方向，技术成其形状。')
-    expect(productsText).not.toContain('每一件都本地优先，长期维护。')
+    const worksText = (await page.locator('#works').textContent()) ?? ''
+    expect(worksText).not.toContain('人文定其方向，技术成其形状。')
+    expect(worksText).not.toContain('每一件都本地优先，长期维护。')
 
-    await expect(page.locator('#products .section-head .section-kicker')).toHaveText('01 // PRODUCTS')
-    await expect(page.locator('#products .section-head h2')).toHaveText('把想法，做成作品')
+    await expect(page.locator('#works .section-head .section-kicker')).toHaveText('01 // WORKS')
+    await expect(page.locator('#works .section-head h2')).toHaveText('把想法，做成作品')
 
     const styles = await head.evaluate((el) => {
       const cs = getComputedStyle(el)
@@ -95,81 +96,90 @@ test.describe('首页元素删除（home-removal.spec）', () => {
     expect(parseFloat(styles.marginBottom), 'section-head 下边距 > 0').toBeGreaterThan(0)
   })
 
-  // ---------- T-11 AC-011 ----------
-  test('T-11 AC-011 .about-by 移除，.about-statement kicker 与 blockquote 保留', async ({ page }) => {
-    await page.goto('/')
+  // ---------- T-11 AC-011（FEAT-006 T-003：#about 内容迁往独立 /about 页） ----------
+  test('T-11 AC-011 .about-by 移除，/about 的 .about-statement 与 blockquote 保留', async ({ page }) => {
+    await page.goto('/about')
 
     await expect(page.locator('.about-by')).toHaveCount(0)
+    await expect(page.locator('#about')).toHaveCount(0)
 
-    const statement = page.locator('#about .about-statement')
+    const statement = page.locator('main .about-statement')
     await expect(statement).toHaveCount(1)
     const text = (await statement.textContent()) ?? ''
     expect(text).not.toContain('— AICOGLAB / 站点自述')
     expect(text).not.toContain('站点自述')
 
-    await expect(statement.locator('.section-kicker')).toHaveText('03 // ABOUT')
     const quote = statement.locator('blockquote')
     await expect(quote).toBeVisible()
     await expect(quote).toContainText('科技能让你造出东西')
     await expect(quote).toContainText('人文精神能确保')
 
-    // 无残留空行级空洞：容器最后子元素为 blockquote
-    const lastChildTag = await statement.evaluate((el) => el.lastElementChild?.tagName.toLowerCase() ?? null)
-    expect(lastChildTag).toBe('blockquote')
+    // 首页不再保留原 #about 区块（引言已迁出）
+    await page.goto('/')
+    await expect(page.locator('#about')).toHaveCount(0)
+    const homeMainText = (await page.locator('main#main').textContent()) ?? ''
+    expect(homeMainText).not.toContain('科技能让你造出东西')
   })
 
-  // ---------- T-12 AC-012 ----------
-  test('T-12 AC-012 dl.about-facts 移除，.about-copy 两段正文保留', async ({ page }) => {
-    await page.goto('/')
+  // ---------- T-12 AC-012（FEAT-006 T-003：#about 内容迁往独立 /about 页） ----------
+  test('T-12 AC-012 dl.about-facts 移除，/about 的 .about-copy 两段正文保留', async ({ page }) => {
+    await page.goto('/about')
 
     await expect(page.locator('dl.about-facts')).toHaveCount(0)
-    await expect(page.locator('#about dl')).toHaveCount(0)
-    await expect(page.locator('#about dt')).toHaveCount(0)
+    await expect(page.locator('main dl')).toHaveCount(0)
+    await expect(page.locator('main dt')).toHaveCount(0)
 
-    const aboutCopy = page.locator('#about .about-copy')
+    const aboutCopy = page.locator('main .about-copy')
     await expect(aboutCopy).toHaveCount(1)
     const text = (await aboutCopy.textContent()) ?? ''
     for (const word of ['FOCUS', 'STACK', 'CONTENT', 'COMMENTS', '本地优先软件、知识工具、长文写作']) {
       expect(text, `.about-copy 不应残留「${word}」`).not.toContain(word)
     }
 
-    const paragraphs = page.locator('#about .about-copy > p')
+    const paragraphs = page.locator('main .about-copy > p')
     await expect(paragraphs).toHaveCount(3) // about-lead + 两段正文
     for (let i = 0; i < 3; i += 1) {
       await expect(paragraphs.nth(i)).toBeVisible()
     }
     await expect(paragraphs.nth(0)).toHaveText('左手人文，右手科技。')
-    await expect(paragraphs.nth(1)).toContainText('这里是 AICOGLAB 的个人站，记录产品构建、工程实践与设计思考')
+    await expect(paragraphs.nth(1)).toContainText('这里是 AICOGLAB 的个人站，记录作品构建、工程实践与设计思考')
+    await expect(paragraphs.nth(1)).not.toContainText('记录产品构建')
     await expect(paragraphs.nth(2)).toContainText('本站坚持本地优先、静态优先，不追踪读者')
   })
 
-  // ---------- T-13 AC-013 ----------
-  test('T-13 AC-013 .newsletter-meta 移除，订阅区 eyebrow/h3/说明段/禁用按钮保留', async ({ page }) => {
+  // ---------- T-13 AC-013（FEAT-006 T-003：全站订阅占位仅 /blog 侧栏一处） ----------
+  test('T-13 AC-013 .newsletter-meta 移除，首页无订阅卡；/blog 侧栏订阅区 eyebrow/h3/说明段/禁用按钮保留', async ({
+    page,
+  }) => {
     await page.goto('/')
 
     await expect(page.locator('.newsletter-meta')).toHaveCount(0)
+    await expect(page.locator('.about-newsletter')).toHaveCount(0)
 
-    const card = page.locator('#about .about-newsletter')
+    await page.goto('/blog')
+
+    await expect(page.locator('.newsletter-meta')).toHaveCount(0)
+    const card = page.locator('.blog-aside .aside-sub')
     await expect(card).toHaveCount(1)
     const text = (await card.textContent()) ?? ''
     for (const word of ['NO SPAM', '1 / MONTH', 'UNSUBSCRIBE ANYTIME']) {
       expect(text, `订阅区不应残留「${word}」`).not.toContain(word)
     }
 
-    await expect(card.locator('.eyebrow')).toHaveText('NEWSLETTER / 每月一封')
+    await expect(card.locator('.aside-label')).toHaveText('NEWSLETTER / 每月一封')
     await expect(card.locator('h3')).toHaveText('实验室来信')
-    const paragraphs = page.locator('#about .about-newsletter > p')
-    await expect(paragraphs).toHaveCount(2)
-    await expect(paragraphs.nth(1)).toContainText('订阅功能即将开放')
-    await expect(paragraphs.nth(1)).toBeVisible()
+    const paragraphs = card.locator('> p')
+    await expect(paragraphs).toHaveCount(1)
+    await expect(paragraphs.nth(0)).toContainText('订阅功能即将开放')
+    await expect(paragraphs.nth(0)).toBeVisible()
 
     const button = card.locator('button')
     await expect(button).toBeVisible()
     await expect(button).toHaveText('订阅即将开放')
     await expect(button).toBeDisabled()
 
-    // 卡片子元素恰为 eyebrow / h3 / 说明段 / 按钮 4 个（无被删元素空壳）
+    // 卡片子元素恰为 label / h3 / 说明段 / 按钮 4 个（无被删元素空壳）
     const childTags = await card.evaluate((el) => Array.from(el.children).map((child) => child.tagName.toLowerCase()))
-    expect(childTags).toEqual(['p', 'h3', 'p', 'button'])
+    expect(childTags).toEqual(['span', 'h3', 'p', 'button'])
   })
 })

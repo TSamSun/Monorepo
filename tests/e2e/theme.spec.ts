@@ -217,12 +217,12 @@ test.describe('主题切换（theme.spec）', () => {
     expect(reloaded.bodyBg).toBe(DARK_BG)
     expectSelected(reloaded, 'dark')
 
-    // 跨页：/products 再回首页仍保留
-    const productsResponse = await page.goto('/products')
-    expect(productsResponse?.status()).toBe(200)
+    // 跨页：/works 再回首页仍保留（FEAT-006 T-003：跨页目标由 /products 迁往 /works）
+    const worksResponse = await page.goto('/works')
+    expect(worksResponse?.status()).toBe(200)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
-    const productsState = await readThemeState(page)
-    expectSelected(productsState, 'dark')
+    const worksState = await readThemeState(page)
+    expectSelected(worksState, 'dark')
 
     await page.goto('/')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')

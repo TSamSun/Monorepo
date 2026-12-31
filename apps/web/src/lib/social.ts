@@ -6,7 +6,7 @@ export const DEFAULT_WECHAT_CHANNEL: SocialChannel = {
   label: '公众号',
   accountName: 'AICOGLAB 公众号',
   qrCodeUrl: '/assets/social/wechat-qrcode.jpg',
-  description: '扫码关注 AICOGLAB 公众号，获取产品更新与构建记录。',
+  description: '扫码关注 AICOGLAB 公众号，获取作品更新与构建记录。',
   enabled: true,
   placements: ['footer', 'article', 'about'],
   sortOrder: 1,
@@ -55,7 +55,7 @@ export function channelQrDescription(channel: SocialChannel): string {
   const description = channel.description?.trim()
   if (description) return description
   if (channel.platform === 'wechat') {
-    return '扫码关注 AICOGLAB 公众号，获取产品更新与构建记录。'
+    return '扫码关注 AICOGLAB 公众号，获取作品更新与构建记录。'
   }
   return `扫码关注${channelLabel(channel)}。`
 }

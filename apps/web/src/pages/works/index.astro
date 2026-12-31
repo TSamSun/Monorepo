@@ -11,8 +11,8 @@ import { formatDateCompact } from '../../lib/format'
 const works = await fetchPublishedWorks()
 const cmsBase = (import.meta.env.PUBLIC_CMS_URL ?? '').replace(/\/$/, '')
 const adminHref = `${cmsBase}/admin`
-// 页脚仍为现有产品口径组件（T-003 改版），沿用其 { name, slug } 传参约定，避免破坏现有页脚行为。
-const footerLinks = works.map((work) => ({ name: work.name, slug: work.slug }))
+// FEAT-006 T-003：页脚改为 works 传参（显式传参避免页脚重复请求作品数据）。
+const footerLinks = works.map((work) => ({ name: work.name, linkUrl: work.linkUrl }))
 const latestPublishedAt = works.reduce<string | null>((latest, work) => {
   const value = work.publishedAt
   if (!value) return latest
@@ -96,5 +96,5 @@ function pad(value: number): string {
       )
     }
   </main>
-  <SiteFooter products={footerLinks} />
+  <SiteFooter works={footerLinks} />
 </BaseLayout>

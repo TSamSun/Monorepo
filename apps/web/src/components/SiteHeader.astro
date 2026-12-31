@@ -1,16 +1,16 @@
 ---
 const pathname = Astro.url.pathname
 
+// FEAT-006 T-003（AC-003/AC-005）：「作品」→/works、「关于」→独立 /about 页；桌面与移动共用同一 navItems。
 const navItems = [
   { href: '/', label: '首页', code: '01' },
-  { href: '/products', label: '产品', code: '02' },
+  { href: '/works', label: '作品', code: '02' },
   { href: '/blog', label: '文章', code: '03' },
-  { href: '/#about', label: '关于', code: '04' },
+  { href: '/about', label: '关于', code: '04' },
 ]
 
 function isActive(href: string): boolean {
   if (href === '/') return pathname === '/'
-  if (href === '/#about') return false
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 ---
@@ -70,7 +70,11 @@ function isActive(href: string): boolean {
     <nav aria-label="移动端导航">
       {
         navItems.map((item) => (
-          <a href={item.href} class:list={[isActive(item.href) && 'is-active']}>
+          <a
+            href={item.href}
+            class:list={[isActive(item.href) && 'is-active']}
+            aria-current={isActive(item.href) ? 'page' : undefined}
+          >
             <span>{item.code}</span>
             {item.label}
           </a>

@@ -27,9 +27,8 @@ interface FixturePost {
 const fixtureProducts = JSON.parse(readFileSync(path.join(FIXTURES_DIR, 'products.json'), 'utf-8')) as FixtureProduct[]
 const fixturePosts = JSON.parse(readFileSync(path.join(FIXTURES_DIR, 'posts.json'), 'utf-8')) as FixturePost[]
 // FEAT-006 T-002：products.json 新增 1 条草稿夹具（测 /works 未发布不出现）；前台列表只渲染已发布作品，计数按已发布夹具过滤
+// FEAT-006 T-003：跨页遍历与结构断言迁往 /works、/about（旧 /products 详情路径留 T-005 重定向）
 const publishedFixtureProducts = fixtureProducts.filter((product) => product._status !== 'draft')
-const primaryProduct = publishedFixtureProducts[0]
-const detailPath = `/products/${primaryProduct.slug}`
 
 const THEME_STORAGE_KEY = 'aicoglab-theme'
 // SiteFooter.astro `.footer-note` 原样文本与 br 结构（T-14b / T-N6 / AC-014）
@@ -123,7 +122,7 @@ async function clickThemeViaViewport(page: Page, set: 'light' | 'dark'): Promise
 }
 
 /** 真实点击站内导航链接（桌面走 `.desktop-nav`，移动视口展开面板走 `#mobile-nav`），验证跨页导航偏好保留。 */
-async function navigateViaSiteLink(page: Page, href: '/products' | '/blog'): Promise<void> {
+async function navigateViaSiteLink(page: Page, href: '/works' | '/blog'): Promise<void> {
   if (isMobileViewport(page)) {
     const panel = page.locator('[data-mobile-nav]')
     if (!(await panel.isVisible())) {
@@ -232,8 +231,9 @@ test.describe('跨页回归（cross-page）', () => {
   })
 
   // ---------- T-14b AC-014 ----------
-  test('T-14b AC-014 首页/产品索引/文章列表/404/产品详情各页 .footer-note 文本与 br 结构原样', async ({ page }) => {
-    for (const target of ['/', '/products', '/blog', '/404', detailPath]) {
+  // FEAT-006 T-003：页脚遍历改 ['/','/works','/blog','/404','/about']（页脚改版已按 AC-003 确认，.footer-note 契约保留）
+  test('T-14b AC-014 首页/作品页/文章列表/404/关于页 .footer-note 文本与 br 结构原样', async ({ page }) => {
+    for (const target of ['/', '/works', '/blog', '/404', '/about']) {
       const response = await page.goto(target)
       expect(response, `${target} 有响应`).not.toBeNull()
       // /404 按设计返回 404 状态码（404.astro 显式设置）；其余页面应为 200
@@ -244,26 +244,36 @@ test.describe('跨页回归（cross-page）', () => {
   })
 
   // ---------- T-15 AC-015 ----------
-  test('T-15 AC-015 各页 200、main 关键结构存在、详情页 .section-head > p 保留、/products .page-topline 存在', async ({
-    page,
-  }) => {
+  // FEAT-006 T-003：首页 #products→#works、#about 断言改「首页 count 0 + /about count 1」、/products 段改 /works 结构断言
+  test('T-15 AC-015 各页 200、main 关键结构存在、/works 卡片与 /about 关于内容渲染', async ({ page }) => {
     // /
     let response = await page.goto('/')
     expect(response?.status(), '/ 状态').toBe(200)
     await expect(page.locator('main#main')).toHaveCount(1)
     await expect(page.locator('.hero-grid')).toHaveCount(1)
-    await expect(page.locator('#products .section-head')).toHaveCount(1)
+    await expect(page.locator('#products')).toHaveCount(0)
+    await expect(page.locator('#works .section-head')).toHaveCount(1)
+    await expect(page.locator('#works .work-grid > article.work-card')).toHaveCount(3)
     await expect(page.locator('#writing')).toHaveCount(1)
-    await expect(page.locator('#about')).toHaveCount(1)
+    await expect(page.locator('#about')).toHaveCount(0)
 
-    // /products
-    response = await page.goto('/products')
-    expect(response?.status(), '/products 状态').toBe(200)
-    await expect(page.locator('main#main.products-page')).toHaveCount(1)
-    await expect(page.locator('.page-topline'), '/products .page-topline').toHaveCount(1)
+    // /about
+    response = await page.goto('/about')
+    expect(response?.status(), '/about 状态').toBe(200)
+    await expect(page.locator('main#main.about-page')).toHaveCount(1)
+    await expect(page.locator('.page-topline'), '/about .page-topline').toHaveCount(1)
     await expect(page.locator('.page-topline')).toBeVisible()
-    await expect(page.locator('.products-index .product-row')).toHaveCount(publishedFixtureProducts.length)
-    await expect(page.locator('.download-band')).toHaveCount(1)
+    await expect(page.locator('.about-statement blockquote')).toHaveCount(1)
+    await expect(page.locator('.about-copy')).toHaveCount(1)
+    await expect(page.locator('.about-channels')).toHaveCount(1)
+
+    // /works
+    response = await page.goto('/works')
+    expect(response?.status(), '/works 状态').toBe(200)
+    await expect(page.locator('main#main.works-page')).toHaveCount(1)
+    await expect(page.locator('.page-topline'), '/works .page-topline').toHaveCount(1)
+    await expect(page.locator('.page-topline')).toBeVisible()
+    await expect(page.locator('.work-grid > article.work-card')).toHaveCount(publishedFixtureProducts.length)
 
     // /blog
     response = await page.goto('/blog')
@@ -272,22 +282,6 @@ test.describe('跨页回归（cross-page）', () => {
     await expect(page.locator('.page-topline')).toHaveCount(1)
     await expect(page.locator('.blog-list .post-item')).toHaveCount(fixturePosts.length)
     await expect(page.locator('.blog-aside')).toHaveCount(1)
-
-    // /products/<夹具 slug>：详情页 `.section-head > p` 必须保留（AC-010/015，R-007）
-    response = await page.goto(detailPath)
-    expect(response?.status(), `${detailPath} 状态`).toBe(200)
-    await expect(page.locator('main#main.product-page')).toHaveCount(1)
-    await expect(page.locator('h1')).toContainText(primaryProduct.name)
-    const featureIntro = page.locator('.product-features .section-head > p')
-    await expect(featureIntro, '详情页 .section-head > p 计数 ≥1').toHaveCount(1)
-    await expect(featureIntro).toBeVisible()
-    await expect(featureIntro).toContainText(primaryProduct.name)
-    // 共享规则计算样式生效（样式未被误删）
-    const introStyles = await featureIntro.evaluate((el) => {
-      const cs = getComputedStyle(el)
-      return { textAlign: cs.textAlign, fontSize: cs.fontSize }
-    })
-    expect(parseFloat(introStyles.fontSize), '详情页 .section-head > p 字号 > 0').toBeGreaterThan(0)
   })
 
   // ---------- T-N6 未知路由 404 兜底 ----------
@@ -316,10 +310,11 @@ test.describe('跨页回归（cross-page）', () => {
   })
 
   // ---------- T-16 AC-016 ----------
-  test('T-16 AC-016 /products 与 /blog：双主题组同构 2 图标按钮、点选切换生效、真实跨页导航偏好保留', async ({ page }) => {
-    // /products
-    let response = await page.goto('/products')
-    expect(response?.status(), '/products 状态').toBe(200)
+  // FEAT-006 T-003：跨页导航由 /products 迁往 /works（旧 /products 重定向归 T-005）
+  test('T-16 AC-016 /works 与 /blog：双主题组同构 2 图标按钮、点选切换生效、真实跨页导航偏好保留', async ({ page }) => {
+    // /works
+    let response = await page.goto('/works')
+    expect(response?.status(), '/works 状态').toBe(200)
     await expectThemeControlsIsomorphic(page)
 
     await clickThemeViaViewport(page, 'dark')
@@ -327,7 +322,7 @@ test.describe('跨页回归（cross-page）', () => {
     expect(await page.evaluate((key) => window.localStorage.getItem(key), THEME_STORAGE_KEY)).toBe('dark')
     expectAllButtonsSynced(await readThemeSnapshot(page), 'dark')
 
-    // 跨页导航 /products → /blog（真实点击站内导航链接）：偏好保留（同一 localStorage 键）
+    // 跨页导航 /works → /blog（真实点击站内导航链接）：偏好保留（同一 localStorage 键）
     await navigateViaSiteLink(page, '/blog')
     await expect(page.locator('main#main.blog-page')).toHaveCount(1)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
@@ -346,20 +341,21 @@ test.describe('跨页回归（cross-page）', () => {
     expect(await page.evaluate((key) => window.localStorage.getItem(key), THEME_STORAGE_KEY)).toBe('dark')
     expectAllButtonsSynced(await readThemeSnapshot(page), 'dark')
 
-    // 跨页导航 /blog → /products：再次保留暗色偏好
-    await navigateViaSiteLink(page, '/products')
-    await expect(page.locator('main#main.products-page')).toHaveCount(1)
+    // 跨页导航 /blog → /works：再次保留暗色偏好
+    await navigateViaSiteLink(page, '/works')
+    await expect(page.locator('main#main.works-page')).toHaveCount(1)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     expect(await page.evaluate((key) => window.localStorage.getItem(key), THEME_STORAGE_KEY)).toBe('dark')
     expectAllButtonsSynced(await readThemeSnapshot(page), 'dark')
   })
 
   // ---------- T-22 AC-025 ----------
-  test('T-22 AC-025 首页与产品详情页全量请求同源 127.0.0.1:4399、无第三方域', async ({ page }) => {
+  // FEAT-006 T-003：同源遍历改 `/` 与 `/works`（作品外链不点击、不产生请求）
+  test('T-22 AC-025 首页与作品页全量请求同源 127.0.0.1:4399、无第三方域', async ({ page }) => {
     const requestUrls: string[] = []
     page.on('request', (request) => requestUrls.push(request.url()))
 
-    for (const target of ['/', detailPath]) {
+    for (const target of ['/', '/works']) {
       requestUrls.length = 0
       const response = await page.goto(target, { waitUntil: 'networkidle' })
       expect(response?.status(), `${target} 状态`).toBe(200)

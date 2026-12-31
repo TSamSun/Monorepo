@@ -48,13 +48,14 @@ test.describe('E2E harness 冒烟（T-001）', () => {
     await expect(page.locator('#writing')).toContainText(primaryPost.title)
   })
 
-  test('产品详情页 200 且渲染夹具产品（stub + SSG + OI-2）', async ({ page }) => {
-    test.skip(!primaryProduct, '夹具 products.json 为空，无法验证 SSG 详情页')
-    const response = await page.goto(`/products/${primaryProduct.slug}`)
+  test('/works 200 且渲染夹具作品（stub + SSG）', async ({ page }) => {
+    test.skip(!primaryProduct, '夹具 products.json 为空，无法验证 SSG 作品页')
+    const publishedCount = products.filter((product) => (product as { _status?: string })._status !== 'draft').length
+    const response = await page.goto('/works')
     expect(response?.status()).toBe(200)
-    await expect(page.locator('h1')).toContainText(primaryProduct.name)
-    // 夹具 features ≥2 保证详情页「核心功能」区块（.section-head > p）渲染（test-strategy §3.5）
-    await expect(page.locator('.product-features .section-head > p')).toContainText(primaryProduct.name)
+    await expect(page.locator('main#main.works-page')).toHaveCount(1)
+    await expect(page.locator('.work-grid > article.work-card')).toHaveCount(publishedCount)
+    await expect(page.locator('.work-grid')).toContainText(primaryProduct.name)
   })
 
   test('首页加载过程无未捕获脚本错误', async ({ page }) => {

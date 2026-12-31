@@ -70,7 +70,7 @@
       '  <div class="search-meta"><span>SEARCH / 搜索</span><span class="search-keys">ESC 关闭</span></div>',
       '  <div class="search-soon">',
       '    <strong>搜索即将上线</strong>',
-      '    <p>全文搜索将在接入 Meilisearch 索引后开放。现在可以先浏览文章列表与产品索引。</p>',
+      '    <p>全文搜索将在接入 Meilisearch 索引后开放。现在可以先浏览文章列表与作品索引。</p>',
       '    <span class="search-soon-tag">MEILISEARCH // COMING SOON</span>',
       '  </div>',
       '</div>'

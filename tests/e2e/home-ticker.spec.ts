@@ -146,11 +146,11 @@ test.describe('首页 ticker 默认偏好（home-ticker.spec）', () => {
     }
   })
 
-  test('AC-003 默认偏好：首页其余样式不回归（hero / 产品区 / 主题控件与过渡正常）', async ({ page }) => {
+  test('AC-003 默认偏好：首页其余样式不回归（hero / 作品区 / 主题控件与过渡正常）', async ({ page }) => {
     await page.goto('/')
 
     await expect(page.locator('.hero-grid')).toBeVisible()
-    await expect(page.locator('#products .section-head h2')).toBeVisible()
+    await expect(page.locator('#works .section-head h2')).toBeVisible()
     await expect(page.locator('.site-header')).toBeVisible()
     const btnTransition = await page.locator('.hero-actions .btn-green').evaluate((el) => getComputedStyle(el).transitionDuration)
     expect(btnTransition, '默认偏好下过渡未被压缩').toContain('0.24s')
@@ -235,7 +235,7 @@ test.describe('首页 ticker 减少动态效果（prefers-reduced-motion: reduce
       return {
         btn: read('.hero-actions .btn-green'),
         header: read('.site-header'),
-        card: read('.product-card'),
+        card: read('.work-card'),
       }
     })
     for (const [name, value] of Object.entries(durations)) {

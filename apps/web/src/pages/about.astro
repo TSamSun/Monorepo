@@ -1,0 +1,116 @@
+---
+import QrThumb from '../components/QrThumb.astro'
+import SiteFooter from '../components/SiteFooter.astro'
+import SiteHeader from '../components/SiteHeader.astro'
+import SocialLinkList from '../components/SocialLinkList.astro'
+import BaseLayout from '../layouts/BaseLayout.astro'
+import { fetchSiteSettings } from '../lib/cms'
+import {
+  channelQrDescription,
+  channelQrTitle,
+  getChannelsForPlacement,
+  splitSocialChannels,
+} from '../lib/social'
+
+// FEAT-006 T-003（AC-005，details ADR-2）：独立关于页 SSR（prerender=false），
+// 关注渠道来自 SiteSettings about placement，后台修改即时可见；渠道未配置（两组均空）时整个渠道区块不渲染。
+// 本页不含 NEWSLETTER 订阅占位（全站订阅占位仅保留 /blog 侧栏一处）。
+export const prerender = false
+
+Astro.response.headers.set('Cache-Control', 'no-store')
+
+const settings = await fetchSiteSettings()
+const aboutChannels = getChannelsForPlacement(settings, 'about')
+const { qrChannels, linkChannels } = splitSocialChannels(aboutChannels)
+---
+
+<BaseLayout
+  title="关于 — 左手人文，右手科技 | AICOGLAB"
+  description="关于 AICOGLAB：左手人文，右手科技。记录作品构建、工程实践与设计思考。"
+  canonical="https://aicoglab.com/about"
+  bodyClass="page-about"
+>
+  <SiteHeader />
+  <main id="main" class="about-page">
+    <section class="page-head">
+      <div class="container">
+        <div class="page-topline">
+          <span>ABOUT // AICOGLAB</span>
+          <span>Build. Share. Compound.</span>
+        </div>
+        <div class="page-head-grid">
+          <div>
+            <p class="eyebrow">ABOUT / 关于</p>
+            <h1>关于这个站，<br />和它为什么存在。</h1>
+            <p class="page-lead">
+              左手人文，右手科技。这里是 AICOGLAB 的个人站，记录作品构建、工程实践与设计思考。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-body">
+      <div class="container">
+        <div class="about-cols">
+          <div class="about-statement">
+            <span class="section-kicker">MANIFEST / 理念</span>
+            <blockquote>科技能让你造出东西，<br />人文精神能确保<br />你的内核是稳定的。</blockquote>
+            <span class="quote-from">AICOGLAB · 站点立意</span>
+          </div>
+          <div class="about-copy">
+            <span class="section-kicker">SITE / 站点简介</span>
+            <p class="about-lead">左手人文，右手科技。</p>
+            <p>
+              这里是 AICOGLAB 的个人站，记录作品构建、工程实践与设计思考。用技术把想法做成作品，也用文字记录构建它们的过程。
+            </p>
+            <p>
+              本站坚持本地优先、静态优先，不追踪读者；内容由 Payload 管理，文章发布后即时可见。
+            </p>
+            <ul class="about-principles">
+              <li><b>LOCAL-FIRST</b><span>本地优先：数据放在自己能带走的地方。</span></li>
+              <li><b>STATIC-FIRST</b><span>静态优先：能静态就静态，动态只留给需要的页面。</span></li>
+              <li><b>NO TRACKING</b><span>不追踪读者：没有广告，没有埋点，没有 Cookie 墙。</span></li>
+              <li><b>MANAGED</b><span>内容由 Payload 管理，文章发布后即时可见。</span></li>
+            </ul>
+          </div>
+        </div>
+
+        {
+          (qrChannels.length > 0 || linkChannels.length > 0) && (
+            <div class="about-channels" aria-label="关注与更多渠道">
+              <span class="section-kicker">FOLLOW / 关注渠道</span>
+              <h2>在别的地方，也能找到这里</h2>
+              {qrChannels.length > 0 && (
+                <div class="about-social-qr-list">
+                  {qrChannels.map((channel) => (
+                    <div class="about-social-qr">
+                      <QrThumb channel={channel} class="about-qr" size={112} />
+                      <div class="about-social-copy">
+                        <span class="section-kicker">
+                          {channel.platform === 'wechat' ? 'WECHAT / 关注公众号' : 'SOCIAL / 关注'}
+                        </span>
+                        <strong>{channelQrTitle(channel)}</strong>
+                        <p>{channelQrDescription(channel)}</p>
+                        {channel.accountName && (
+                          <span class="about-social-account">{channel.accountName}</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {linkChannels.length > 0 && (
+                <div class="about-social-links">
+                  <span class="section-kicker">MORE / 更多渠道</span>
+                  <SocialLinkList channels={linkChannels} />
+                </div>
+              )}
+            </div>
+          )
+        }
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</BaseLayout>
