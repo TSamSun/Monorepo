@@ -153,6 +153,6 @@
 - CI（push 后单次 `gh run list --branch main --limit 3`）：见下方回填
 
 ### 回填区
-- 报告提交：`<pending>`
-- 推送：`<pending>`
-- CI：`<pending>`
+- 报告提交：**`b28285b`** `docs(FEAT-006): add T-001 delivery report [T-001]`
+- 推送：`git push origin main` **成功**（`ace8fe8..b28285b  main -> main`）
+- CI（push 后单次 `gh run list --branch main --limit 3`，2026-12-31）：查询时列表最新 3 条为 `52923953933`（Progress Dashboard，schedule，`failure`，8s）、`52902220300`（FEAT-005 T-007 `CI`，`failure`，9s）、`52902220308`（FEAT-005 T-007 `Build & Deploy`，`failure`，16s）——均启动即失败（8–16s）、与既有记录「GitHub 账号计费/额度阻塞，非代码失败」一致；**本次 push（`30cc969` / `b28285b`）的 run 在单次查询时尚未出现在列表中**（按纪律不轮询），结果待查看：https://github.com/TSamSun/Monorepo/actions 。如后续可用，建议在 T-006 负责确认 `Admin E2E (Playwright)` 与 `Typecheck & Build` 两个 job 结果（其中 `Admin E2E` 可作 §4 RSC flake 的环境对照）。
