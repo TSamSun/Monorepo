@@ -35,6 +35,8 @@ import {
 import { ImportMarkdownDialog } from './ImportMarkdownDialog'
 import { ImmersiveMarkdownEditor } from './ImmersiveMarkdownEditor'
 import { ImmersiveMetadataDrawer } from './ImmersiveMetadataDrawer'
+import { VersionHistoryEntry } from './VersionHistoryEntry'
+import { isVersionRestorePending } from './version-history-utils'
 
 const REOPEN_FLAG = 'immersive-writing:reopen-after-create'
 const SAVE_TIMEOUT_MS = 60_000
@@ -599,6 +601,8 @@ const ImmersiveWritingOverlay: React.FC = () => {
       return
     }
     const timer = window.setTimeout(() => {
+      // FEAT-005 T-007：版本恢复请求进行中暂停自动保存，避免旧编辑内容覆盖刚恢复的快照
+      if (isVersionRestorePending()) return
       void performSave('draft', { auto: true })
     }, 2500)
     return () => window.clearTimeout(timer)
@@ -619,7 +623,7 @@ const ImmersiveWritingOverlay: React.FC = () => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return
       event.preventDefault()
       event.stopPropagation()
-      if (!savingRef.current) void performSave('draft')
+      if (!savingRef.current && !isVersionRestorePending()) void performSave('draft')
     }
     window.addEventListener('keydown', handler, true)
     return () => window.removeEventListener('keydown', handler, true)
@@ -800,6 +804,8 @@ const ImmersiveWritingOverlay: React.FC = () => {
         </div>
 
         <div className="immersive-topbar__actions">
+          {/* FEAT-005 T-007（AC-004）：沉浸写作覆盖层下仍需可见可点的版本历史入口 */}
+          <VersionHistoryEntry entrySource="immersive" />
           <button
             type="button"
             className="immersive-btn"

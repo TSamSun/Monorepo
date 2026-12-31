@@ -31,6 +31,10 @@ export const Products: CollectionConfig = {
         '/components/SavedViewsBar#SavedViewsBar',
         '/components/StatusTabs#StatusTabs',
       ],
+      // FEAT-005 T-007（AC-004）：产品标准编辑页版本历史入口（查看/查看差异/恢复）
+      edit: {
+        beforeDocumentControls: ['/components/VersionHistoryEntry#VersionHistoryEntry'],
+      },
     },
   },
   versions: {

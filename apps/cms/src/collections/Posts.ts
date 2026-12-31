@@ -36,7 +36,13 @@ export const Posts: CollectionConfig = {
         '/components/StatusTabs#StatusTabs',
       ],
       edit: {
-        beforeDocumentControls: ['/components/ImmersiveWriting#ImmersiveWritingLauncher'],
+        // FEAT-005 T-007（AC-004）：版本历史入口。文章编辑页默认进入沉浸写作覆盖层（底层表单隐藏），
+        // 入口同时挂载在 ImmersiveWriting topbar（entrySource="immersive"）确保可见可操作；
+        // 此处注册保留标准编辑页槽位（与 ImmersiveWritingLauncher 共存）。
+        beforeDocumentControls: [
+          '/components/ImmersiveWriting#ImmersiveWritingLauncher',
+          '/components/VersionHistoryEntry#VersionHistoryEntry',
+        ],
       },
     },
     preview: async (doc, { req }) => {
