@@ -93,9 +93,12 @@ pnpm exec playwright test --config tests/playwright.config.ts blog-dedup.spec.ts
 - 代码/测试提交：`2d33d9c`（`feat(FEAT-006): dedupe /blog tag cloud and clean sidebar filter wiring [T-004]`，4 文件）。
 - 报告提交：`docs(FEAT-006): add T-004 delivery report [T-004]`（本文件所在提交，短哈希见 `git log`）。
 - 推送状态：**已推送 `main`**（`git push origin main` 输出 `dd59409..2d33d9c  main -> main`；`git status -sb` 显示 `## main...origin/main` 同步，`HEAD`=`origin/main`=`2d33d9c`）。
-- CI 状态（推送后**单次** `gh run list --branch main --limit 3` 查询，**未轮询/未 watch**）：
-  - 列表最新 3 条仍为历史提交的 run：`CI` run `52936155244`（head `dd59409`，`completed / failure`，jobs：`Typecheck & Build` failure、`Admin E2E (Playwright)` failure）→ https://github.com/TSamSun/Monorepo/actions/runs/52936155244 ；`Build & Deploy` run `52935464302` failure → https://github.com/TSamSun/Monorepo/actions/runs/52935464302 ；`CI` run `52935464330` failure → https://github.com/TSamSun/Monorepo/actions/runs/52935464330 。
-  - 本次提交 `2d33d9c` 的 run 在单次查询时**尚未出现在列表**；历史 run 失败与 STATUS/FEAT-006 记录的 GitHub Actions 计费/额度阻塞一致（T-003 报告已核实 job 注解为计费失败，非代码失败）。本地已真实执行并通过 `pnpm typecheck`、`pnpm build` 与受影响 E2E（131 passed / 3 skipped 合计）。待 GitHub 计费恢复或 T-006 时复核 CI。
+- CI 状态（push 后单次 `gh run list --branch main --limit 3` 查询，**未轮询/未 watch**）：
+  - 代码提交 `2d33d9c` 的 run（报告提交后单次查询已出现）：
+    - `CI` run `52937245016`：`completed / failure`（head `2d33d9c`）→ https://github.com/TSamSun/Monorepo/actions/runs/52937245016
+    - `Build & Deploy` run `52937244885`：`completed / failure`（head `2d33d9c`）→ https://github.com/TSamSun/Monorepo/actions/runs/52937244885
+  - 失败原因核实（`gh run view 52937245016` + check-run annotations）：`Typecheck & Build` 与 `Admin E2E (Playwright)` 两个 job 均未启动，注解为 `The job was not started because recent account payments have failed or your spending limit needs to be increased.`（GitHub Actions 计费/额度阻塞，与 STATUS 既有记录一致；**非本次代码/测试失败**）。
+  - 本地已真实执行并通过 `pnpm typecheck`（exit 0）、`pnpm build`（exit 0）与受影响前台 E2E（合计 131 passed / 3 skipped）。待 GitHub 计费恢复后由 lead/T-006 复核 CI。
 
 ---
 
