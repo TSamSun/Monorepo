@@ -145,6 +145,32 @@ export default buildConfig({
           addFilter: '添加筛选条件',
           or: '或',
           and: '且',
+          // FEAT-005 T-006（AC-003 批量增强 / Q-007 保留原生 PublishMany + 中文文案）：
+          // - confirm / cancel：原生 ConfirmationModal 确认/取消按钮（批量发布确认弹窗由 PublishMany 传入）
+          // - updatedCountSuccessfully：批量发布/取消发布成功计数 Toast（{{count}} 为受影响文档数，{{label}} 为集合复数名）
+          // 键名与占位符核实来源（本地 3.93 源码，2026-12-31）：
+          // @payloadcms/translations/dist/languages/en.js（general:*）、@payloadcms/ui/dist/elements/ConfirmationModal/index.js、
+          // @payloadcms/ui/dist/elements/PublishMany/DrawerContent.js:111
+          confirm: '确认',
+          cancel: '取消',
+          updatedCountSuccessfully: '已成功更新 {{count}} 个{{label}}',
+        },
+        // 批量发布（原生 PublishMany）中文覆盖：按钮/确认弹窗标题与正文/发布中标签
+        // 核实来源（本地 3.93 源码，2026-12-31）：en.js（version:*）、
+        // @payloadcms/ui/dist/elements/PublishMany/index.js:95-97（version:publish）、
+        // PublishMany/DrawerContent.js:144-150（aboutToPublishSelection/confirmPublish/publishing）
+        // 说明：
+        // - 单条编辑页发布按钮使用 version:publishChanges，不受本处 version:publish 覆盖影响；
+        // - aboutToPublishSelection 仅提供 {{label}}（集合复数名「文章」/「产品」），原生弹窗为共用静态文案，
+        //   无法按集合区分，故同时写明「文章发布后前台立即生效；产品页为构建时生成，需下次构建后生效」；
+        // - 原生行为保留：确认弹窗、自动跳过已发布（_status not_equals published）、
+        //   未填发布时间由 beforeChange 自动补当前时间、计数 Toast/错误聚合。
+        version: {
+          publish: '批量发布',
+          confirmPublish: '确认批量发布',
+          aboutToPublishSelection:
+            '即将批量发布所选的{{label}}：已发布的{{label}}会自动跳过；未填写发布时间的会自动补为当前时间。文章发布后前台立即生效；产品页为构建时生成，需下次构建后生效。',
+          publishing: '发布中…',
         },
       },
     },
