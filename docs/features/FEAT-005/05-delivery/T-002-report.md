@@ -77,7 +77,10 @@
 | `git restore -- apps/cms/next-env.d.ts` | 已还原 next dev 自动改写，不提交 |
 | 测试残留检查 | `apps/cms/media/` 文件数 **0**；两份新 spec 的 `afterAll` 均断言 `e2e-t2-*` 前缀查询残留为 0（运行日志可见 `DELETE /api/media/<id>` 200 且兜底查询为空） |
 | `git push origin main` | **失败（网络问题）**：`Connection reset by 20.205.243.160 port 443`，多次重试仍失败；另尝试 https 直推返回 `RPC failed; curl 52 Empty reply from server`；`gh api` 亦 `TLS handshake timeout`。本地 `main` 已提交 `95d5a28`，待网络恢复后由 lead 重试推送（未 force push、未改分支/remote 配置） |
-| CI 查询（`gh run list` / `gh run view`） | **待查看**：因上述网络故障未能执行；推送成功后请查看 GitHub Actions：https://github.com/TSamSun/Monorepo/actions （关注 `verify` 与 `admin-e2e`；含 T-001 提交 `becaaf6` 的 run 结论亦未能查询，待网络恢复补查） |
+| `git push origin main`（网络恢复后重试，2026-12-31） | **成功**：`7e3e46a..0675776  main -> main`；推送后 `git status -sb` → `## main...origin/main`（已同步） |
+| CI 查询（推送后单次 `gh run list --branch main --limit 5`） | T-002：`CI` run `52883784498` **queued/in_progress（尚无 conclusion）**、`Build & Deploy` run `52883784382` queued；T-001：`CI` run `52880508051`（`becaaf6`）**completed/success (18m51s)**、`Build & Deploy` run `52880508170` completed/success；T-001 报告 `7e3e46a` CI run `52880588091` completed/success（19m9s） |
+| `gh run view 52883784498 --json status,conclusion,jobs` | `status: in_progress`、`conclusion: ""`、`headSha: 0675776…`；jobs：`Typecheck & Build` in_progress（`Setup Node.js`）、`Admin E2E (Playwright)` in_progress（`Setup Node.js`） |
+| `gh run view 52880508051 --json jobs` | 未能取到：`net/http: TLS handshake timeout`（重试 2 次仍超时）；T-001 结论取自上表 run 级 `conclusion` |
 
 > 未运行：全量 `pnpm test:admin`（按测试纪律留给 T-010 一次执行）；`dashboard.spec.ts`/`sidebar.spec.ts`/`identity.spec.ts`/`edit.spec.ts`/`list-status.spec.ts`/`list-header-toolbar.spec.ts`/`navigation.spec.ts`（未改动其覆盖的模块；媒体相关深链/列表结构已由 `regression`/`a11y-viewport`/`media-workbench` 覆盖）。
 
@@ -93,13 +96,20 @@
 ## 6. 提交、推送与 CI
 
 - 代码提交：`95d5a28` — `feat(FEAT-005): add media bulk upload and alt batch governance [T-002]`（仅 9 个本任务文件：3 个新组件 + `MediaWorkbenchView.tsx` + `Media.ts` + `custom.scss` + 2 个新 spec + `tests/e2e-admin/README.md`；不含 `next-env.d.ts` 及工作区无关改动）。
-- 推送：**失败（网络故障）**。`git push origin main` 多次重试均 `Connection reset by 20.205.243.160 port 443`；`https://github.com/TSamSun/Monorepo.git` 直推 `curl 52 Empty reply from server`；`gh api` TLS 握手超时。本地 `main` 领先 `origin/main` 2 个提交（`95d5a28` 代码/测试/README + 本报告提交；`## main...origin/main [ahead 2]`），未 force push、未切换分支、未改 remote/config；需在网络恢复后重试 `git push origin main`。
-- CI 状态：**待查看**（网络恢复并推送后请查看 https://github.com/TSamSun/Monorepo/actions ，关注 `verify` 与 `admin-e2e`；T-001 `becaaf6` 的 CI run 亦因网络未能查询，待补查）。
-- 本报告提交：`docs(FEAT-005): add T-002 delivery report [T-002]`（仅暂存本报告后提交；因网络故障暂未推送）。
+- 推送：**已完成（2026-12-31 重试成功）**。首次推送因网络故障失败（`Connection reset by 20.205.243.160 port 443`、`curl 52`、`gh` TLS 握手超时）；网络恢复后重试 `git push origin main` → `7e3e46a..0675776  main -> main`（同时推送 `95d5a28` 代码/测试/README 与 `0675776` 本报告提交）。推送后 `git status -sb` 为 `## main...origin/main`（已同步，无 ahead/behind）；未 force push、未切换分支、未改 remote/config。工作区另有他任务的未提交改动（`.opencode/agents/lead.md`、`AGENTS.md`、`.opencode/agents/researcher.md`、`.opencode/commands/research.md`、`.opencode/skills/content-research/`、`docs/features/FEAT-004/`、`docs/features/FEAT-005/{00-intake,02-prototype,03-design,STATUS.md}`、`prototypes/FEAT-004|005/`），未纳入本任务提交。
+- CI 状态（推送后单次查询 `gh run list --branch main --limit 5`，未轮询等待）：**T-002：进行中（未出结论）**。本次两提交一次性推送，因此线上只有 head 提交 `0675776` 触发的 run（`95d5a28` 无独立 run，代码即包含在该 run 中）：
+  - `CI` run `52883784498` — `docs(FEAT-005): add T-002 delivery report [T-002]`，查询时刻 `status: in_progress`、`conclusion: ""`（空），`headSha: 06757762233874b1cfea020ab855b59f445b7ba6`；jobs（`gh run view 52883784498 --json status,conclusion,jobs`）：`Typecheck & Build`（即 `verify`，`in_progress`，运行到 `Setup Node.js` 步骤，Typecheck/Build/compose 校验仍 `pending`）、`Admin E2E (Playwright)`（即 `admin-e2e`，`in_progress`，运行到 `Setup Node.js` 步骤，`Run admin E2E` 仍 `pending`）。链接：https://github.com/TSamSun/Monorepo/actions/runs/52883784498
+  - `Build & Deploy` run `52883784382` — 同标题，查询时刻 `queued`。链接：https://github.com/TSamSun/Monorepo/actions/runs/52883784382
+  - 查询时刻（2026-12-31T02:07Z 左右）尚未完成，按纪律只记录链接与状态、不作循环等待；结论待 lead 在下一轮用 `gh run view 52883784498 --json status,conclusion,jobs` 回填（若失败则回 `/build` 定位 `Typecheck & Build` 或 `Admin E2E (Playwright)` 失败步骤）。
+- T-001 CI 结论（`gh run list` 单次查询可见，已出结论）：**通过**。
+  - 代码提交 `becaaf6`（`feat(FEAT-005): add media workbench grid view and filters [T-001]`）：`CI` run `52880508051` → **completed / success**（18m51s）；`Build & Deploy` run `52880508170` → completed / success（4m30s）。链接：https://github.com/TSamSun/Monorepo/actions/runs/52880508051
+  - T-001 报告提交 `7e3e46a`（`docs(FEAT-005): add T-001 delivery report [T-001]`）：`CI` run `52880588091` → completed / success（19m9s）。链接：https://github.com/TSamSun/Monorepo/actions/runs/52880588091
+  - 逐 job 明细（`gh run view --json jobs`）在本次查询时因 GitHub 到本机 TLS 握手超时（`net/http: TLS handshake timeout`，重试 2 次仍失败）未能取到；结论取自上表 `gh run list` 的 run 级 `conclusion: success`。
+- 本报告提交：`docs(FEAT-005): add T-002 delivery report [T-002]`（`0675776`，已推送）；本节 CI 结论由后续提交 `docs(FEAT-005): update T-002 report with CI results [T-002]` 回填（仅暂存本报告文件）。
 
 ## 7. 已知限制与后续建议
 
-- **推送与 CI 待回填**：本次因本机到 GitHub 网络中断未能推送/查询 CI；lead 可在网络恢复后执行 `git push origin main`，并用 `gh run list --branch main --limit 3` / `gh run view <run-id> --json jobs` 回填 T-001（`becaaf6`）与 T-002（`95d5a28`）的 `verify`/`admin-e2e` 结论。
+- **T-002 CI 结论待回填**：推送已成功（见 §6），但 T-002 的 `CI` run `52883784498` 在查询时刻仍 `in_progress`（`verify` = `Typecheck & Build`、`admin-e2e` = `Admin E2E (Playwright)` 两个 job 均停在 `Setup Node.js`），按纪律未轮询等待。lead 可在稍后用 `gh run view 52883784498 --json status,conclusion,jobs` 单次查询回填结论；若任一 job 失败，回到 `/build` 按失败步骤日志定位修复（T-001 的 `becaaf6` CI 已 success，无需处理）。
 - **AI 建议未实现**：当前为人工批量补全；若后续需要视觉 AI 建议，需在 `/design` 立项（新增受 `req.user` 保护的端点、限制图片读取、支持失败降级/无 provider 提示、成本与超时策略），前端保留「建议仅填入输入框、必须用户确认才 PATCH」的交互结构（弹窗条目/输入框/保存数据流可直接复用）。
 - **上传取消/关闭边界**：关闭或取消时中止在途 XHR、剩余排队项标记「已取消」不落库；已在服务端完成的成功项仍保留（关闭后父组件仍收到 `onComplete`/刷新），未做跨页/刷新恢复。拖拽为补充入口，自动化仅覆盖文件选择器。
 - **`onGoGovernance` 进入治理视图**：走 `applyFilters({ missAlt: true })` 写入 URL `where`；与 T-001 `?miss=alt` 深链一致，刷新后保留筛选。
