@@ -136,10 +136,13 @@
 
 - 代码/测试/README 提交：`8f92701` — `feat(FEAT-005): add unsaved changes leave guard [T-008]`（11 files changed, 1190 insertions(+), 5 deletions(-)；含 `UnsavedLeaveGuard.tsx`、`UnsavedLeaveDialog.tsx`、`leave-guard-bus.ts`、`leave-guard.spec.ts`、README、Posts/Products/ImmersiveWriting/VersionHistoryDrawer/custom.scss/importMap）
 - 推送：**成功** `git push origin main`（`32bdf35..8f92701 main -> main`）
-- CI（push 后单次查询）：
-  - `gh run list --branch main --limit 3` 返回最新仍为 FEAT-006 旧 run（`52944560302` Progress Dashboard success、`52942684651` Build & Deploy success、`52942684573` CI success，均为 `5294268…` 时代的 `test(FEAT-006)` 提交）。
-  - `gh run list --commit 8f92701 --limit 5 --json databaseId,name,status,conclusion,url,createdAt` 返回 `[]`（查询时新 run 尚未创建/索引延迟；按纪律不轮询/不等待）。GitHub Actions 已恢复正常，后续可通过 Actions 页面查看本提交 `CI` / `Build & Deploy` run：`https://github.com/TSamSun/Monorepo/actions`；待 T-010 收尾全量回填。
-- 报告提交：`docs(FEAT-005): add T-008 delivery report [T-008]`（提交后 push；纯文档提交按 `paths-ignore`/路径过滤不触发 CI）。
+- CI（push 后单次查询，不轮询/不等待）：
+  - 代码提交 `8f92701` 推送后立即查询时 run 尚未创建/索引（`gh run list --branch main --limit 3` 仍为 FEAT-006 旧 run；`gh run list --commit 8f92701` 返回 `[]`）。
+  - 报告提交推送后单次 `gh run list --branch main --limit 3` 查到本提交 run（GitHub Actions 正常执行）：
+    - `CI` run **`52950522557`**（head `8f92701`，2026-12-31T10:45:44Z，查询时 **in_progress**，已运行 1m2s）：`https://github.com/TSamSun/Monorepo/actions/runs/52950522557`
+    - `Build & Deploy` run **`52950522666`**（同提交，查询时 **in_progress**，已运行 1m2s）：`https://github.com/TSamSun/Monorepo/actions/runs/52950522666`
+  - 按纪律未 watch/未循环等待；最终 conclusion 待后续或 T-010 收尾查看 Actions 回填。
+- 报告提交：`e72914c` — `docs(FEAT-005): add T-008 delivery report [T-008]`（推送成功 `8f92701..e72914c`；纯文档提交不触发 CI）；本次 CI 回填更新以 `docs(FEAT-005): backfill T-008 CI run status [T-008]` 追加并 push。
 
 ---
 
