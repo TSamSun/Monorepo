@@ -2,6 +2,8 @@
 
 本文档覆盖文章配图与素材工具的生产配置、密钥管理、图库 API Key、SVG 转 PNG 用法与故障排查。
 
+> 脱敏说明：文中以 `<DEPLOY_PATH>`、`<COS_BUCKET>`、`<COS_REGION>` 作为占位符，仓库不写入真实部署路径与 COS 桶名（含 APPID）；真实值见服务器 `deploy/.env` 与 GitHub Secrets，见 [README.md](./README.md) 第 0 节「脱敏 / 敏感信息说明」。
+
 ## 1. 架构与存储策略
 
 - Payload 集合：`media`（后台「内容 → 媒体库」）。
@@ -9,13 +11,13 @@
 - 本地开发：未配置 COS 时回退 `apps/cms/media/`（已加入 `.gitignore`）。
 - 生产环境若缺少 COS 凭据：上传会在 `beforeOperation` 阶段明确报错「媒体存储未配置」，不会回退本地磁盘。
 - 媒体 URL 由 `COS_PUBLIC_BASE_URL` 拼接，例如：
-  `https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com/media/<random>.jpg`
+  `https://<COS_BUCKET>.cos.<COS_REGION>.myqcloud.com/media/<random>.jpg`（`<COS_BUCKET>` 为含 APPID 的真实桶名，`<COS_REGION>` 如 `ap-nanjing`）
 - 数据库迁移：`apps/cms/src/migrations/20261218_025305_media_library.ts`，`cms` 容器启动时自动执行 `payload migrate`。
 
 ## 2. 创建腾讯云 COS 桶
 
 1. 登录腾讯云控制台 → **对象存储 COS** → 创建存储桶：
-   - 桶名：`aicoglab-cos-media-1324854453`（含 APPID）
+   - 桶名：`<COS_BUCKET>`（形如 `<bucket>-<APPID>`，桶名含 APPID；真实值见服务器 `deploy/.env`，不写入仓库）
    - 地域：`ap-nanjing`（南京）
    - 访问权限：**公有读私有写**
    - 不需要开启静态网站、CDN 或跨域 CORS（图片由服务端上传，浏览器只通过 `<img>` GET 读取；不需要浏览器直传）。
@@ -24,25 +26,25 @@
    - 权限示例：`QcloudCOSDataFullControl` 仅绑定该桶资源，或自定义策略允许 `cos:PutObject`、`cos:GetObject`、`cos:DeleteObject`、`cos:HeadObject`、`cos:ListParts`、`cos:AbortMultipartUpload` 等。
 4. 记录：
    - SecretId / SecretKey
-   - Bucket：`aicoglab-cos-media-1324854453`
-   - Region：`ap-nanjing`
-   - Endpoint：`https://cos.ap-nanjing.myqcloud.com`
-   - Public Base URL：`https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com`
+   - Bucket：`<COS_BUCKET>`
+   - Region：`<COS_REGION>`（如 `ap-nanjing`）
+   - Endpoint：`https://cos.<COS_REGION>.myqcloud.com`
+   - Public Base URL：`https://<COS_BUCKET>.cos.<COS_REGION>.myqcloud.com`
 
 > 腾讯云 COS 默认使用虚拟主机风格（`<bucket>.cos.<region>.myqcloud.com`）。仅在使用 MinIO / 本地 S3 mock 等需要路径风格的场景设置 `COS_FORCE_PATH_STYLE=true`。
 
 ## 3. 服务器 `.env` 配置
 
-编辑服务器上的 `/opt/personal-site/deploy/.env`（权限保持 `600`），追加：
+编辑服务器上的 `<DEPLOY_PATH>/deploy/.env`（权限保持 `600`），追加（`COS_BUCKET` 填含 APPID 的真实桶名，`COS_REGION` 填实际地域）：
 
 ```dotenv
 # 腾讯云 COS（生产必填）
 COS_SECRET_ID=你的SecretId
 COS_SECRET_KEY=你的SecretKey
-COS_BUCKET=aicoglab-cos-media-1324854453
-COS_REGION=ap-nanjing
-COS_ENDPOINT=https://cos.ap-nanjing.myqcloud.com
-COS_PUBLIC_BASE_URL=https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com
+COS_BUCKET=<COS_BUCKET>
+COS_REGION=<COS_REGION>
+COS_ENDPOINT=https://cos.<COS_REGION>.myqcloud.com
+COS_PUBLIC_BASE_URL=https://<COS_BUCKET>.cos.<COS_REGION>.myqcloud.com
 # COS_FORCE_PATH_STYLE=false
 
 # 免费图库（可选）
@@ -56,7 +58,7 @@ PIXABAY_API_KEY=你的PixabayKey
 - `deploy/docker-compose.yml` 已把上述变量透传给 `cms` 容器；`deploy/.env` 不入库、不随源码包分发。
 - 修改 `.env` 后重启 CMS 即可生效：
   ```bash
-  cd /opt/personal-site/deploy
+  cd <DEPLOY_PATH>/deploy
   docker compose up -d cms
   docker compose logs --tail=80 cms
   ```
@@ -70,10 +72,10 @@ PIXABAY_API_KEY=你的PixabayKey
 |---|---|
 | `COS_SECRET_ID` | 腾讯云 SecretId |
 | `COS_SECRET_KEY` | 腾讯云 SecretKey |
-| `COS_BUCKET` | `aicoglab-cos-media-1324854453` |
-| `COS_REGION` | `ap-nanjing` |
-| `COS_ENDPOINT` | `https://cos.ap-nanjing.myqcloud.com` |
-| `COS_PUBLIC_BASE_URL` | `https://aicoglab-cos-media-1324854453.cos.ap-nanjing.myqcloud.com` |
+| `COS_BUCKET` | `<COS_BUCKET>`（含 APPID 的真实桶名，见服务器 `deploy/.env`） |
+| `COS_REGION` | `<COS_REGION>`（如 `ap-nanjing`） |
+| `COS_ENDPOINT` | `https://cos.<COS_REGION>.myqcloud.com` |
+| `COS_PUBLIC_BASE_URL` | `https://<COS_BUCKET>.cos.<COS_REGION>.myqcloud.com` |
 | `PEXELS_API_KEY` | Pexels API Key（可选） |
 | `UNSPLASH_ACCESS_KEY` | Unsplash Access Key（可选） |
 | `PIXABAY_API_KEY` | Pixabay API Key（可选） |

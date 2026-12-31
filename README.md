@@ -147,7 +147,7 @@ docker run -d --name site-postgres -p 5432:5432 \
 
 ## 生产部署
 
-- **GitHub Actions 自动部署（推荐）**：见 [deploy/github-actions.md](./deploy/github-actions.md)。工作流 `.github/workflows/deploy.yml` 在 push `main` / `v*` 标签或手动触发时，通过 SSH 用 `git archive` 上传源码（约 130 KB）到服务器 `/opt/personal-site`，在服务器本地执行 `deploy.sh`（Docker Compose 构建并启动）并完成健康检查。生产访问地址：`https://aicoglab.com`（HTTP 自动跳转 HTTPS，证书续期见部署文档第 9 节）。
+- **GitHub Actions 自动部署（推荐）**：见 [deploy/github-actions.md](./deploy/github-actions.md)。工作流 `.github/workflows/deploy.yml` 在 push `main` / `v*` 标签或手动触发时，通过 SSH 用 `git archive` 上传源码（约 130 KB）到服务器 `<DEPLOY_PATH>`（示例路径，真实值见 GitHub Secrets `DEPLOY_PATH`），在服务器本地执行 `deploy.sh`（Docker Compose 构建并启动）并完成健康检查。生产访问地址：`https://aicoglab.com`（HTTP 自动跳转 HTTPS，证书续期见部署文档第 9 节）。
   - 必填 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`；可选 `DEPLOY_PORT`、`DEPLOY_KNOWN_HOSTS`。
   - 首次部署应用配置 Secrets：`SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`（可选 `HTTP_PORT`、`POSTGRES_DB`、`POSTGRES_USER`）；服务器已有 `deploy/.env` 时自动保留。
   - 回滚：手动触发工作流并填写旧提交 SHA 作为 `git_ref`。

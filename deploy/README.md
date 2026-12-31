@@ -1,7 +1,18 @@
 # 部署说明（Ubuntu + Docker Compose）
 
 目标环境：**Ubuntu 22.04 / 24.04 LTS，已安装 Docker**。  
-下文以 `<服务器IP>`、`<域名>` 作为占位符，请替换为实际值；域名与 SSH 信息未做假设。
+下文以 `<SERVER_IP>`、`<SSH_USER>`、`<DEPLOY_PATH>`、`<COS_BUCKET>`、`<域名>` 作为占位符，请替换为实际值；域名与 SSH 信息未做假设。
+
+## 0. 脱敏 / 敏感信息说明（请先阅读）
+
+- 本仓库为公开仓库，**不写入真实主机 IP、SSH 用户、部署路径、COS 桶名（含 APPID）等基础设施标识**。文档中的占位符与真实值来源对应如下：
+  - `<SERVER_IP>`：服务器公网 IP，真实值见 GitHub Secrets `DEPLOY_HOST`（与 `DEPLOY_KNOWN_HOSTS`）；
+  - `<SSH_USER>`：SSH 登录用户，真实值见 GitHub Secrets `DEPLOY_USER`（SSH 端口以实际 `DEPLOY_PORT` 为准，文中 `-p 22` 仅为默认端口示例）；
+  - `<DEPLOY_PATH>`：服务器部署目录（仅示例路径，非固定值），真实值见 GitHub Secrets `DEPLOY_PATH`；
+  - `<COS_BUCKET>`：腾讯云 COS 桶名（形如 `<bucket>-<APPID>`，桶名含 APPID），真实值见服务器 `deploy/.env`；
+  - `<COS_REGION>`：COS 地域（如 `ap-nanjing`），按桶实际所在地域填写。
+- 复制本文命令执行前，请先把占位符替换为你的实际值；真实值只保存在 GitHub Secrets 与服务器 `deploy/.env`（权限 600）中，不提交到仓库。完整接入步骤见 [github-actions.md](./github-actions.md)，媒体库配置见 [media.md](./media.md)。
+- 安全提示：服务器 IP 本身可通过公网 DNS 解析域名得到，**安全不依赖隐藏 IP**，而依赖服务器侧 SSH 加固（仅密钥登录、禁用密码登录、fail2ban / 防火墙限制来源、部署密钥最小权限、`.env` 不入库）。
 
 ## 1. 前置条件与环境检查
 
@@ -79,16 +90,16 @@ ss -ltnp | grep -E ':(22|80|443|3000|4321|5432)\b'
 在本地（源码包所在机器）上传：
 
 ```bash
-scp personal-site-m1.tar.gz <SSH用户>@<服务器IP>:/tmp/
+scp personal-site-m1.tar.gz <SSH_USER>@<SERVER_IP>:/tmp/
 ```
 
 登录服务器后解压（源码包已排除 `node_modules`、`.pgdata`、构建产物、`.env` 等）：
 
 ```bash
-sudo mkdir -p /opt/personal-site
-sudo chown "$USER":"$USER" /opt/personal-site
-tar -xzf /tmp/personal-site-m1.tar.gz -C /opt/personal-site --strip-components=1
-cd /opt/personal-site/deploy
+sudo mkdir -p <DEPLOY_PATH>
+sudo chown "$USER":"$USER" <DEPLOY_PATH>
+tar -xzf /tmp/personal-site-m1.tar.gz -C <DEPLOY_PATH> --strip-components=1
+cd <DEPLOY_PATH>/deploy
 ls -la
 ```
 
@@ -119,7 +130,7 @@ ls -la
 | `POSTGRES_USER` | `site` | 数据库用户 |
 | `CMS_IMAGE` / `WEB_IMAGE` | 本地构建 | 指定后使用预构建/远程镜像 |
 | `COS_SECRET_ID` / `COS_SECRET_KEY` | 无 | 腾讯云 COS 密钥（生产媒体库必填，详见 [media.md](./media.md)） |
-| `COS_BUCKET` / `COS_REGION` | 无 | `aicoglab-cos-media-1324854453` / `ap-nanjing` |
+| `COS_BUCKET` / `COS_REGION` | 无 | `<COS_BUCKET>`（含 APPID 的真实桶名，见服务器 `deploy/.env`） / `<COS_REGION>`（如 `ap-nanjing`） |
 | `COS_ENDPOINT` / `COS_PUBLIC_BASE_URL` | 按桶名/地域推导 | COS S3 Endpoint 与公有读访问域名 |
 | `PEXELS_API_KEY` / `UNSPLASH_ACCESS_KEY` / `PIXABAY_API_KEY` | 无 | 免费图库 API Key（可选，仅管理员使用） |
 
@@ -130,7 +141,7 @@ ls -la
 在 `deploy/` 目录执行：
 
 ```bash
-cd /opt/personal-site/deploy
+cd <DEPLOY_PATH>/deploy
 ./deploy.sh
 ```
 
@@ -153,7 +164,7 @@ cd /opt/personal-site/deploy
 不通过脚本手动部署也可以：
 
 ```bash
-cd /opt/personal-site/deploy
+cd <DEPLOY_PATH>/deploy
 docker compose up -d --build
 docker compose ps
 ```
@@ -162,7 +173,7 @@ docker compose ps
 
 ## 6. 首次启动后创建管理员
 
-1. 浏览器访问 `http://<服务器IP或域名>/admin`；
+1. 浏览器访问 `http://<SERVER_IP或域名>/admin`；
 2. 空数据库首次访问会跳转到 `/admin/create-first-user`（创建首个管理员）；
 3. 填写管理员邮箱与强密码并提交，创建成功后进入 Dashboard；
 4. 之后访问 `/admin` 会显示登录页。
@@ -177,7 +188,7 @@ docker compose ps
 `./deploy.sh` 会自动完成健康检查。手动验证：
 
 ```bash
-cd /opt/personal-site/deploy
+cd <DEPLOY_PATH>/deploy
 
 # 1) 容器状态（postgres 应为 healthy，其余 running）
 docker compose ps
@@ -201,16 +212,16 @@ docker compose logs -f --tail=100 cms web nginx
 
 浏览器验证：
 
-- `http://<服务器IP或域名>/`：前端首页，点击「运行检测」应显示 Astro Web 与 Payload CMS 均「正常」；
-- `http://<服务器IP或域名>/admin`：后台登录或创建管理员；
-- `http://<服务器IP或域名>/blog`：SSR 占位页。
+- `http://<SERVER_IP或域名>/`：前端首页，点击「运行检测」应显示 Astro Web 与 Payload CMS 均「正常」；
+- `http://<SERVER_IP或域名>/admin`：后台登录或创建管理员；
+- `http://<SERVER_IP或域名>/blog`：SSR 占位页。
 
 ## 8. 更新与发布
 
 本地/服务器拉取代码后重复执行脚本即可（可重复执行）：
 
 ```bash
-cd /opt/personal-site
+cd <DEPLOY_PATH>
 git pull --ff-only
 cd deploy
 ./deploy.sh
@@ -218,7 +229,7 @@ cd deploy
 
 GitHub Actions 自动部署（推荐，完整接入步骤见 [github-actions.md](./github-actions.md)）：
 
-- 推送 `main` 分支、`v*` 标签或手动触发 `Build & Deploy`，工作流通过 SSH 用 `git archive` 上传源码到服务器 `/opt/personal-site`（约 130 KB，不含 `.git` / `node_modules` / `.env`）；
+- 推送 `main` 分支、`v*` 标签或手动触发 `Build & Deploy`，工作流通过 SSH 用 `git archive` 上传源码到服务器 `<DEPLOY_PATH>`（约 130 KB，不含 `.git` / `node_modules` / `.env`）；
 - 首次部署按 Secrets 生成服务器 `.env`（已有则保留），随后在服务器执行 `./deploy.sh`（Docker Compose 本地构建并启动，含健康检查）；服务器无需直接访问 GitHub/GHCR；
 - 所需 Secrets：`DEPLOY_HOST`、`DEPLOY_USER`、`DEPLOY_SSH_KEY`、`DEPLOY_PATH`（可选 `DEPLOY_PORT`、`DEPLOY_KNOWN_HOSTS`）；首次部署还需 `SITE_URL`、`POSTGRES_PASSWORD`、`PAYLOAD_SECRET`（可选 `HTTP_PORT`、`POSTGRES_DB`、`POSTGRES_USER`）；
 - 回滚：手动触发工作流并填写旧提交 SHA 作为 `git_ref`。
@@ -227,7 +238,7 @@ GitHub Actions 自动部署（推荐，完整接入步骤见 [github-actions.md]
 
 当前生产已启用 HTTPS：
 
-- 域名：`aicoglab.com`、`www.aicoglab.com` 的 A 记录均指向 `43.143.58.2`；
+- 域名：`aicoglab.com`、`www.aicoglab.com` 的 A 记录均指向服务器公网 IP `<SERVER_IP>`；
 - 证书：Let's Encrypt（ECDSA，HTTP-01 webroot 签发），SAN 包含 `aicoglab.com` 与 `www.aicoglab.com`；
 - 证书路径：`/etc/letsencrypt/live/aicoglab.com/{fullchain,privkey}.pem`，Compose 只读挂载 `/etc/letsencrypt` 到 nginx；
 - ACME webroot：`/var/www/aicoglab.com`（nginx 只暴露 `/.well-known/acme-challenge/`，Compose 只读挂载）；
@@ -276,7 +287,7 @@ sudo certbot certonly --webroot -w /var/www/aicoglab.com \
 - 备份示例：
 
 ```bash
-cd /opt/personal-site/deploy
+cd <DEPLOY_PATH>/deploy
 docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-site}" "${POSTGRES_DB:-site}" | gzip > backup-$(date +%F).sql.gz
 ```
 
@@ -336,7 +347,7 @@ docker compose exec -T postgres pg_dump -U "${POSTGRES_USER:-site}" "${POSTGRES_
 子站下线不影响主站，任选其一：
 
 ```bash
-cd /opt/personal-site/deploy
+cd <DEPLOY_PATH>/deploy
 # 移除或重命名 vhost（二选一）
 sudo mv /opt/navalism/nginx/navalism.conf /opt/navalism/nginx/navalism.conf.disabled
 # 或：sudo rm /opt/navalism/nginx/navalism.conf
