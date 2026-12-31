@@ -208,4 +208,44 @@ test.describe('独立关于页 /about（AC-005）', () => {
     await expect(page.locator('.about-statement blockquote')).toContainText('科技能让你造出东西')
     await expect(page.locator('.about-copy .about-lead')).toHaveText('左手人文，右手科技。')
   })
+
+  // FEAT-006 T-006 AC-007：暗色主题冒烟（新页面暗色 token + 当前视口无横向溢出）
+  test('暗色主题下 /about 正常渲染、body 为暗色 token 且无横向溢出', async ({ page, context }) => {
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    await context.addInitScript(() => {
+      try {
+        window.localStorage.setItem('aicoglab-theme', 'dark')
+      } catch {
+        // 忽略
+      }
+    })
+
+    const response = await page.goto('/about', { waitUntil: 'load' })
+    expect(response?.status()).toBe(200)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('.about-copy')).toBeVisible()
+    await expect(page.locator('.about-principles li')).toHaveCount(4)
+
+    const state = await page.evaluate(() => {
+      const channels = document.querySelector('.about-channels')
+      const statement = document.querySelector('.about-statement blockquote')
+      return {
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        statementColor: statement ? getComputedStyle(statement).color : '',
+        channelsBorder: channels ? getComputedStyle(channels).borderTopColor : '',
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }
+    })
+    // 暗色 --bg #0e1412（theme.spec DARK_BG 同口径）
+    expect(state.bodyBg).toBe('rgb(14, 20, 18)')
+    expect(state.statementColor, '引言文本可读（非亮色深墨 #141816）').not.toBe('rgb(20, 24, 22)')
+    if (state.channelsBorder) {
+      // 暗色 --line #2b3934（style-07b-extra.css html[data-theme="dark"]）
+      expect(state.channelsBorder, '渠道区块顶边随暗色 token').toBe('rgb(43, 57, 52)')
+    }
+    expect(state.scrollWidth, '暗色无横向溢出').toBeLessThanOrEqual(state.innerWidth)
+    expect(pageErrors, 'pageerror').toEqual([])
+  })
 })

@@ -195,4 +195,39 @@ test.describe('作品展示页 /works（AC-002）', () => {
     expect(pageErrors, 'pageerror').toEqual([])
     expect(consoleErrors, 'console.error').toEqual([])
   })
+
+  // FEAT-006 T-006 AC-007：暗色主题冒烟（新页面暗色 token + 当前视口无横向溢出）
+  test('暗色主题下 /works 正常渲染、body 为暗色 token 且无横向溢出', async ({ page, context }) => {
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    await context.addInitScript(() => {
+      try {
+        window.localStorage.setItem('aicoglab-theme', 'dark')
+      } catch {
+        // 忽略
+      }
+    })
+
+    const response = await page.goto('/works', { waitUntil: 'load' })
+    expect(response?.status()).toBe(200)
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await expect(page.locator('.work-grid > article.work-card')).toHaveCount(publishedFixtures.length)
+
+    const state = await page.evaluate(() => {
+      const card = document.querySelector('.work-card')
+      return {
+        bodyBg: getComputedStyle(document.body).backgroundColor,
+        cardBg: card ? getComputedStyle(card).backgroundColor : '',
+        cardVisible: card ? (card as HTMLElement).offsetHeight > 0 : false,
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }
+    })
+    // 暗色 --bg #0e1412（theme.spec DARK_BG 同口径）
+    expect(state.bodyBg).toBe('rgb(14, 20, 18)')
+    expect(state.cardVisible, '暗色下作品卡可见').toBe(true)
+    expect(state.cardBg, '暗色下卡片使用 surface token（非亮色白）').not.toBe('rgb(255, 255, 255)')
+    expect(state.scrollWidth, '暗色无横向溢出').toBeLessThanOrEqual(state.innerWidth)
+    expect(pageErrors, 'pageerror').toEqual([])
+  })
 })
