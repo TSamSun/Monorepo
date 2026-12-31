@@ -166,10 +166,9 @@
 
 - 代码/测试/迁移提交：**`35c8807`** `feat(FEAT-005): add saved list views with query presets [T-005]`（11 files，仅本任务文件；未 `git add .`）
 - 推送：`git push origin main` 成功（`0b5ac6d..35c8807 main -> main`）
-- 推送后 CI 状态（仅查询一次，不等待/轮询）：
-  - `CI` run **`52895490171`**：status **queued**（`https://github.com/TSamSun/Monorepo/actions/runs/52895490171`）
-    - jobs：`Admin E2E (Playwright)` queued（`.../job/163757534957`）、`Typecheck & Build` queued（`.../job/163757535246`）
-  - `Build & Deploy` run `52895490154`：**waiting**（`https://github.com/TSamSun/Monorepo/actions/runs/52895490154`）
-  - 后续结果需由 lead/用户查看 run 页面（本任务不轮询）；若作业启动时再次出现 GitHub 账号计费/额度失败，按 T-004 同样方式记录并待恢复后重跑。
+- 推送后 CI 状态（推送时查一次为 queued，未等待/轮询；随后因确认失败原因再看一次结果）：
+  - `CI` run **`52895490171`**（代码 `35c8807`）：推送时 status **queued**（2 个 job queued）；**最终 `completed / failure`（10s）**，`Admin E2E (Playwright)`（job 163757534957）与 `Typecheck & Build`（job 163757535246）均 `failure`、`steps: []`、约 8～9s 即失败（与 T-004 同样的 GitHub 账号计费/额度启动失败，非代码失败；`https://github.com/TSamSun/Monorepo/actions/runs/52895490171`）
+  - `Build & Deploy` run `52895490154`：推送时 waiting，最终 `completed / failure`（8s，`https://github.com/TSamSun/Monorepo/actions/runs/52895490154`）
+  - 本报告提交后 `CI` run `52895617654`：最后查一次为 **queued**（`https://github.com/TSamSun/Monorepo/actions/runs/52895617654`），按纪律不轮询；需待 GitHub Billing & plans 恢复后由 lead/用户重跑并回填 `verify`/`admin-e2e` 结果。
 - T-004 CI 回填（本次已查）：run `52889787898`（代码 `c1b84b4`）`conclusion: failure`，2 个 job 均失败且 `steps: []`（8s，job 未启动，GitHub 计费/额度提示）；run `52889964134`（T-004 报告 `0b5ac6d`）与 `Build & Deploy` `52889787863` 同样 failure（非代码失败）。
 - 报告提交：`docs(FEAT-005): add T-005 delivery report [T-005]`（本报告，见 `git log`）。
