@@ -44,7 +44,8 @@ export const Media: CollectionConfig = {
     useAsTitle: 'filename',
     defaultColumns: ['filename', 'alt', 'source', 'credit', 'width', 'height', 'updatedAt'],
     // FEAT-005 T-001：媒体库工作台搜索覆盖文件名 / alt / 署名（Payload 列表 search 参数按这些字段 like 查询）
-    listSearchableFields: ['filename', 'alt', 'credit'],
+    // FEAT-005 T-002：补充 originalName（卡片/列表主标题显示的原始文件名），使「搜索文件名」可命中可见名称
+    listSearchableFields: ['filename', 'originalName', 'alt', 'credit'],
     description:
       '文章配图与素材。生产环境文件保存在腾讯云 COS；支持后台上传、图库导入与 AI 生图，并可在媒体库中编辑元数据。',
     components: {

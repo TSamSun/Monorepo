@@ -6,6 +6,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Gutter, useConfig, useListQuery, useRouteTransition, useStepNav } from '@payloadcms/ui'
 import type { ListQuery, ListViewClientProps, Where } from 'payload'
 
+import { MediaAltBatchDialog, type AltBatchTarget } from './MediaAltBatchDialog'
+import { MediaBulkUploadDialog } from './MediaBulkUploadDialog'
+
 /**
  * 媒体库工作台自定义列表视图（FEAT-005 T-001 / AC-001 主视图）。
  *
@@ -139,6 +142,11 @@ function isAltMissingCondition(node: unknown): boolean {
   return existsFalse || cond.equals === '' || cond.equals === null
 }
 
+/** 当前页素材是否已全部选中（列表视图表头「全选本页」状态）。 */
+function hasSelectableDocs(docs: MediaDoc[], selectedIds: Set<string>): boolean {
+  return docs.length > 0 && docs.every((doc) => selectedIds.has(String(doc.id)))
+}
+
 /** 识别缺 alt 的 where（直接 alt 条件或 `or`/`and` 组合中的 alt 缺省条件）。 */
 function isAltMissingWhere(where: unknown): boolean {
   if (!where || typeof where !== 'object' || Array.isArray(where)) return false
@@ -262,6 +270,14 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
   const [countsFailed, setCountsFailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paging, setPaging] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [bulkUploadOpen, setBulkUploadOpen] = useState(false)
+  const [altDialogItems, setAltDialogItems] = useState<AltBatchTarget[] | null>(null)
+  const [notice, setNotice] = useState<{
+    kind: 'success' | 'info' | 'error'
+    text: string
+  } | null>(null)
+  const [countsReloadKey, setCountsReloadKey] = useState(0)
   const missAppliedRef = useRef(false)
 
   const collectionConfig = getEntityConfig({ collectionSlug })
@@ -283,6 +299,37 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
   const totalDocs = typeof data?.totalDocs === 'number' ? data.totalDocs : docs.length
   const totalPages = Math.max(1, typeof data?.totalPages === 'number' ? data.totalPages : 1)
   const currentPage = Math.max(1, typeof data?.page === 'number' ? data.page : 1)
+
+  // 批量操作（T-002）：仅选择当前页可见素材；筛选/搜索/翻页/数据变化后自动清理失效选择
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev
+      const valid = new Set(docs.map((doc) => String(doc.id)))
+      const next = new Set<string>()
+      for (const id of prev) {
+        if (valid.has(id)) next.add(id)
+      }
+      return next.size === prev.size ? prev : next
+    })
+  }, [docs])
+
+  const refreshWorkbench = useCallback(() => {
+    setCountsReloadKey((key) => key + 1)
+    router.refresh()
+  }, [router])
+
+  const toggleSelect = useCallback((id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set())
+  }, [])
 
   useEffect(() => {
     setStepNav([{ label: pluralLabel }])
@@ -319,7 +366,7 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
       cancelled = true
       controller.abort()
     }
-  }, [apiBase, collectionSlug])
+  }, [apiBase, collectionSlug, countsReloadKey])
 
   const applyFilters = useCallback(
     async (next: { source?: string | null; missAlt?: boolean }) => {
@@ -328,13 +375,14 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
       const base = stripManagedWhere(query?.where)
       const nextWhere = buildWhere(base, source, missAlt)
       setError(null)
+      clearSelection()
       try {
         await refineListData({ where: nextWhere, miss: undefined, page: 1 } as ListQuery)
       } catch {
         setError('筛选条件更新失败，请重试。')
       }
     },
-    [activeSource, missAltActive, query?.where, refineListData],
+    [activeSource, clearSelection, missAltActive, query?.where, refineListData],
   )
 
   // `?miss=alt` 深链：进入时即预置缺 alt 筛选（应用后从 URL 移除 miss 参数）
@@ -359,6 +407,7 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
     async (value: string) => {
       const next = value.trim()
       setError(null)
+      clearSelection()
       try {
         await refineListData({
           search: next ? next : undefined,
@@ -369,12 +418,13 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
         setError('搜索失败，请重试。')
       }
     },
-    [refineListData],
+    [clearSelection, refineListData],
   )
 
   const clearFilters = useCallback(async () => {
     setSearchInput('')
     setError(null)
+    clearSelection()
     const base = stripManagedWhere(query?.where)
     const baseWhere = Object.keys(base).length > 0 ? (base as Where) : ({} as Where)
     try {
@@ -387,13 +437,14 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
     } catch {
       setError('清除筛选失败，请重试。')
     }
-  }, [query?.where, refineListData])
+  }, [clearSelection, query?.where, refineListData])
 
   const changePage = useCallback(
     async (page: number) => {
       if (typeof handlePageChange !== 'function') return
       setPaging(true)
       setError(null)
+      clearSelection()
       try {
         await handlePageChange(page)
       } catch {
@@ -402,11 +453,62 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
         setPaging(false)
       }
     },
-    [handlePageChange],
+    [clearSelection, handlePageChange],
   )
 
   const editURL = (id: number | string) =>
     `${adminBase}/collections/${collectionSlug}/${encodeURIComponent(String(id))}`
+
+  // ---- T-002 批量选择 / 缺 alt 批量补全 ----
+  const selectedCount = selectedIds.size
+  const allSelected = hasSelectableDocs(docs, selectedIds)
+  const missingAltDocs = docs.filter((doc) => !textField(doc.alt))
+  const toAltTarget = (doc: MediaDoc): AltBatchTarget => {
+    const source = textField(doc.source) || 'upload'
+    return {
+      id: String(doc.id),
+      originalName: textField(doc.originalName) || textField(doc.filename) || String(doc.id),
+      filename: textField(doc.filename),
+      url: mediaFileUrl(doc, apiBase),
+      source,
+      sourceLabel: SOURCE_LABELS[source] || source,
+    }
+  }
+
+  const toggleSelectAll = (checked: boolean) => {
+    if (checked) setSelectedIds(new Set(docs.map((doc) => String(doc.id))))
+    else clearSelection()
+  }
+
+  const selectAllMissingAlt = () => {
+    setNotice(null)
+    setSelectedIds(new Set(missingAltDocs.map((doc) => String(doc.id))))
+  }
+
+  const openAltDialogForGov = () => {
+    setNotice(null)
+    const targets = missingAltDocs.map(toAltTarget)
+    if (targets.length === 0) {
+      setNotice({ kind: 'info', text: '当前筛选结果没有缺 alt 的素材，无需补全。' })
+      return
+    }
+    setAltDialogItems(targets)
+  }
+
+  const openAltDialogForSelection = () => {
+    setNotice(null)
+    const selectedDocs = docs.filter((doc) => selectedIds.has(String(doc.id)))
+    if (selectedDocs.length === 0) {
+      setNotice({ kind: 'info', text: '请先选择需要补全 alt 的素材。' })
+      return
+    }
+    const targets = selectedDocs.filter((doc) => !textField(doc.alt)).map(toAltTarget)
+    if (targets.length === 0) {
+      setNotice({ kind: 'info', text: '所选素材没有缺 alt 的素材。' })
+      return
+    }
+    setAltDialogItems(targets)
+  }
 
   const showSkeleton = isTransitioning || !data || paging
   const hasDocs = docs.length > 0
@@ -427,8 +529,21 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
               className="media-workbench__btn media-workbench__btn--secondary media-workbench__empty-clear"
               onClick={() => void clearFilters()}
             >
-              清空筛选
+            清空筛选
             </button>
+            {hasCreatePermission ? (
+              <button
+                type="button"
+                className="media-workbench__btn media-workbench__btn--secondary media-workbench__empty-bulk"
+                data-action="bulk-upload-open-empty"
+                onClick={() => {
+                  setNotice(null)
+                  setBulkUploadOpen(true)
+                }}
+              >
+                批量上传
+              </button>
+            ) : null}
             {hasCreatePermission && newDocumentURL ? (
               <Link
                 className="media-workbench__btn media-workbench__btn--secondary"
@@ -458,6 +573,19 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
               上传媒体
             </Link>
           ) : null}
+          {hasCreatePermission ? (
+            <button
+              type="button"
+              className="media-workbench__btn media-workbench__btn--secondary media-workbench__empty-bulk"
+              data-action="bulk-upload-open-empty"
+              onClick={() => {
+                setNotice(null)
+                setBulkUploadOpen(true)
+              }}
+            >
+              批量上传
+            </button>
+          ) : null}
         </div>
       </div>
     )
@@ -478,8 +606,13 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
             const size = formatFilesize(doc.filesize)
             const updated = formatUpdatedAt(doc.updatedAt)
             const href = editURL(id)
+            const isPicked = selectedIds.has(id)
             return (
-              <tr key={id} className="media-card" data-media-id={id}>
+              <tr
+                key={id}
+                className={`media-card${isPicked ? ' is-picked' : ''}`}
+                data-media-id={id}
+              >
                 <td className="media-card__cell">
                   <div className="media-card__thumb">
                     {url ? (
@@ -489,6 +622,16 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
                         alt=""
                         loading="lazy"
                         decoding="async"
+                      />
+                    ) : null}
+                    {hasCreatePermission ? (
+                      <input
+                        type="checkbox"
+                        className="media-card__pick"
+                        data-media-pick={id}
+                        aria-label={`选择素材 ${originalName}`}
+                        checked={isPicked}
+                        onChange={(event) => toggleSelect(id, event.target.checked)}
                       />
                     ) : null}
                   </div>
@@ -533,6 +676,17 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
       <table className="table media-workbench__table is-list">
         <thead>
           <tr>
+            {hasCreatePermission ? (
+              <th scope="col" className="media-row__pick-head">
+                <input
+                  type="checkbox"
+                  data-media-pick-all="true"
+                  aria-label="全选本页素材"
+                  checked={allSelected}
+                  onChange={(event) => toggleSelectAll(event.target.checked)}
+                />
+              </th>
+            ) : null}
             <th scope="col">素材</th>
             <th scope="col">alt</th>
             <th scope="col">来源</th>
@@ -555,8 +709,24 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
             const size = formatFilesize(doc.filesize)
             const updated = formatUpdatedAt(doc.updatedAt)
             const href = editURL(id)
+            const isPicked = selectedIds.has(id)
             return (
-              <tr key={id} className="media-row" data-media-id={id}>
+              <tr
+                key={id}
+                className={`media-row${isPicked ? ' is-picked' : ''}`}
+                data-media-id={id}
+              >
+                {hasCreatePermission ? (
+                  <td className="media-row__pick">
+                    <input
+                      type="checkbox"
+                      data-media-pick={id}
+                      aria-label={`选择素材 ${originalName}`}
+                      checked={isPicked}
+                      onChange={(event) => toggleSelect(id, event.target.checked)}
+                    />
+                  </td>
+                ) : null}
                 <td>
                   <div className="media-row__main">
                     <span className="media-row__thumb">
@@ -619,16 +789,31 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
             <h1 className="media-workbench__title">{pluralLabel}</h1>
             {description ? <p className="media-workbench__desc">{description}</p> : null}
           </div>
-          {hasCreatePermission && newDocumentURL ? (
-            <Link
-              className="btn btn--style-primary btn--style-pill list-create-new-doc__create-new-button"
-              href={newDocumentURL}
-              prefetch={false}
-              aria-label="新建媒体"
-            >
-              新建媒体
-            </Link>
-          ) : null}
+          <div className="media-workbench__actions">
+            {hasCreatePermission ? (
+              <button
+                type="button"
+                className="media-workbench__btn media-workbench__btn--primary media-workbench__upload-open"
+                data-action="bulk-upload-open"
+                onClick={() => {
+                  setNotice(null)
+                  setBulkUploadOpen(true)
+                }}
+              >
+                批量上传素材
+              </button>
+            ) : null}
+            {hasCreatePermission && newDocumentURL ? (
+              <Link
+                className="btn btn--style-primary btn--style-pill list-create-new-doc__create-new-button"
+                href={newDocumentURL}
+                prefetch={false}
+                aria-label="新建媒体"
+              >
+                新建媒体
+              </Link>
+            ) : null}
+          </div>
         </header>
 
         <div className="media-workbench__toolbar">
@@ -735,12 +920,75 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
               {counts ? <strong>{counts.missingAlt}</strong> : countsFailed ? '计数暂不可用' : '—'} 个）
             </span>
             <span className="media-workbench__spacer" />
+            {hasCreatePermission ? (
+              <>
+                <button
+                  type="button"
+                  className="media-workbench__btn media-workbench__btn--secondary"
+                  data-gov-action="pick-miss"
+                  onClick={selectAllMissingAlt}
+                  disabled={missingAltDocs.length === 0}
+                >
+                  选中全部缺 alt（{missingAltDocs.length}）
+                </button>
+                <button
+                  type="button"
+                  className="media-workbench__btn media-workbench__btn--primary"
+                  data-gov-action="alt-batch"
+                  onClick={openAltDialogForGov}
+                  disabled={missingAltDocs.length === 0}
+                >
+                  批量补全 alt
+                </button>
+              </>
+            ) : null}
             <button
               type="button"
               className="media-workbench__btn media-workbench__btn--secondary media-workbench__gov-exit"
               onClick={() => void applyFilters({ missAlt: false })}
             >
               退出治理模式
+            </button>
+          </div>
+        ) : null}
+
+        {selectedCount > 0 && hasCreatePermission ? (
+          <div className="media-workbench__bulkbar" role="region" aria-label="批量操作">
+            <strong className="media-workbench__bulk-count">{`已选 ${selectedCount} 个素材`}</strong>
+            <button
+              type="button"
+              className="media-workbench__btn media-workbench__btn--secondary"
+              data-bulk-action="alt"
+              onClick={openAltDialogForSelection}
+            >
+              批量补全 alt
+            </button>
+            <button
+              type="button"
+              className="media-workbench__btn media-workbench__btn--secondary"
+              data-bulk-action="clear"
+              onClick={clearSelection}
+            >
+              取消选择
+            </button>
+          </div>
+        ) : null}
+
+        {notice ? (
+          <div
+            className={`media-workbench__notice is-${notice.kind}`}
+            role={notice.kind === 'error' ? 'alert' : 'status'}
+            aria-live="polite"
+            data-workbench-notice="true"
+          >
+            <span>{notice.text}</span>
+            <button
+              type="button"
+              className="media-workbench__btn media-workbench__btn--secondary media-workbench__notice-close"
+              onClick={() => setNotice(null)}
+              aria-label="关闭提示"
+            >
+              关闭
             </button>
           </div>
         ) : null}
@@ -810,6 +1058,50 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
           ) : null}
         </div>
       </Gutter>
+
+      {bulkUploadOpen ? (
+        <MediaBulkUploadDialog
+          apiBase={apiBase}
+          onClose={() => setBulkUploadOpen(false)}
+          onComplete={(result) => {
+            const parts = [`成功 ${result.uploaded} 个`, `失败 ${result.failed} 个`]
+            if (result.cancelled > 0) parts.push(`已取消 ${result.cancelled} 个`)
+            const kind = result.uploaded > 0 ? 'success' : result.failed > 0 ? 'error' : 'info'
+            const suffix =
+              result.uploaded > 0 ? '；新素材缺少 alt，可进入「只看缺 alt」治理' : ''
+            setNotice({ kind, text: `上传完成：${parts.join('，')}${suffix}` })
+          }}
+          onRequestRefresh={refreshWorkbench}
+          onGoGovernance={() => {
+            clearSelection()
+            void applyFilters({ missAlt: true })
+          }}
+        />
+      ) : null}
+
+      {altDialogItems ? (
+        <MediaAltBatchDialog
+          items={altDialogItems}
+          apiBase={apiBase}
+          onSaved={() => refreshWorkbench()}
+          onClose={(summary) => {
+            setAltDialogItems(null)
+            if (summary.saved > 0 || summary.failed > 0) {
+              const parts: string[] = []
+              if (summary.saved > 0) parts.push(`已保存 ${summary.saved} 个素材的 alt`)
+              if (summary.failed > 0) parts.push(`${summary.failed} 个保存失败`)
+              setNotice({
+                kind: summary.failed > 0 ? 'error' : 'success',
+                text: `${parts.join('，')}（建议再人工复核措辞）`,
+              })
+            }
+            if (summary.saved > 0) {
+              clearSelection()
+              refreshWorkbench()
+            }
+          }}
+        />
+      ) : null}
     </div>
   )
 }
