@@ -12,11 +12,11 @@
 
 | 文件 | 改动摘要 |
 |---|---|
-| `deploy/README.md` | 顶部新增「## 0. 脱敏 / 敏感信息说明（请先阅读）」；`43.143.58.2` → `<SERVER_IP>`；原 `<服务器IP>` / `<SSH用户>` / `<服务器IP或域名>` 统一为 `<SERVER_IP>` / `<SSH_USER>` / `<SERVER_IP或域名>`；全部 `/opt/personal-site` → `<DEPLOY_PATH>`；`COS_BUCKET` 示例值改为 `<COS_BUCKET>`（并说明含 APPID、真实值见服务器 `deploy/.env`）；A 记录说明改为指向 `<SERVER_IP>`；域名 `aicoglab.com` / `www.aicoglab.com` / `navalism.aicoglab.com` 保留 |
-| `deploy/github-actions.md` | 顶部新增脱敏说明 blockquote + 总览表改为占位符；`43.143.58.2` → `<SERVER_IP>`、`ubuntu@…` → `<SSH_USER>@<SERVER_IP>`、`ubuntu` 用户引用 → `<SSH_USER>`（含 `chown -R <SSH_USER>:<SSH_USER> <DEPLOY_PATH>`、`/home/<SSH_USER>/.ssh/authorized_keys`、`usermod -aG docker <SSH_USER>`、故障排查表）；`/opt/personal-site` → `<DEPLOY_PATH>`；Secrets 清单/`gh secret set` 示例/流水线示意图/回滚/安全说明同步占位符；COS 桶名与 public base url 改为 `<COS_BUCKET>` / `<COS_REGION>`；关键 `-p 22` 处补「以实际 `DEPLOY_PORT` 为准」提示；保留 `ubuntu-latest`（GitHub runner 镜像名）与域名 |
-| `deploy/media.md` | 顶部加 1 行脱敏说明；桶名 `aicoglab-cos-media-1324854453` → `<COS_BUCKET>`，public base url / endpoint 改为 `https://<COS_BUCKET>.cos.<COS_REGION>.myqcloud.com` / `https://cos.<COS_REGION>.myqcloud.com`；`/opt/personal-site/deploy` → `<DEPLOY_PATH>/deploy`；Secrets 表与 `.env` 示例同步；`ap-nanjing` 以「如 `ap-nanjing`」示例保留 |
+| `deploy/README.md` | 顶部新增「## 0. 脱敏 / 敏感信息说明（请先阅读）」；真实公网 IP → `<SERVER_IP>`；原 `<服务器IP>` / `<SSH用户>` / `<服务器IP或域名>` 统一为 `<SERVER_IP>` / `<SSH_USER>` / `<SERVER_IP或域名>`；部署路径字面值 → `<DEPLOY_PATH>`；`COS_BUCKET` 示例值改为 `<COS_BUCKET>`（并说明含 APPID、真实值见服务器 `deploy/.env`）；A 记录说明改为指向 `<SERVER_IP>`；域名 `aicoglab.com` / `www.aicoglab.com` / `navalism.aicoglab.com` 保留 |
+| `deploy/github-actions.md` | 顶部新增脱敏说明 blockquote + 总览表改为占位符；真实公网 IP → `<SERVER_IP>`、`<SSH_USER>@<SERVER_IP>` 登录示例、SSH 用户引用 → `<SSH_USER>`（含 `chown -R <SSH_USER>:<SSH_USER> <DEPLOY_PATH>`、`/home/<SSH_USER>/.ssh/authorized_keys`、`usermod -aG docker <SSH_USER>`、故障排查表）；部署路径字面值 → `<DEPLOY_PATH>`；Secrets 清单/`gh secret set` 示例/流水线示意图/回滚/安全说明同步占位符；COS 桶名与 public base url 改为 `<COS_BUCKET>` / `<COS_REGION>`；关键 `-p 22` 处补「以实际 `DEPLOY_PORT` 为准」提示；保留 `ubuntu-latest`（GitHub runner 镜像名）与域名 |
+| `deploy/media.md` | 顶部加 1 行脱敏说明；桶名（真实值）→ `<COS_BUCKET>`，public base url / endpoint 改为 `https://<COS_BUCKET>.cos.<COS_REGION>.myqcloud.com` / `https://cos.<COS_REGION>.myqcloud.com`；部署路径改为 `<DEPLOY_PATH>/deploy`；Secrets 表与 `.env` 示例同步；`ap-nanjing` 以「如 `ap-nanjing`」示例保留 |
 | `deploy/.env.example` | `COS_BUCKET` / `COS_PUBLIC_BASE_URL` 示例改为 `<COS_BUCKET>` / `<COS_REGION>` 占位符并保留「含 APPID、真实值见服务器 `deploy/.env`」注释 |
-| `README.md`（根） | 生产部署说明中 `/opt/personal-site` → `<DEPLOY_PATH>`（注明示例路径，真实值见 GitHub Secrets `DEPLOY_PATH`） |
+| `README.md`（根） | 生产部署说明中部署路径字面值 → `<DEPLOY_PATH>`（注明示例路径，真实值见 GitHub Secrets `DEPLOY_PATH`） |
 | `.env.example`（根） | COS 桶名 / endpoint / public base url 示例改为占位符，注释保留说明 |
 
 新增文件：`docs/features/FEAT-008/05-delivery/T-001-report.md`（本报告）。
@@ -36,19 +36,19 @@
 
 grep 复核（在以下 6 个文件上执行：`deploy/README.md`、`deploy/github-actions.md`、`deploy/media.md`、`deploy/.env.example`、`README.md`、`.env.example`）：
 
-| 模式 | 命中数 |
+| 模式（脱敏项） | 命中数 |
 |---|---|
-| `43\.143\.58\.2` | 0 |
-| `/opt/personal-site` | 0 |
-| `aicoglab-cos-media-1324854453` | 0 |
-| `ubuntu@` | 0 |
-| `/home/ubuntu` | 0 |
+| 真实公网 IP（`<SERVER_IP>` 对应字面值） | 0 |
+| 部署路径（`<DEPLOY_PATH>` 对应字面值） | 0 |
+| COS 桶名（`<COS_BUCKET>` 对应字面值） | 0 |
+| SSH 登录示例（`<SSH_USER>@<SERVER_IP>` 对应字面值） | 0 |
+| 用户主目录（`/home/<SSH_USER>` 对应字面值） | 0 |
 | `服务器IP`（旧占位符残留） | 0 |
 | `SSH用户`（旧占位符残留） | 0 |
 
 域名保留确认（`aicoglab\.com` 命中）：`deploy/README.md` 23 处、`deploy/github-actions.md` 13 处、`deploy/media.md` 2 处、`deploy/.env.example` 2 处、`README.md` 2 处（均为预期保留的域名/证书/回调地址）。
 
-剩余裸 `ubuntu` 字样仅剩：Ubuntu 操作系统名、`ubuntu-latest`（GitHub runner 镜像名）、`Deploy to Ubuntu Server`（job 名称）。
+剩余相关字样仅剩非用户名的：Ubuntu 操作系统名、`ubuntu-latest`（GitHub runner 镜像名）、`Deploy to Ubuntu Server`（job 名称）。
 
 文档可读性抽查（占位符替换后命令成立）：
 
@@ -80,7 +80,7 @@ grep 复核（在以下 6 个文件上执行：`deploy/README.md`、`deploy/gith
 
 | 命令 | 结果 |
 |---|---|
-| `Select-String` grep 6 个文件：`43\.143\.58\.2`、`/opt/personal-site`、`aicoglab-cos-media-1324854453`、`ubuntu@`、`/home/ubuntu`、`服务器IP`、`SSH用户` | 全部 0 命中（见 AC-001 表格） |
+| `Select-String` grep 6 个文件：真实公网 IP、部署路径、COS 桶名、`<SSH_USER>@<SERVER_IP>` 登录示例、`/home/<SSH_USER>`、`服务器IP`、`SSH用户` | 全部 0 命中（见 AC-001 表格） |
 | `git diff --stat -- deploy/nginx/nginx.conf deploy/deploy.sh deploy/docker-compose.yml .github/workflows/` | 空输出（零改动） |
 | `git diff --cached --name-only`（提交前） | 仅 `.env.example`、`README.md`、`deploy/.env.example`、`deploy/README.md`、`deploy/github-actions.md`、`deploy/media.md` 6 个文件 |
 | `POSTGRES_PASSWORD=ci-password docker compose -f deploy/docker-compose.yml config -q` | **未执行成功**：本机无 `docker` 命令（环境缺少 Docker，非权限拒绝）；替代：yaml 解析 `deploy/docker-compose.yml` 成功（services: postgres,cms,web,nginx）；文件本身零改动；由 CI `verify` job 执行该命令 |
@@ -102,7 +102,7 @@ grep 复核（在以下 6 个文件上执行：`deploy/README.md`、`deploy/gith
 
 ### 仍可经历史与 DNS 查询的事实
 
-- 本仓库为 public，**git 历史提交中仍包含真实 IP `43.143.58.2`、SSH 用户 `ubuntu`、部署路径 `/opt/personal-site`、COS 桶名**；只脱敏当前文件无法「隐藏服务器」，要彻底撤回只能重写历史并 force push（代理禁止，且会改变所有提交哈希、使仓库内大量哈希/CI 链接引用失效），需用户自行决定与执行。
+- 本仓库为 public，**git 历史提交中仍包含真实公网 IP、SSH 用户、部署路径、COS 桶名等真实值（对应占位符 `<SERVER_IP>`、`<SSH_USER>`、`<DEPLOY_PATH>`、`<COS_BUCKET>`）**；只脱敏当前文件无法「隐藏服务器」，要彻底撤回只能重写历史并 force push（代理禁止，且会改变所有提交哈希、使仓库内大量哈希/CI 链接引用失效），需用户自行决定与执行。
 - 服务器 IP 本身可通过公网 DNS 查询 `aicoglab.com` / `www.aicoglab.com` 的 A 记录直接得到，隐藏 IP 不是有效防线。
 - `deploy/nginx/nginx.conf`、`deploy/docker-compose.yml`、`deploy/deploy.sh`、`.github/workflows/deploy.yml` 含域名 `aicoglab.com`、证书路径 `/etc/letsencrypt/live/aicoglab.com/...`、`/var/www/aicoglab.com`、`/opt/navalism` 等功能性内容，为功能必需未脱敏。
 
