@@ -5941,3 +5941,345 @@ body.immersive-writing-open > :not(.immersive-overlay):not(.editor-selection-too
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- 媒体删除前引用检查（FEAT-005 T-003 · AC-001 单条/批量删除 + 显式强制删除） ----------
+   仅作用于媒体库工作台及删除确认弹窗（.media-workbench* / .media-dialog--delete / .media-delete*）；
+   全部使用既有 FEAT token（--danger* / --warning* / --success* / --brand-* / --gray-*），不新增冲突 token。 */
+.media-workbench__btn--danger {
+  border-color: var(--danger-border);
+  background: var(--surface);
+  color: var(--danger);
+}
+.media-workbench__btn--danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.media-workbench__btn--danger:disabled {
+  border-color: var(--gray-200);
+  background: var(--gray-50);
+  color: var(--gray-400);
+}
+.media-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+  margin-top: 2px;
+}
+.media-card__delete {
+  height: 28px;
+  padding: 0 var(--sp-2);
+  font-size: 12px;
+}
+.media-row__action-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.media-dialog--delete {
+  width: min(720px, 100%);
+}
+.media-delete__loading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--gray-700);
+}
+.media-delete__spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--brand-200);
+  border-top-color: var(--brand-700);
+  border-radius: var(--r-full);
+  animation: media-delete-spin 0.8s linear infinite;
+}
+@keyframes media-delete-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.media-delete__error {
+  padding: var(--sp-3);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--r-md);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.media-delete__summary {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--gray-800);
+}
+.media-delete__summary strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--gray-900);
+}
+.media-delete__warning {
+  padding: var(--sp-3);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--r-md);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+.media-delete__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.media-delete__group-title {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--gray-600);
+}
+.media-delete__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.media-delete__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--gray-200);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  min-width: 0;
+}
+.media-delete__item.is-referenced {
+  border-color: var(--warning-border);
+}
+.media-delete__item.is-deleted {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+}
+.media-delete__item.is-failed {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+.media-delete__item-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+.media-delete__pick {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--danger);
+  cursor: pointer;
+}
+.media-delete__pick:disabled {
+  cursor: not-allowed;
+}
+.media-delete__pick:focus-visible {
+  outline: 2px solid var(--brand-600);
+  outline-offset: 2px;
+}
+.media-delete__item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.media-delete__name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--gray-900);
+  overflow-wrap: anywhere;
+}
+.media-delete__filename {
+  font-size: var(--fs-xs);
+  color: var(--gray-600);
+  overflow-wrap: anywhere;
+}
+.media-delete__tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--warning-border);
+  border-radius: var(--r-full);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.media-delete__tag.is-clean {
+  border-color: var(--gray-200);
+  background: var(--gray-100);
+  color: var(--gray-700);
+}
+.media-delete__refs {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--sp-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 2px solid var(--warning-border);
+  min-width: 0;
+}
+.media-delete__ref {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--gray-700);
+  min-width: 0;
+}
+.media-delete__ref-kind {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--r-full);
+  background: var(--gray-50);
+  color: var(--gray-700);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.media-delete__ref-link {
+  color: var(--brand-700);
+  font-weight: 600;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.media-delete__ref-link:hover {
+  color: var(--brand-800);
+}
+.media-delete__ref-link:focus-visible {
+  outline: 2px solid var(--brand-600);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+.media-delete__ref-field {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--r-sm);
+  background: var(--gray-50);
+  color: var(--gray-600);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.media-delete__ref-snippet {
+  flex: 1 1 100%;
+  font-size: 11px;
+  color: var(--gray-600);
+  overflow-wrap: anywhere;
+}
+.media-delete__force {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--r-md);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.media-delete__force input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--danger);
+  cursor: pointer;
+}
+.media-delete__force input:focus-visible {
+  outline: 2px solid var(--brand-600);
+  outline-offset: 2px;
+}
+.media-delete__result {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--gray-600);
+  overflow-wrap: anywhere;
+}
+.media-delete__result.is-success {
+  color: var(--success);
+}
+.media-delete__result.is-error {
+  color: var(--danger);
+}
+.media-delete__result-summary {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--success-border);
+  border-radius: var(--r-md);
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.media-delete__result-summary.has-failure {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.media-dialog--delete [data-delete-confirm] {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+.media-dialog--delete [data-delete-confirm]:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger) 85%, var(--gray-900));
+  background: color-mix(in srgb, var(--danger) 85%, var(--gray-900));
+  color: #fff;
+}
+.media-dialog--delete [data-delete-confirm]:disabled {
+  border-color: var(--gray-200);
+  background: var(--gray-50);
+  color: var(--gray-400);
+}
+@media (prefers-reduced-motion: reduce) {
+  .media-delete__spinner {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .media-delete__item-head {
+    align-items: flex-start;
+  }
+  .media-delete__force {
+    font-size: var(--fs-xs);
+  }
+}

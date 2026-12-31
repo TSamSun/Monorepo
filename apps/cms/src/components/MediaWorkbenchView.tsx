@@ -8,6 +8,7 @@ import type { ListQuery, ListViewClientProps, Where } from 'payload'
 
 import { MediaAltBatchDialog, type AltBatchTarget } from './MediaAltBatchDialog'
 import { MediaBulkUploadDialog } from './MediaBulkUploadDialog'
+import { MediaDeleteConfirm, type DeleteTarget } from './MediaDeleteConfirm'
 
 /**
  * 媒体库工作台自定义列表视图（FEAT-005 T-001 / AC-001 主视图）。
@@ -273,6 +274,7 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [bulkUploadOpen, setBulkUploadOpen] = useState(false)
   const [altDialogItems, setAltDialogItems] = useState<AltBatchTarget[] | null>(null)
+  const [deleteTargets, setDeleteTargets] = useState<DeleteTarget[] | null>(null)
   const [notice, setNotice] = useState<{
     kind: 'success' | 'info' | 'error'
     text: string
@@ -510,6 +512,29 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
     setAltDialogItems(targets)
   }
 
+  // ---- T-003 删除前引用检查（单条 / 批量共用确认弹窗） ----
+  const toDeleteTarget = (doc: MediaDoc): DeleteTarget => ({
+    id: String(doc.id),
+    originalName: textField(doc.originalName) || textField(doc.filename) || String(doc.id),
+    filename: textField(doc.filename),
+    url: mediaFileUrl(doc, apiBase),
+  })
+
+  const openDeleteDialogForDoc = (doc: MediaDoc) => {
+    setNotice(null)
+    setDeleteTargets([toDeleteTarget(doc)])
+  }
+
+  const openDeleteDialogForSelection = () => {
+    setNotice(null)
+    const selectedDocs = docs.filter((doc) => selectedIds.has(String(doc.id)))
+    if (selectedDocs.length === 0) {
+      setNotice({ kind: 'info', text: '请先选择需要删除的素材。' })
+      return
+    }
+    setDeleteTargets(selectedDocs.map(toDeleteTarget))
+  }
+
   const showSkeleton = isTransitioning || !data || paging
   const hasDocs = docs.length > 0
 
@@ -661,6 +686,19 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
                       )}
                       <span className="media-card__date">{updated}</span>
                     </span>
+                    {hasCreatePermission ? (
+                      <span className="media-card__actions">
+                        <button
+                          type="button"
+                          className="media-workbench__btn media-workbench__btn--danger media-card__delete"
+                          data-media-delete={id}
+                          aria-label={`删除素材 ${originalName}`}
+                          onClick={() => openDeleteDialogForDoc(doc)}
+                        >
+                          删除
+                        </button>
+                      </span>
+                    ) : null}
                   </div>
                 </td>
               </tr>
@@ -762,13 +800,26 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
                 </td>
                 <td className="media-row__num">{updated}</td>
                 <td className="media-row__actions">
-                  <Link
-                    className="media-workbench__btn media-workbench__btn--secondary"
-                    href={href}
-                    prefetch={false}
-                  >
-                    元数据
-                  </Link>
+                  <span className="media-row__action-group">
+                    <Link
+                      className="media-workbench__btn media-workbench__btn--secondary"
+                      href={href}
+                      prefetch={false}
+                    >
+                      元数据
+                    </Link>
+                    {hasCreatePermission ? (
+                      <button
+                        type="button"
+                        className="media-workbench__btn media-workbench__btn--danger"
+                        data-media-delete={id}
+                        aria-label={`删除素材 ${originalName}`}
+                        onClick={() => openDeleteDialogForDoc(doc)}
+                      >
+                        删除
+                      </button>
+                    ) : null}
+                  </span>
                 </td>
               </tr>
             )
@@ -965,6 +1016,14 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
             </button>
             <button
               type="button"
+              className="media-workbench__btn media-workbench__btn--danger"
+              data-bulk-action="delete"
+              onClick={openDeleteDialogForSelection}
+            >
+              批量删除
+            </button>
+            <button
+              type="button"
               className="media-workbench__btn media-workbench__btn--secondary"
               data-bulk-action="clear"
               onClick={clearSelection}
@@ -1076,6 +1135,34 @@ export const MediaWorkbenchView: React.FC<ListViewClientProps> = (props) => {
             clearSelection()
             void applyFilters({ missAlt: true })
           }}
+        />
+      ) : null}
+
+      {deleteTargets ? (
+        <MediaDeleteConfirm
+          targets={deleteTargets}
+          apiBase={apiBase}
+          adminBase={adminBase}
+          onDeleted={(result) => {
+            clearSelection()
+            refreshWorkbench()
+            if (result.deletedIds.length > 0) {
+              const names = result.deletedNames.slice(0, 2).join('、')
+              const extra =
+                result.deletedNames.length > 2 ? ` 等 ${result.deletedIds.length} 个` : ''
+              const failedSuffix = result.failed > 0 ? `，${result.failed} 个删除失败` : ''
+              setNotice({
+                kind: result.failed > 0 ? 'error' : 'success',
+                text: `已删除 ${result.deletedIds.length} 个素材：${names}${extra}${failedSuffix}`,
+              })
+            } else if (result.failed > 0) {
+              setNotice({
+                kind: 'error',
+                text: `删除失败：${result.failed} 个素材未删除，请查看弹窗中的原因。`,
+              })
+            }
+          }}
+          onClose={() => setDeleteTargets(null)}
         />
       ) : null}
 
